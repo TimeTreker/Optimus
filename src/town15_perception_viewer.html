@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Town15 · TemporalBEV 感知回放</title>
+<style>
+  :root { color-scheme: light; --ink: #222f40; --muted: #526172; --edge: #d7e0e7; --model: #c42541; --ref: #1263bd; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #edf2f5; color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 1340px; margin: auto; padding: 20px clamp(14px, 3vw, 36px) 26px; }
+  header, .controls, .legend { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
+  header { justify-content: space-between; margin-bottom: 14px; }
+  h1 { font-size: clamp(21px, 3vw, 28px); margin: 0; letter-spacing: -.025em; }
+  #model-info, figcaption small { color: var(--muted); }
+  .controls { padding: 10px 13px; border-radius: 10px; background: #fff; border: 1px solid var(--edge); }
+  .scrub { flex: 1 1 350px; display: flex; align-items: center; gap: 10px; }
+  #frame { flex: 1; width: 100%; min-width: 65px; accent-color: #344f70; }
+  output { display: block; padding: 9px 2px; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .legend label, .class-row label { display: flex; align-items: center; gap: 6px; }
+  .legend input, .class-row input { margin: 0; accent-color: #354f6e; }
+  button { font: inherit; color: inherit; border: 1px solid #bfcdda; background: #fff; border-radius: 6px; padding: 4px 9px; white-space: nowrap; cursor: pointer; }
+  button:disabled { opacity: .48; cursor: default; }
+  button:hover:enabled { background: #edf4fa; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #366ca6; outline-offset: 2px; }
+  #replay-link { color: #1263bd; margin-inline-start: auto; }
+  .views { display: grid; grid-template-columns: minmax(0, 1.68fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  figure, .classes { margin: 0; overflow: hidden; background: #fff; border: 1px solid var(--edge); border-radius: 10px; }
+  figcaption { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; padding: 8px 13px; font-weight: 650; }
+  figcaption small { font-weight: 400; }
+  canvas { display: block; width: 100%; background: #e6edf3; }
+  #camera { aspect-ratio: 16 / 9; }
+  #bev { aspect-ratio: 1 / 1; }
+  .classes { margin-top: 14px; padding: 11px 13px 12px; }
+  .classes h2 { margin: 0 0 8px; font-size: 15px; }
+  .classes p { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+  #class-list { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 7px; }
+  #class-list.crosswalk-audit { grid-template-columns: minmax(0,1fr); }
+  .class-row { display: grid; grid-template-columns: 1fr auto auto; gap: 7px; align-items: center; border: 1px solid var(--edge); padding: 5px 7px; border-radius: 6px; font-size: 13px; }
+  .class-row span { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .class-row button { padding: 1px 5px; font-size: 12px; }
+  #status { margin: 7px 0 0; color: var(--muted); }
+  @media (max-width: 1060px) { #class-list { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  @media (max-width: 760px) { .views { grid-template-columns: 1fr; } }
+  @media (max-width: 470px) { #class-list { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .crosswalk-audit .class-row span { white-space: normal; } }
+</style>
+<main>
+  <header><h1>Town15 · 感知头回放</h1><span id="model-info"></span></header>
+  <div class="controls">
+    <div class="scrub">
+      <button id="play" type="button" hidden>播放</button>
+      <button id="previous" type="button" disabled>上一帧</button>
+      <input id="frame" type="range" min="0" max="0" value="0" disabled aria-label="Town15 训练帧">
+      <button id="next" type="button" disabled>下一帧</button>
+    </div>
+    <div class="legend">
+      <label style="color:var(--model)"><input id="model" type="checkbox" checked>模型检测</label>
+      <label style="color:var(--ref)"><input id="reference" type="checkbox">OpenDRIVE 参考</label>
+      <label id="stage-label" style="display:none">权重 <select id="stage"></select></label>
+      <label id="site-label" style="display:none"><span id="site-name">留出点</span> <select id="site" aria-label="切换路线或点位"></select></label>
+      <label id="compare-label" style="display:none;color:#936213"><input id="compare" type="checkbox">叠加上一版</label>
+      <label id="camera-label" style="display:none">相机 <select id="view"></select></label>
+      <label id="near-label" style="display:none"><input id="near-only" type="checkbox">只看标注邻域</label>
+      <label id="negative-label" style="display:none;color:#7540af"><input id="negatives" type="checkbox" checked>已核验负样本</label>
+      <label id="miss-label" style="display:none">参考横道 <select id="miss-target" aria-label="切换当前参考横道"></select></label>
+      <label id="probe-label" style="display:none;color:#7540af"><input id="probe-outline" type="checkbox" checked>诊断候选</label>
+      <label id="camera-mask-label" style="display:none;color:#08786c"><input id="camera-mask" type="checkbox">新版相机横道区域</label>
+    </div>
+    <a id="replay-link" href="../" hidden>训练集回放</a>
+  </div>
+  <output id="frame-label" for="frame" aria-live="polite">正在读取训练帧</output>
+  <div class="views">
+    <figure><figcaption><span id="camera-name">前视原图</span> <small id="image-size"></small></figcaption>
+      <canvas id="camera" role="img" aria-label="原始前视 RGB 画面与感知矢量投影"></canvas></figure>
+    <figure><figcaption>BEV <small>上方为车头方向 · 单位 m</small></figcaption>
+      <canvas id="bev" role="img" aria-label="同帧模型检测在自车坐标中的俯视矢量"></canvas></figure>
+  </div>
+  <section class="classes" aria-labelledby="class-title">
+    <h2 id="class-title">交通元素 <span id="counts-title" style="font-weight:400; color:var(--muted)">前视投影数 / BEV 检测数</span></h2>
+    <div id="class-list"></div>
+    <p id="protocol-note">空心标记是信号灯的地面锚点，灯头高度和灯态未知。前视计数按画幅计算，遮挡情况未核验。</p>
+  </section>
+  <p id="status" role="status"></p>
+</main>
+<script>
+'use strict';
+const get = id => document.getElementById(id);
+const slider = get('frame');
+const camera = get('camera');
+const bev = get('bev');
+const live = location.pathname.split('/').includes('live');
+const classes = new Map();
+const layers = [['reference', 'reference', '#1263bd'], ['model', 'road_elements', '#e02446']];
+const cameraNames = {front:'前视', left:'左视', right:'右视', rear:'后视'};
+let replay, current, photo, cameraMask, pending = 0, playback;
+const missReasons = {below_threshold:'几何满足 0.5 m，分数低于阈值',
+  not_in_top64:'几何满足 0.5 m，网格峰值未进入前 64',
+  not_a_local_peak:'几何满足 0.5 m，网格未成为局部峰值',
+  geometry:'所有有效网格轮廓的误差均大于 0.5 m',
+  cpu_match:'CPU 复跑在发布阈值下匹配，发布结果未匹配'};
+
+function stroke(ctx, points, color, width, dash = [], polygon = false) {
+  if (points.length < 2) return;
+  ctx.save();
+  ctx.strokeStyle = ctx.fillStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.setLineDash(dash);
+  ctx.beginPath();
+  points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  if (polygon) {
+    ctx.closePath(); ctx.globalAlpha = .13; ctx.fill(); ctx.globalAlpha = 1;
+  }
+  ctx.stroke(); ctx.restore();
+}
+
+function offset(points, distance) {
+  return points.map(([x, y], i) => {
+    const [ax, ay] = points[Math.max(i - 1, 0)];
+    const [bx, by] = points[Math.min(i + 1, points.length - 1)];
+    const length = Math.hypot(bx - ax, by - ay) || 1;
+    return [x - (by - ay) * distance / length, y + (bx - ax) * distance / length];
+  });
+}
+
+function drawVector(ctx, item, points, color, width) {
+  if (item.geometry === 'Point') {
+    const [[x, y]] = points;
+    ctx.save(); ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+    ctx.lineWidth = width; ctx.strokeStyle = color; ctx.stroke(); ctx.restore();
+  } else if (item.geometry === 'Polygon') {
+    stroke(ctx, points, color, width, item.inside_review === false ? [5, 3] : [], true);
+  } else {
+    const styles = item.style?.match(/solid|broken/g) || [];
+    if (styles.length === 2) {
+      styles.forEach((style, i) => stroke(ctx, offset(points, i ? 2 : -2), color, width * .74,
+                                         style === 'broken' ? [5, 4] : []));
+    } else {
+      stroke(ctx, points, color, width, styles[0] === 'broken' ? [6, 4] : []);
+    }
+  }
+}
+
+function background(canvas) {
+  const {width, height} = canvas.getBoundingClientRect();
+  const density = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.round(width * density));
+  canvas.height = Math.max(1, Math.round(height * density));
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(density, 0, 0, density, 0, 0);
+  ctx.fillStyle = '#e6edf3'; ctx.fillRect(0, 0, width, height);
+  return {ctx, width, height};
+}
+
+function paintOverlays(ctx, coordinates, project, contrast) {
+  const showComparison = (replay.paint_protocol || replay.crosswalk_protocol) &&
+    get('compare').checked && get('stage').value === 'after';
+  const active = showComparison ? [...layers.slice(0, -1), ['model', 'baseline_elements', '#aa6c12'], layers.at(-1)] : layers;
+  for (const [control, field, color] of active) {
+    if (!get(control).checked) continue;
+    let vectors = field === 'road_elements' ? selectedVectors(current) : current[field] || [];
+    if (replay.diagnostic && field === 'reference') {
+      vectors = current.reference.slice(missIndex(), missIndex() + 1);
+    }
+    for (const item of vectors) {
+      if (!classes.get(item.kind).check.checked) continue;
+      if (replay.crosswalk_protocol && get('near-only').checked && item.inside_review === false && !item.verified_negative) continue;
+      for (const path of coordinates(item)) {
+        const points = path.map(project);
+        if (contrast) drawVector(ctx, item, points, '#17222ccb', 3.7);
+        const ink = replay.crosswalk_protocol && field === 'road_elements' && get('stage').value === 'before' ?
+          '#aa6c12' : color;
+        drawVector(ctx, item, points, ink, 1.9);
+      }
+    }
+  }
+  const candidate = current.misses?.[missIndex()]?.candidate;
+  if (replay.diagnostic && candidate && get('probe-outline').checked) {
+    for (const path of coordinates(candidate)) {
+      stroke(ctx, path.map(project), '#7540af', contrast ? 2.6 : 2.2, [6, 4], true);
+    }
+  }
+}
+
+function paint() {
+  if (!current) return;
+  const front = background(camera);
+  if (photo) {
+    const scale = Math.min(front.width / current.size[0], front.height / current.size[1]);
+    const width = scale * current.size[0], height = scale * current.size[1];
+    const left = (front.width - width) / 2, top = (front.height - height) / 2;
+    front.ctx.drawImage(photo, left, top, width, height);
+    if (cameraMask && get('camera-mask').checked) front.ctx.drawImage(cameraMask, left, top, width, height);
+    front.ctx.save(); front.ctx.beginPath(); front.ctx.rect(left, top, width, height); front.ctx.clip();
+    paintOverlays(front.ctx, cameraPaths, ([x, y]) => [left + x * scale, top + y * scale], true);
+    front.ctx.restore();
+  }
+  const {ctx, width, height} = background(bev);
+  const [near, far, left, right] = replay.bev_bounds;
+  const scale = Math.min((width - 37) / (right - left), (height - 28) / (far - near));
+  const x0 = (width - (right - left) * scale) / 2, y0 = (height - (far - near) * scale) / 2;
+  const project = ([x, y]) => [x0 + (y - left) * scale, y0 + (far - x) * scale];
+  ctx.font = '11px system-ui'; ctx.fillStyle = '#4b5e71';
+  for (let x = Math.ceil(near / 5) * 5; x <= far; x += 5) {
+    stroke(ctx, [project([x, left]), project([x, right])], '#abbcca', .85);
+    const [u, v] = project([x, left]); ctx.fillText(`${x} m`, u + 3, v - 3);
+  }
+  for (let y = Math.ceil(left / 5) * 5; y <= right; y += 5) {
+    stroke(ctx, [project([near, y]), project([far, y])], '#b2c0cd', .7);
+  }
+  paintOverlays(ctx, item => [item.points], project, false);
+  stroke(ctx, [[1.1, 0], [-.7, -.62], [-.35, 0], [-.7, .62]].map(project), '#304761', 1.5, [], true);
+}
+
+function selectedVectors(frame) {
+  return get('stage').value === 'before' ? frame.baseline_elements : frame.road_elements;
+}
+
+function cameraPaths(item) {
+  return item.views ? item.views[get('view').value] || [] : item.camera_paths;
+}
+
+function missIndex() {
+  return Number(get('miss-target').value || 0);
+}
+
+function formatNumber(value, digits) {
+  return value == null ? '无' : Number(value).toFixed(digits);
+}
+
+function describeMiss() {
+  const miss = current?.misses?.[missIndex()];
+  if (!miss) {
+    get('protocol-note').textContent = '本帧无参与评分的横道参考。';
+    return;
+  }
+  const shape = miss.candidate ? ` · 紫框分数 ${formatNumber(miss.candidate.score, 3)} · 顶点误差 ${formatNumber(miss.candidate_error_m, 2)} m` : '';
+  const red = miss.nearest_published_error_m == null ? '本帧无已发布横道框' :
+    `最近发布框误差 ${formatNumber(miss.nearest_published_error_m, 2)} m`;
+  get('protocol-note').textContent = `${missReasons[miss.reason]}${shape} · ${red}${miss.touches_bev_boundary ? ' · 参考触及 BEV 边界' : ''}`;
+}
+
+function updateCounts() {
+  if (!current) return;
+  for (const [kind, {count}] of classes) {
+    const selected = selectedVectors(current).filter(item => item.kind === kind);
+    if (replay.diagnostic) {
+      count.textContent = `参考 ${current.reference.length} · 已发布检测 ${current.road_elements.length}`;
+    } else if (replay.crosswalk_protocol) {
+      const extra = replay.hard_negative_protocol ?
+        ` · 核验负区域内误检 ${current.baseline_elements.filter(item => item.verified_negative).length} → ${current.road_elements.filter(item => item.verified_negative).length}` :
+        ` · 新版邻域外 ${current.road_elements.filter(item => !item.inside_review).length}`;
+      count.textContent = `旧 ${current.baseline_elements.length} · 新 ${current.road_elements.length} · 参考 ${current.reference.length}${extra}`;
+    } else {
+      count.textContent = `${selected.filter(item => cameraPaths(item).length).length} / ${selected.length}`;
+    }
+  }
+  if (replay.diagnostic) describeMiss();
+}
+
+function present(frame, image, label, mask = null) {
+  current = frame; photo = image; cameraMask = mask;
+  get('frame-label').textContent = label;
+  get('image-size').textContent = `${frame.size.join(' × ')} px`;
+  updateCounts();
+  paint();
+}
+
+async function loadFrame(index) {
+  const ticket = ++pending;
+  slider.value = index;
+  get('previous').disabled = index === 0;
+  get('next').disabled = index === replay.frames.length - 1;
+  get('status').textContent = '';
+  const frame = replay.frames[index];
+  if (replay.paint_protocol || replay.crosswalk_protocol || replay.diagnostic) get('site').value = frame.route;
+  if (replay.diagnostic && current !== frame) {
+    const selector = get('miss-target');
+    selector.replaceChildren();
+    frame.misses.forEach((miss, index) => selector.add(new Option(`${index + 1} · ${miss.map_id}`, index)));
+    selector.disabled = frame.misses.length === 0;
+    if (frame.misses.length > 0) {
+      const best = frame.misses.reduce((a, item, i) => Math.max(...Object.values(item.projected_area_px2)) >
+        Math.max(...Object.values(frame.misses[a].projected_area_px2)) ? i : a, 0);
+      selector.value = String(best);
+      get('view').value = frame.misses[best].preferred_camera;
+    }
+  }
+  const image = new Image();
+  const view = get('view').value || 'front';
+  image.src = frame.images?.[view] || frame.image;
+  let mask = null;
+  try {
+    await image.decode();
+    const source = frame.camera_masks?.[view] || (view === 'front' ? frame.camera_mask : undefined);
+    if (source) {
+      mask = new Image();
+      mask.src = source;
+      await mask.decode().catch(() => { mask = null; });
+    }
+  } catch {
+    if (ticket === pending) get('status').textContent = '无法读取这帧的相机原图';
+    return;
+  }
+  if (ticket !== pending) return;
+  const paintStatus = replay.paint_protocol ? (frame.paint_reviewed ? ' · 已核验漆面停止线' : ' · 漆面停止线未逐帧核验') : '';
+  const frameStatus = replay.crosswalk_protocol ? (frame.selection === 'systematic' ? ' · 等距抽帧' : ' · 核验补充帧') : paintStatus;
+  if (frame.images) get('camera-name').textContent = `${cameraNames[view]}原图`;
+  const route = replay.crosswalk_protocol ? `训练路线 ${frame.route.slice(-2)}` : frame.route;
+  present(frame, image, `${index + 1} / ${replay.frames.length} · ${route} · CARLA 帧 ${frame.frame} · ${frame.sim_time_s.toFixed(2)} s${frameStatus}`, mask);
+}
+
+function pause() {
+  clearTimeout(playback);
+  playback = undefined;
+  get('play').textContent = '播放';
+}
+
+async function playNext() {
+  const next = Number(slider.value) + 1;
+  if (next >= replay.frames.length || replay.frames[next].route !== current?.route) {
+    pause();
+    return;
+  }
+  await loadFrame(next);
+  if (playback !== undefined) playback = setTimeout(playNext, 125);
+}
+
+async function readJson(path) {
+  const response = await fetch(path, {cache:'no-store'});
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
+async function watchLive() {
+  let ready = false, updated = 0;
+  while (true) {
+    try {
+      if (!ready || performance.now() - updated > 3000) {
+        const health = await readJson('health.json');
+        ready = health.state === 'running';
+        if (!ready) {
+          get('status').textContent = {starting:'等待 CARLA 同步相机和激光雷达', stopped:'实时驾驶已停止',
+                                      error:`实时推理停止。${health.message || ''}`}[health.state];
+        }
+      }
+      if (ready) {
+        const frame = await readJson('latest.json');
+        if (frame.frame !== frame.camera_frame) throw new Error('相机帧号与模型输出帧号不同');
+        if (!current || frame.frame !== current.frame) {
+          const image = new Image();
+          image.src = frame.image;
+          await image.decode();
+          updated = performance.now();
+          get('status').textContent = '';
+          present(frame, image, `CARLA 帧 ${frame.frame} · ${frame.sim_time_s.toFixed(2)} s · ${frame.speed_kmh.toFixed(1)} km/h · ${frame.distance_m.toFixed(0)} m · ${frame.wall_hz.toFixed(1)} Hz · 推理 ${frame.inference_ms.toFixed(0)} ms`);
+        } else if (performance.now() - updated > 3000) {
+          get('status').textContent = '暂未收到新帧，画面保留在最后一帧';
+        }
+      }
+    } catch (error) {
+      get('status').textContent = `等待实时帧。${error.message}`;
+    }
+    await new Promise(resolve => setTimeout(resolve, ready ? 85 : 700));
+  }
+}
+
+async function initialize() {
+  try {
+    const embedded = get('embedded-replay');
+    replay = embedded ? JSON.parse(embedded.textContent) : await readJson(live ? 'live-config.json' : 'replay.json');
+    if (replay.show_camera_mask) {
+      get('camera-mask-label').style.display = '';
+      get('camera-mask').checked = true;
+      get('camera-mask').addEventListener('change', paint);
+    }
+    if (replay.split_label && !replay.crosswalk_protocol) slider.setAttribute('aria-label', 'Town15 测试帧');
+    get('model-info').textContent = `${replay.model} · 第 ${replay.map_epoch} 轮感知权重 · ${live ? '实时 · BehaviorAgent 驾驶' : '训练集'}`;
+    if (replay.map_scores) {
+      const stage = get('stage');
+      get('stage-label').style.display = '';
+      const rankerEpochs = replay.ranker_epochs || {};
+      const afterLabel = rankerEpochs.after === undefined ? '本轮结果' : `箭头打分第 ${rankerEpochs.after} 轮`;
+      const beforeLabel = replay.paint_protocol ? '上一版' :
+        (rankerEpochs.before === undefined ? `第 ${replay.baseline_epoch} 轮基线` : `箭头打分第 ${rankerEpochs.before} 轮`);
+      for (const [value, name] of [['after', afterLabel], ['before', beforeLabel]]) {
+        const option = new Option(name, value);
+        stage.add(option);
+      }
+      stage.addEventListener('change', () => { updateCounts(); paint(); });
+      const percent = stage => `${(100 * replay.map_scores[stage].macro_f1).toFixed(1)}%`;
+      const scoringLabel = replay.paint_protocol ? '0.5 m 平均 F1（漆线另计）' : '0.5 m 平均 F1';
+      get('model-info').textContent = `${replay.split_label || '同一批训练帧'} · ${scoringLabel} · ${percent('before')} → ${percent('after')}`;
+    }
+    if (replay.diagnostic) {
+      const info = replay.diagnostic;
+      document.querySelector('h1').textContent = 'Town15 · 横道漏检诊断';
+      get('model-info').textContent = `三个留出点 · ${info.all.frames} 帧 · ${info.all.targets} 个横道参考`;
+      get('class-list').classList.add('crosswalk-audit');
+      get('counts-title').textContent = '当前帧';
+      get('reference').parentElement.lastChild.textContent = 'OpenDRIVE 参考';
+      get('model').parentElement.lastChild.textContent = '已发布检测';
+      get('camera-label').style.display = '';
+      get('miss-label').style.display = '';
+      get('probe-label').style.display = '';
+      get('probe-outline').addEventListener('change', paint);
+      for (const [key, label] of Object.entries(cameraNames)) get('view').add(new Option(label, key));
+      get('view').addEventListener('change', () => loadFrame(Number(slider.value)));
+      get('miss-target').addEventListener('change', () => {
+        get('view').value = current.misses[missIndex()].preferred_camera;
+        loadFrame(Number(slider.value));
+      });
+    }
+    if (replay.crosswalk_protocol) {
+      const protocol = replay.crosswalk_protocol;
+      get('model-info').textContent = `训练集 · ${protocol.routes} 条路线 · ${protocol.frames} 个同帧对照`;
+      get('class-list').classList.add('crosswalk-audit');
+      get('counts-title').textContent = '当前帧 BEV 计数';
+      get('protocol-note').textContent = '蓝色为相机核验过的训练标注，橙色为上一版，红色为新版。虚线表示检测中心落在标注邻域外，这些区域需要查看相机原图确认。';
+      get('reference').parentElement.lastChild.textContent = '已核验参考';
+      get('site-name').textContent = '训练路线';
+      get('stage-label').style.display = '';
+      get('stage').add(new Option('新版', 'after'));
+      get('stage').add(new Option('上一版', 'before'));
+      get('stage').addEventListener('change', () => { updateCounts(); paint(); });
+      get('compare').checked = true;
+      get('near-label').style.display = '';
+      get('near-only').addEventListener('change', paint);
+      get('camera-label').style.display = '';
+      for (const [key, label] of Object.entries(cameraNames)) get('view').add(new Option(label, key));
+      get('view').addEventListener('change', () => loadFrame(Number(slider.value)));
+      if (replay.hard_negative_protocol) {
+        layers.splice(1, 0, ['negatives', 'negative_regions', '#7540af']);
+        get('negative-label').style.display = '';
+        get('near-only').parentElement.lastChild.textContent = '只看已核验区域';
+        get('protocol-note').textContent = '蓝色为横道参考，紫色为原图核验过的负样本区域，橙色为上一版，红色为重训版。虚线检测位于原有正样本邻域外。';
+      }
+    }
+    if (replay.paint_protocol) {
+      const {before, after, pixel_tolerance} = replay.paint_protocol;
+      get('protocol-note').textContent = `漆面停止线按 ${pixel_tolerance} px 在已核验前视区域内评分，匹配 ${before.matched}/${before.targets} → ${after.matched}/${after.targets}。BEV 中的漆线参考通过同帧 LiDAR 路面投影获得。空心标记表示信号灯的地面锚点。`;
+      get('reference').parentElement.lastChild.textContent = '参考（漆面线 / OpenDRIVE 元素）';
+    }
+    if (replay.paint_protocol || replay.crosswalk_protocol || replay.diagnostic) {
+      get('reference').checked = true;
+      if (!replay.diagnostic) get('compare-label').style.display = '';
+      if (replay.show_previous) get('compare').checked = true;
+      get('compare').addEventListener('change', paint);
+      const site = get('site');
+      get('site-label').style.display = '';
+      for (const route of new Set(replay.frames.map(frame => frame.route))) {
+        site.add(new Option(replay.crosswalk_protocol ? route.slice(-2) : route, route));
+      }
+      site.addEventListener('change', () => {
+        pause();
+        const first = replay.site_examples?.[site.value] ?? replay.frames.findIndex(frame => frame.route === site.value);
+        loadFrame(first);
+      });
+      const play = get('play');
+      play.hidden = Boolean(replay.crosswalk_protocol || replay.diagnostic);
+      play.addEventListener('click', () => {
+        if (playback !== undefined) {
+          pause();
+          return;
+        }
+        play.textContent = '暂停';
+        playback = setTimeout(playNext, 0);
+      });
+    }
+    for (const [kind, name] of Object.entries(replay.classes)) {
+      const row = document.createElement('div'), label = document.createElement('label');
+      const check = document.createElement('input'), count = document.createElement('span');
+      row.className = 'class-row';
+      check.type = 'checkbox'; check.checked = !replay.initial_classes || replay.initial_classes.includes(kind); check.addEventListener('change', paint);
+      label.append(check, name);
+      row.append(label, count);
+      if (!live) {
+        const example = document.createElement('button');
+        example.type = 'button'; example.textContent = '示例'; example.setAttribute('aria-label', `查看${name}示例`);
+        example.disabled = !(kind in replay.front_examples);
+        example.addEventListener('click', () => { check.checked = true; loadFrame(replay.front_examples[kind]); });
+        row.append(example);
+      }
+      get('class-list').append(row);
+      classes.set(kind, {check, count});
+    }
+    for (const [control] of layers) get(control).addEventListener('change', paint);
+    const resize = new ResizeObserver(paint); resize.observe(camera); resize.observe(bev);
+    if (live) {
+      document.querySelector('h1').textContent = 'Town15 · 实时感知';
+      document.querySelector('.scrub').style.display = 'none';
+      get('reference').parentElement.style.display = 'none';
+      get('replay-link').hidden = false;
+      get('frame-label').textContent = replay.map;
+      await watchLive();
+      return;
+    }
+    slider.max = replay.frames.length - 1; slider.disabled = false;
+    slider.addEventListener('input', () => loadFrame(Number(slider.value)));
+    get('previous').addEventListener('click', () => loadFrame(Number(slider.value) - 1));
+    get('next').addEventListener('click', () => loadFrame(Number(slider.value) + 1));
+    await loadFrame(replay.initial);
+  } catch (error) {
+    get('status').textContent = `无法加载回放。${error.message}`;
+  }
+}
+initialize();
+</script>
+</html>

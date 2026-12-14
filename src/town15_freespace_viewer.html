@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Town15 · 可行驶空闲空间</title>
+<style>
+  :root { color-scheme:light; --ink:#202c38; --muted:#496074; --edge:#d5e0e8; }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--ink); background:#ecf2f5; font:15px/1.5 system-ui,sans-serif; }
+  main { max-width:1450px; margin:auto; padding:20px clamp(14px,3vw,36px) 28px; }
+  header { display:flex; justify-content:space-between; gap:8px 16px; align-items:center; flex-wrap:wrap; }
+  h1 { margin:0; font-size:clamp(21px,3vw,30px); }
+  header span, output { color:var(--muted); font-variant-numeric:tabular-nums; }
+  .controls { display:flex; align-items:center; gap:10px; margin:14px 0 7px; padding:10px; border:1px solid var(--edge); border-radius:8px; background:white; }
+  #frame { flex:1; min-width:55px; accent-color:#275271; }
+  button { background:white; border:1px solid #a9bac8; border-radius:5px; padding:4px 10px; white-space:nowrap; font:inherit; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  output { display:block; margin:8px 0; }
+  .panels { display:grid; grid-template-columns:minmax(0,1.65fr) repeat(2,minmax(0,1fr)); gap:12px; align-items:start; }
+  figure { margin:0; padding:0; border:1px solid var(--edge); background:white; border-radius:8px; overflow:hidden; }
+  figcaption { padding:8px 10px; font-weight:650; }
+  canvas, img { display:block; width:100%; }
+  img { aspect-ratio:16/9; background:#e1ebf2; }
+  canvas { aspect-ratio:8/9; }
+  .legend { display:flex; flex-wrap:wrap; gap:8px 18px; margin:12px 0 0; }
+  .legend span { display:flex; gap:6px; align-items:center; }
+  .legend i { display:inline-block; width:13px; height:13px; border-radius:2px; border:1px solid #637e8d66; }
+  #status { color:var(--muted); }
+  @media (max-width:1050px) { .panels { grid-template-columns:repeat(2,minmax(0,1fr)); } .camera { grid-column:span 2; } }
+</style>
+<main>
+  <header><h1>Town15 · 可行驶空闲空间</h1><span id="summary"></span></header>
+  <div class="controls">
+    <button id="previous" type="button" disabled>上一帧</button>
+    <input id="frame" type="range" min="0" max="0" value="0" aria-label="Town15 测试帧" disabled>
+    <button id="next" type="button" disabled>下一帧</button>
+    <label>图层 <select id="layer"><option value="freespace">空闲空间</option><option value="occupancy">物理占用</option></select></label>
+  </div>
+  <output id="frame-label" for="frame">正在读取同步帧</output>
+  <div class="panels">
+    <figure class="camera"><figcaption>前视原图</figcaption><img id="camera" alt="未经叠加的原始前视相机图像"></figure>
+    <figure><figcaption>BEV 模型预测</figcaption><canvas id="prediction" width="512" height="576" role="img" aria-label="空闲空间模型预测"></canvas></figure>
+    <figure><figcaption>BEV 监督参考</figcaption><canvas id="labels" width="512" height="576" role="img" aria-label="同帧 LiDAR 与道路面生成的参考"></canvas></figure>
+  </div>
+  <div class="legend" id="legend" aria-label="空闲空间颜色图例"></div>
+  <p id="status" role="status">BEV 上方为车头方向。将指针移到栅格可查看该位置的预测和参考。</p>
+</main>
+<script>
+'use strict';
+const get = id => document.getElementById(id);
+const colors = ['#e8eef2','#228356','#c54537','#879eaf'];
+const names = {freespace:['未知','可行驶空闲','占用','道路外'], occupancy:['未知','未占用','占用']};
+const fields = ['prediction','labels'];
+const directions = 'BEV 上方为车头方向。将指针移到栅格可查看该位置的预测和参考。';
+let replay, active, pending = 0;
+
+function bytes(value) { return Uint8Array.from(atob(value), character => character.charCodeAt(0)); }
+
+function refresh() {
+  const mode=get('layer').value;
+  get('legend').replaceChildren();
+  names[mode].forEach((name,index) => {
+    const label=document.createElement('span'), swatch=document.createElement('i');
+    swatch.style.background=colors[index]; label.append(swatch,name); get('legend').append(label);
+  });
+  if (!active) return;
+  draw(get('prediction'),mode==='occupancy' ? active.occupancy : active.prediction);
+  draw(get('labels'),mode==='occupancy' ? active.labels.map(value => value===3 ? 1 : value) : active.labels);
+}
+
+function draw(canvas, cells) {
+  const [rows,columns] = replay.grid_shape;
+  const [dx,dy] = [canvas.width / columns, canvas.height / rows];
+  const context = canvas.getContext('2d');
+  for (let row=0; row<rows; row++) {
+    for (let col=0; col<columns; col++) {
+      context.fillStyle = colors[cells[row*columns+col]];
+      context.fillRect(col*dx,(rows-1-row)*dy,dx,dy);
+    }
+  }
+  const [[near,far],[left,right]] = replay.bounds_m;
+  context.strokeStyle = '#16354866'; context.fillStyle = '#24384a'; context.font = '15px system-ui';
+  for (let x=Math.ceil(near/5)*5; x<far; x+=5) {
+    const y = (far-x)*canvas.height/(far-near);
+    context.beginPath(); context.moveTo(0,y); context.lineTo(canvas.width,y); context.stroke(); context.fillText(`${x} m`,5,y-3);
+  }
+  const egoX = -left*canvas.width/(right-left), egoY = far*canvas.height/(far-near);
+  context.beginPath(); context.moveTo(egoX,egoY-11); context.lineTo(egoX-7,egoY+7); context.lineTo(egoX+7,egoY+7);
+  context.closePath(); context.fill();
+}
+
+async function show(index) {
+  const ticket = ++pending;
+  const frame = replay.frames[index];
+  const image = new Image();
+  image.src = frame.image;
+  try { await image.decode(); }
+  catch { if (ticket===pending) get('status').textContent = `无法读取第 ${index+1} 帧相机图像。`; return; }
+  if (ticket!==pending) return;
+  get('camera').src = image.src;
+  active = Object.fromEntries([...fields,'free_probability','occupancy','occupied_probability'].map(key => [key,bytes(frame[key])]));
+  refresh();
+  get('frame-label').textContent = `${index+1} / ${replay.frames.length} · ${frame.route} · CARLA 帧 ${frame.frame} · ${frame.sim_time_s.toFixed(2)} s`;
+  get('frame').value = index;
+  get('previous').disabled = index===0;
+  get('next').disabled = index===replay.frames.length-1;
+  get('status').textContent = directions;
+}
+
+function showCell(event) {
+  if (!active) return;
+  const rect = event.currentTarget.getBoundingClientRect();
+  const [rows,columns] = replay.grid_shape;
+  const col = Math.max(0,Math.min(columns-1,Math.floor(columns*(event.clientX-rect.left)/rect.width)));
+  const row = Math.max(0,Math.min(rows-1,rows-1-Math.floor(rows*(event.clientY-rect.top)/rect.height)));
+  const [[near,far],[left,right]] = replay.bounds_m;
+  const x = near+(far-near)*(row+.5)/rows, y = left+(right-left)*(col+.5)/columns;
+  const cell = row*columns+col;
+  const mode=get('layer').value, occupation=mode==='occupancy';
+  const predicted=occupation ? active.occupancy[cell] : active.prediction[cell];
+  const reference=occupation && active.labels[cell]===3 ? 1 : active.labels[cell];
+  const score=(occupation ? active.occupied_probability[cell] : active.free_probability[cell])/2.55;
+  get('status').textContent = `前向 ${x.toFixed(1)} m，右向 ${y.toFixed(1)} m · 预测 ${names[mode][predicted]} · 参考 ${names[mode][reference]} · ${occupation ? '占用' : '空闲'}分数 ${score.toFixed(0)}%`;
+}
+
+async function start() {
+  try {
+    const response = await fetch('replay.json');
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    replay = await response.json();
+    get('summary').textContent = `${replay.scores.frames} 帧 Town15 实驾 · 64 × 64 栅格 · 空闲 IoU ${(100*replay.scores.classes.free.iou).toFixed(1)}%`;
+    refresh();
+    get('layer').addEventListener('change',refresh);
+    const slider = get('frame');
+    slider.max=replay.frames.length-1; slider.disabled=false;
+    slider.addEventListener('input',() => show(Number(slider.value)));
+    get('previous').addEventListener('click',() => show(Math.max(0,Number(slider.value)-1)));
+    get('next').addEventListener('click',() => show(Math.min(replay.frames.length-1,Number(slider.value)+1)));
+    fields.forEach(field => {
+      get(field).addEventListener('pointermove',showCell);
+      get(field).addEventListener('pointerleave',() => { get('status').textContent=directions; });
+    });
+    await show(Math.floor(replay.frames.length/4));
+  } catch (error) { get('status').textContent=`无法读取回放。${error.message}`; }
+}
+start();
+</script>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimus · Town15 驾驶诊断</title>
+<style>
+  :root{color-scheme:dark;background:#0e1218;color:#edf4f7;font:15px/1.45 system-ui,sans-serif;
+        --panel:#151d27;--border:#2b3947;--muted:#a8bacc;--plan:#59ebc0;--signal:#82b8ff}
+  *{box-sizing:border-box} [hidden]{display:none!important} body{margin:0} main{max-width:1512px;margin:auto;padding:clamp(12px,2.3vw,30px)}
+  h1,h2,p,dl,dd{margin:0} h1{font-size:clamp(21px,3vw,32px);line-height:1.2} h2{font-size:16px}
+  header,.panel-head,.controls,.headline,.foot,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+  header,.panel-head,.foot{justify-content:space-between} header{margin-bottom:14px}.eyebrow,.sub,.caption,dt{color:var(--muted);font-size:13px}
+  .eyebrow{display:block;margin-bottom:3px;font-style:normal}.phase{border:1px solid var(--border);background:var(--panel);border-radius:6px;padding:4px 8px;font-size:13px}
+  .phase[data-phase=driving],.phase[data-phase=complete]{color:var(--plan)}
+  .phase[data-phase=stalled],.phase[data-phase=error],.phase[data-phase=collision],.phase[data-phase=left_drivable_lane]{color:#ffba86}
+  button{font:inherit;font-size:13px;color:inherit;background:#222d3a;border:1px solid #3b4b5c;border-radius:6px;padding:6px 10px;cursor:pointer}
+  button[aria-pressed=true]{color:var(--plan);border-color:#4a9a86;background:#16352f} #run:not(:disabled){color:#09241c;background:var(--plan);border-color:var(--plan)}
+  button:disabled{opacity:.4;cursor:default} button:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+  a{color:var(--signal);text-underline-offset:3px} a:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
+  .metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:10px}
+  .metrics div{background:var(--panel);padding:8px 11px;border:1px solid var(--border);border-radius:7px}
+  dd{font-size:clamp(15px,2vw,23px);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .body-grid{display:grid;grid-template-columns:minmax(0,1.63fr) minmax(310px,1fr);gap:10px;align-items:start}
+  .maps-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start;margin-bottom:10px}
+  .maps-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0 8px}
+  .column{display:grid;gap:10px;min-width:0}.panel{border:1px solid var(--border);background:var(--panel);border-radius:9px;overflow:hidden}
+  .panel-head{padding:10px 12px}.panel-head.slim{padding-bottom:6px}.screen{position:relative;aspect-ratio:16/9;background:#0a1017}
+  .screen img{width:100%;height:100%;display:block;object-fit:contain}.screen [hidden]{display:none}
+  .screen p{position:absolute;inset:0;display:grid;place-items:center;padding:16px;color:var(--muted);text-align:center}
+  .camera-caption,.foot{padding:8px 12px;color:var(--muted);font-size:12px}.legend{gap:9px}.legend span{display:inline-flex;align-items:center;gap:5px}
+  .swatch{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--plan)}.swatch.now{background:#bdc7d3}.swatch.lidar{background:#82b8ff}.swatch.learned{background:#d2b5ff}.swatch.predicted-road{background:#3b365f}
+  .swatch.topology{background:#82b8ff}.swatch.blocked,.swatch.height,.swatch.junction{background:#ffb573}
+  .swatch.extent{background:#314c46;border:1px solid var(--plan)}.swatch.route{background:#647e9b}
+  .draw{display:block;width:100%;background:#101923}.bev{height:clamp(290px,36vw,442px)}.speed-plot{height:168px}
+  .table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+  th,td{padding:5px 12px;border-top:1px solid #273543;text-align:right;white-space:nowrap} th:first-child,td:first-child{text-align:left} th{color:var(--muted);font-weight:500}
+  summary{padding:8px 12px;color:var(--muted);cursor:pointer;font-size:13px} #note{font-size:13px;color:var(--muted);margin-top:10px}
+  .notice{margin:0 0 10px;padding:10px 12px;border:1px solid var(--border);border-radius:7px;background:var(--panel);color:#ffba86;font-size:13px}
+  .launcher{max-width:620px;margin:clamp(20px,8vh,80px) auto}.launcher p{margin:12px 0;color:var(--muted)}
+  .map-status{padding:0 12px 8px;color:var(--muted);font-size:12px;min-height:26px}.map-title{flex:1 1 120px}
+  @media(max-width:825px){.body-grid,.maps-grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.bev{height:360px}}
+  @media(max-width:420px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.bev{height:300px}th,td{padding:5px 8px}}
+</style>
+</head>
+<body>
+<main class="launcher" id="fileNotice">
+  <h1>Town15 实时查看器</h1>
+  <p>驾驶、相机和拓扑数据由本机 Docker 网页提供。</p>
+  <a href="http://127.0.0.1:8786/">打开实时查看器</a>
+</main>
+<main id="viewerApp" hidden>
+  <header>
+    <div><span class="eyebrow">OPTIMUS / TEMPORALBEV</span><div class="headline"><h1>Town15 驾驶诊断</h1><span class="phase" id="phase" role="status">连接中</span></div></div>
+    <div class="controls"><button id="run" type="button" disabled>开始驾驶</button><button id="stop" type="button" disabled>停止本次</button></div>
+  </header>
+  <p class="notice" id="connectionStatus" role="status" hidden>实时服务暂未响应，页面会自动重试。</p>
+  <p class="notice" id="commandStatus" role="status" hidden></p>
+  <dl class="metrics" aria-label="车辆与推理状态">
+    <div><dt>当前车速</dt><dd id="speed">—</dd></div><div><dt>已行驶</dt><dd id="distance">—</dd></div>
+    <div><dt>距终点</dt><dd id="remaining">—</dd></div><div><dt>仿真时间</dt><dd id="clock">—</dd></div>
+    <div><dt>模型推理</dt><dd id="inference">—</dd></div><div><dt>观测帧龄</dt><dd id="age">—</dd></div>
+  </dl>
+  <div class="maps-head" id="maps">
+    <div class="headline"><h2>局部导航与模型拓扑</h2><span class="caption" id="mapMode">等待实跑观测</span></div>
+    <div class="controls" aria-label="地图观测时刻"><button id="liveMaps" type="button" aria-pressed="true">实时</button><button id="exampleMaps" type="button" aria-pressed="false" disabled>区域样例</button></div>
+  </div>
+  <div class="maps-grid">
+    <section class="panel" aria-labelledby="route-title">
+      <div class="panel-head"><h2 id="route-title" class="map-title">道路与路口拓扑</h2><div class="controls" aria-label="导航范围"><button id="followMap" type="button" aria-pressed="true">随车局部</button><button id="wholeMap" type="button" aria-pressed="false">全程</button></div><div class="controls" aria-label="道路数据来源"><button id="osmMap" type="button" aria-pressed="true">导航 OSM</button><button id="sceneMap" type="button" aria-pressed="false">场景 OpenDRIVE</button></div></div>
+      <canvas class="draw bev" id="routePlot" role="img" aria-label="道路网络、路口连接、导航路线和车载模型地图范围"></canvas>
+      <div class="foot"><div class="legend"><span><i class="swatch route"></i>道路</span><span><i class="swatch junction"></i>路口连接</span><span><i class="swatch"></i>导航路线</span><span><i class="swatch extent"></i>右图范围</span></div></div>
+      <p class="map-status" id="routeStatus">正在读取道路网络。</p>
+      <div class="foot"><a href="/maps/Town15-navigation.osm" download>OSM</a><a href="/maps/Town15.xodr" download>OpenDRIVE</a><a href="/maps/Town15-delivery-area.xosc" download>OpenSCENARIO</a></div>
+    </section>
+    <section class="panel" aria-labelledby="bev-title">
+      <div class="panel-head"><h2 id="bev-title" class="map-title">TemporalBEV 局部拓扑</h2><div class="controls" aria-label="选择局部图层"><button id="learned" type="button" aria-pressed="true">模型拓扑</button><button id="topology" type="button" aria-pressed="false">LiDAR 连通</button><button id="height" type="button" aria-pressed="false">回波高度</button><button id="lidar" type="button" aria-pressed="false">模型 LiDAR</button></div></div>
+      <canvas class="draw bev" id="bevPlot" role="img" aria-label="自车坐标系下的局部图层以及未来规划点"></canvas>
+      <div class="foot"><div class="legend"><span><i class="swatch"></i>模型轨迹</span><span><i id="layerSwatch" class="swatch learned"></i><span id="layerLabel">预测中心线连接</span></span><span id="roadLegend"><i class="swatch predicted-road"></i>预测道路</span><span id="blockedLegend" hidden><i class="swatch blocked"></i>高于拟合地面</span></div><a id="mapDownload" class="caption" download="town15-local-map.json" hidden>下载局部 JSON</a></div>
+      <p class="map-status" id="localStatus">等待同帧模型拓扑和规划。</p>
+      <p class="map-status" id="frame">帧 —</p>
+      <details><summary>查看规划点坐标与速度</summary><table class="table"><thead><tr><th>未来时刻</th><th>前向 (m)</th><th>右向 (m)</th><th>速度 (km/h)</th></tr></thead><tbody id="waypoints"><tr><td colspan="4">等待模型输出</td></tr></tbody></table></details>
+    </section>
+  </div>
+  <div class="body-grid">
+    <div class="column">
+      <section class="panel" aria-labelledby="camera-title">
+        <div class="panel-head"><h2 id="camera-title">实时相机</h2><div class="controls" aria-label="选择相机"><button id="chase" type="button" aria-pressed="true">跟车</button><button id="front" type="button" aria-pressed="false">前置</button></div></div>
+        <div class="screen"><img id="picture" alt="Town15 车辆实时相机画面" hidden><p id="placeholder">等待相机画面</p></div>
+        <div class="foot"><span id="cue">等待导航指令</span><span id="source">控制来源 —</span></div>
+      </section>
+      <section class="panel" aria-labelledby="speed-title">
+        <div class="panel-head slim"><h2 id="speed-title">未来 4 秒速度规划</h2><div class="legend sub"><span><i class="swatch"></i>目标速度</span><span><i class="swatch now"></i>当前车速</span></div></div>
+        <canvas class="draw speed-plot" id="speedPlot" role="img" aria-label="按未来时间绘制模型目标速度"></canvas>
+      </section>
+    </div>
+    <div class="column">
+      <section class="panel" aria-labelledby="control-title">
+        <div class="panel-head slim"><h2 id="control-title">辅助头与执行控制</h2><span class="caption">归一化为 %</span></div>
+        <table class="table"><thead><tr><th>信号</th><th>模型辅助头</th><th>实际下发</th></tr></thead><tbody id="controls"><tr><td colspan="3">等待模型输出</td></tr></tbody></table>
+      </section>
+    </div>
+  </div>
+  <p id="note" role="status">正在连接 Docker 查看器。</p>
+</main>
+<script src="/viewer.js" defer></script>
+</body></html>

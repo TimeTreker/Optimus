@@ -1,0 +1,50 @@
+name: optimus-drive
+
+services:
+  carla:
+    image: carla-local:1.0-ubuntu24.04
+    init: true
+    command: ["bash", "CarlaUnreal.sh", "-nullrhi", "-nosound", "-notrace", "-carla-rpc-port=2000", "-carla-streaming-port=2001"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 2000), 2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 48
+
+  navigation:
+    image: optimus-local:navigation-v1
+    build:
+      context: .
+      dockerfile: Dockerfile.navigation
+    init: true
+    environment:
+      ROUTE_FILE: /routes/town15-campus.json
+    volumes:
+      - ./routes:/routes:ro
+    healthcheck:
+      test: ["CMD", "python3", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/health', timeout=2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+
+  autonomy:
+    image: optimus-local:autonomy-v1
+    build:
+      context: .
+      dockerfile: Dockerfile.autonomy
+    init: true
+    depends_on:
+      carla:
+        condition: service_healthy
+      navigation:
+        condition: service_healthy
+    environment:
+      CARLA_HOST: carla
+      CARLA_PORT: '2000'
+      NAVIGATION_URL: http://navigation:8080
+      MISSION_REPORTS: /data/runtime
+    stop_grace_period: 20s
+    ports:
+      - '127.0.0.1:8785:8080'
+    volumes:
+      - ./data:/data

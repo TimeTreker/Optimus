@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+run=${MEMORY_RUN:-/mnt/DATA/optimus-town15/town15-local-memory-5k-Jud43B}
+viewer=${MEMORY_VIEWER:-/home/chromie/.codex/visualizations/2026/11/28/01a221eb-5d87-7641-aa48-131431d9e3fe/town15-continuation-TQXa9M-browser/town15-memory5k}
+original=/mnt/DATA/optimus-town15/town15-fusion5k-vFYX6B
+stage=${1:?cache, build, train, evaluate, test or export}
+shift
+case "$stage" in
+  cache) entry=memory5k_inputs.py ;;
+  build|train|evaluate|test) entry=train_memory5k.py ;;
+  export) entry=export_memory5k.py ;;
+  *) exit 2 ;;
+esac
+test -d "$run" && test -d "$viewer" && test "$run" != "$original"
+exec 9>>"$run/$stage.lock"
+flock -n 9 || exit 75
+docker run --init --rm --pull never --name "optimus-memory5k-$stage" --network none --shm-size 2g \
+  --cpus 22 --user "$(id -u):$(id -g)" -e PYTHONDONTWRITEBYTECODE=1 -e OMP_NUM_THREADS=1 -e OPENBLAS_NUM_THREADS=1 -e MKL_NUM_THREADS=1 \
+  -e NVIDIA_VISIBLE_DEVICES=void -e CUDA_VISIBLE_DEVICES= \
+  -v "$PWD/src:/project:ro" -w /project -v "$PWD/data/bev-v1/maps:/maps:ro" \
+  -v "$PWD/data/bev-semantic-sites-v2/town15-scale/operating-e2e:/prior:ro" \
+  -v "/mnt/DATA/optimus-town15/town15-scene-500k-20261212-a:/out:ro" -v /mnt/DATA/optimus-town15/full-town15-fit-rmDauu:/cache:ro \
+  -v "$original:/run5:ro" -v "$run:/mem" -v "$viewer:/viewer" --entrypoint python3 optimus-local:bev-dinov3 \
+  -u "$entry" "$stage" "$@" 2>&1 | tee -a "$run/$stage.log"

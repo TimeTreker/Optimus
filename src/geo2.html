@@ -1,0 +1,211 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Town15 · 几何定位与遮挡回放</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#162e3d;background:#eff3f5;font:14px/1.55 system-ui,"Noto Sans SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1500px;margin:auto;padding:22px 3% 50px}h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,2.15vw,32px);letter-spacing:-.03em}h2{font-size:18px}h3{font-size:15px}
+a{color:#066258;text-decoration:none}a:hover{text-decoration:underline}
+small,.sub{color:#516875;font-size:13px}.kicker{font-size:11px;letter-spacing:.16em;font-weight:700;color:#097564}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.push{margin-left:auto}.space{justify-content:space-between}.top{margin-top:12px}
+section,.chip{background:white;border:1px solid #d4dfe3;border-radius:12px;padding:16px;margin-top:14px}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.chip{padding:12px 16px}.chip b{font-size:23px;display:block;margin:3px 0;font-weight:650}.chip em{font-style:normal;font-size:14px;font-weight:450;color:#526976}
+.good{color:#087562}.bad{color:#b45309}.blue{color:#1753c2}.red{color:#c81831}.orange{color:#985000}.teal{color:#007568}
+button,select{font:inherit;color:inherit;padding:6px 10px;cursor:pointer;min-height:34px;border:1px solid #c9d6da;border-radius:7px;background:white}
+button:disabled{cursor:default;opacity:.38}button:hover,select:hover{border-color:#178d7b}button.active{background:#096c60;color:white;border-color:#096c60}
+label{cursor:pointer;display:inline-flex;align-items:center;gap:3px}input{accent-color:#067464}input[type=range]{min-width:85px;flex:1;cursor:pointer}
+.tools{padding:10px 0;border-bottom:1px solid #e1e9eb}.grid{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+figure{margin:0;min-width:0}figcaption{margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-weight:650}figcaption small{font-weight:400}
+canvas{width:100%;display:block;background:#eff5f5;border-radius:7px;cursor:zoom-in}.caption{font-size:12px;color:#526b79;margin-top:7px}
+.callout{padding:10px 12px;background:#f3f8f8;border-radius:7px;color:#34505d;font-size:13px}
+dialog{width:min(96vw,1320px);background:white;border:0;border-radius:12px;padding:14px}dialog img{display:block;max-height:82vh;width:100%;object-fit:contain;cursor:zoom-out}dialog::backdrop{background:#142431ad}
+table{border-collapse:collapse;white-space:nowrap;width:100%;text-align:right}th,td{padding:7px 10px;border-bottom:1px solid #e4eaec;font-size:13px}th{font-weight:550;color:#526876}td:first-child,th:first-child{text-align:left;padding-left:0}
+.scroll{overflow-x:auto}tbody tr:hover{background:#fafcfb}summary{cursor:pointer;color:#0b6157;font-weight:600}
+.split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:22px}.plot svg{display:block;width:100%}.plot text{font:12px system-ui;fill:#536b77}
+#state{font-size:13px}#state.bad{font-weight:600}.dot{width:9px;height:9px;border-radius:50%;background:currentColor;display:inline-block;margin-right:5px}
+#where{font-weight:600;min-width:72px;text-align:center}.pill{background:#e9f3ef;color:#096c60;border-radius:5px;padding:4px 8px;font-size:12px}
+#time{font-size:13px}.tabs{gap:6px}#selector{max-width:100%}.chips small{display:block}
+@media(max-width:1100px){main{padding:14px}.grid{grid-template-columns:1fr 1fr}.grid figure:first-child{grid-column:1/-1;display:grid;grid-template-columns:1.3fr 1fr;gap:6px 14px}.grid figure:first-child figcaption{grid-column:1/-1}.split{grid-template-columns:1fr}.chip{padding:10px}.chip b{font-size:20px}}
+@media(max-width:720px){.chips{grid-template-columns:1fr 1fr}.chip b{font-size:18px}.row{gap:7px}.push{margin-left:0}select{max-width:100%}.grid figure:first-child{display:block}section{padding:12px}.grid{gap:7px}main{padding:10px}.grid figcaption{font-size:13px}h2{font-size:16px}.sub,small{font-size:12px}}
+
+#graph{width:100%;aspect-ratio:2.7;background:#f8fafb;margin-top:10px}#trace{font-size:13px}h2{margin:0}#camera{aspect-ratio:16/9}
+@media(max-width:980px){.grid figure:first-child{display:block}.grid figure:first-child canvas{float:left;width:54%;margin-right:12px}.grid figure:first-child #graph{width:42%;margin-left:auto}}
+@media(max-width:600px){.grid figure:first-child canvas,.grid figure:first-child #graph{width:100%;float:none}}
+</style></head>
+<body><main><header class="row space"><div><div class="kicker">TOWN15　/　LOCALIZATION　·　CPU</div>
+<h1>局部地图记忆与遮挡回放</h1><p class="sub">50 条训练片段 · 5,000 帧 · 传感器拓扑与 SD 道路 · CPU 回放</p></div>
+<nav class="row"><a href="#replay">同步回放</a><a href="#accuracy">定位误差</a><a href="#coverage">五秒覆盖</a><a href="#missing">遮挡测试</a><a href="../town15-sd5k/#replay">感知对照 ↗</a></nav></header>
+<div class="chips" id="chips"></div>
+<section id="replay"><div class="row space"><div class="row"><h2>同帧对照</h2><span id="status" class="good">读取中</span></div>
+<div class="row"><button id="coast">五秒遮挡</button><button id="geo" class="active">导航定位</button><button id="occ">车道细节</button><select id="scene" aria-label="误差场景"></select><select aria-label="道路先验" id="prior"><option value="guard">过期 SD · 置信度过滤</option><option value="clean">原始 SD</option><option value="bias">定位偏移 5 米</option><option value="fixed">偏移 5 米 · 先定位</option></select></div></div>
+<div class="row top" id="jump"><span class="sub">遮挡进度</span><button data-j="29">遮挡前</button><button data-j="39">1 秒</button><button data-j="59">3 秒</button><button data-j="79">5 秒</button><button data-j="80">过期</button><button data-j="82">恢复</button><span class="push"></span><button id="blocked">已抑制的假支路</button><button id="miss">漏过的假支路</button></div>
+<div class="row top"><select id="route" aria-label="训练片段"></select><button id="prev">←</button><button id="play">播放</button><button id="next">→</button><span id="where"></span><input id="seek" type="range" min="0" max="99" value="0" aria-label="时间轴"><button id="fail">下一处误修正</button></div>
+<div class="row tools"><label class="teal"><input id="top" checked type="checkbox">记忆拓扑</label><label><input id="edges" type="checkbox">有向连接</label><label class="blue"><input id="ref" type="checkbox">参考车道</label><span class="push" id="time"></span></div>
+<div class="grid top">
+<figure><figcaption>前相机 <small id="frame"></small></figcaption><canvas id="camera" width="960" height="540"></canvas>
+<p id="reason" class="callout top"></p><p id="trace" class="top"></p><canvas id="graph" width="640" height="225"></canvas></figure>
+<figure><figcaption><span id="title0"></span><small id="cap0"></small></figcaption><canvas id="left" width="640" height="720"></canvas></figure>
+<figure><figcaption><span id="title1"></span><small id="cap1"></small></figcaption><canvas id="right" width="640" height="720"></canvas></figure></div>
+<div class="row top"><b class="teal">━ 观测车道</b><b class="orange">┄ 历史车道</b><b style="color:#8056af">┄ SD 道路</b><b class="red" id="spur">━ 人工加入的假支路</b><b class="blue">━ 参考车道</b><span class="push">自车向上 · 网格 5 米 · 点击图像放大</span></div>
+<p class="caption" id="hint"></p></section>
+<section id="coverage"><h2>五秒无新观测 · 道路方向覆盖</h2>
+<p class="sub">先观测 3 秒，之后连续 50 帧只用里程计移动遮挡前的道路与历史几何。按参考车道每条 12 点计算，距离不超过 3.5 米且方向差不超过 45° 即覆盖。这个宽松指标不检验车道位置、连接正确性或通行安全。</p>
+<div class="scroll top"><table id="coastScore"></table></div>
+<p class="callout top" id="summary"></p>
+<div class="scroll top"><table id="details"></table></div>
+<p class="caption">持续覆盖要求连续 50 帧每帧达到 70%，仅作诊断。过期图按编号移除约四分之一的道路段，再加入一条固定假支路。红色由评估程序标识，过滤模块无法获取真假标签。假支路统计按帧累计，不等于独立路口数。</p></section>
+<section id="accuracy"><h2>导航位置误差</h2><p class="sub">以原始记录的 GNSS 为基准，注入可控偏差。单位为米。误修正表示校正后比初始偏差多 1 厘米以上。测试未向服务提供真实偏移量或定位精度。</p>
+<div class="scroll top"><table id="scores"></table></div><p id="bench" class="callout top"></p></section>
+<section id="missing"><h2>连续两秒遮挡 · 车道与连接</h2>
+<p class="sub">每段第 3 至第 5 秒移除全部车道与可见路面观测。原相机保留作参考。使用 1 米有向车道几何匹配，汇总 50 段相同时刻。只统计历史延续能力。</p>
+<div class="scroll top"><table id="masks"></table></div><p class="caption">两版均允许可靠历史在遮挡下延续。新版重新裁剪可见窗口，并扩大连续观测的保留范围。车道级拓扑最多保留 1.5 秒。低置信轨迹仍使用 0.45 秒上限。恢复观测后重新更新，不把历史当成新测量。</p></section>
+</main><dialog id="zoom"><button id="close">关闭 ×</button><img id="big" alt="放大视图"></dialog>
+<script>
+const data=/*DATA*/null
+const $=id=>document.getElementById(id),pct=x=>x==null?'—':(x*100).toFixed(1)+'%',m=v=>v.toFixed(2)+' m'
+const {metrics:M,occlusion:O}=data.report,B=data.bench
+const modes={m5:'偏移 5 米',m3:'偏移 3 米',reverse:'反向偏移 5 米',lateral:'垂直方向偏移 5 米',clean:'无注入偏差',stale:'过期道路',broken:'方向与连接错误'}
+function table(id,headers,rows){$(id).innerHTML='<thead><tr>'+headers.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}
+const C=data.coast.cases,G=C.guard,S=C.stale,A=data.report.baseline
+$('chips').innerHTML=[['遮挡 5 秒 · 原始 SD 加记忆',pct(C.clean.seconds[5].combined)],['遮挡 5 秒 · 过期图过滤后',pct(G.seconds[5].combined)],['假支路可见帧 · 过滤前后',S.spur_frames+' → '+G.spur_frames],['遮挡 1 秒 · 车道召回',pct(O[9].short.metrics.lane_recall)+' → '+pct(O[9].long.metrics.lane_recall)]].map(([a,b])=>'<div class="chip"><small>'+a+'</small><b>'+b+'</b></div>').join('')
+$('route').innerHTML=data.clips.map(c=>'<option value="'+c.index+'">'+c.route+' · '+c.weather+'</option>').join('')
+$('scene').innerHTML=Object.keys(modes).map(k=>'<option value="'+k+'">'+modes[k]+'</option>').join('')
+table('scores',['场景','原始偏差','上版均值','本版均值','本版 P95','上版误修正','本版误修正'],Object.entries(M).map(([k,v])=>[modes[k]||'偏移 1 米',m(v.before),m(A[k].mean),m(v.mean),m(v.p95),pct(A[k].worse),pct(v.worse)]))
+const sets={clean:'原始 SD',bias:'偏移 5 米',fixed:'偏移 5 米 · 先定位',stale:'过期 SD',guard:'过期 SD · 过滤后'}
+table('coastScore',['道路来源','第 5 秒仅 SD','加记忆 · 1 秒','加记忆 · 3 秒','加记忆 · 5 秒','持续覆盖','假支路可见帧'],Object.entries(C).map(([k,v])=>[sets[k],pct(v.seconds[5].sd),...[1,3,5].map(i=>pct(v.seconds[i].combined)),v.over70+' / '+v.withGT,v.spur_frames]))
+table('details',['过期 SD · 过滤后','平均行驶','参考点数','仅历史','仅 SD','两者合并'],Object.entries(G.seconds).map(([t,v])=>[t+' 秒',m(v.travel),v.points,pct(v.memory),pct(v.sd),pct(v.combined)]))
+$('summary').textContent='过滤减少了 '+pct(1-G.spur_frames/S.spur_frames)+' 的假支路可见帧。第 5 秒覆盖率由 '+pct(S.seconds[5].combined)+' 变为 '+pct(G.seconds[5].combined)+'。实际车道记忆最多延续 1.5 秒，之后只显示道路级提示。'
+table('masks',['状态','上版召回','仅裁剪召回','新记忆召回','新记忆精确率','匹配车道 / 标注','连接召回'],Object.entries(O).map(([t,a])=>[+t<20?'遮挡 '+((+t+1)/10).toFixed(1)+' 秒':'恢复后第 '+(+t-19)+' 帧',pct(a.short.metrics.lane_recall),pct(a.crop.metrics.lane_recall),pct(a.long.metrics.lane_recall),pct(a.long.metrics.lane_precision),a.long.counts.matched_lanes+' / '+a.long.counts.target_lanes,pct(a.long.metrics.successor_recall)]))
+$('bench').textContent=B.samples+' 次调用 · 核心计算 P50 / P95 为 '+B.core_ms[50]+' / '+B.core_ms[95]+' ms，本地 HTTP 往返为 '+B.http_ms[50]+' / '+B.http_ms[95]+' ms。未计入上游感知、地图生成和客户端编码。'
+let frames=null,clip=-1,j=0,playing=0,ticket=0,occ=false,coast=false
+function line(c,p,col,w,d=[]){if(!p.length)return;c.lineWidth=w;c.strokeStyle=col;c.setLineDash(d);c.lineCap='round';c.lineJoin='round';c.beginPath();c.moveTo(...p[0]);for(let q of p.slice(1))c.lineTo(...q);c.stroke();c.setLineDash([])}
+function xy([x,y]){return [320+y*.2,560-x*.2]}
+function arrow(c,a,b,col){
+ let x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,t=Math.atan2(b[1]-a[1],b[0]-a[0])
+ line(c,[[x-12*Math.cos(t+.5),y-12*Math.sin(t+.5)],[x,y],[x-12*Math.cos(t-.5),y-12*Math.sin(t-.5)]],col,4)
+}
+function paint(f,r,k){
+ const c=$(k?'right':'left').getContext('2d')
+ c.fillStyle='#f2f6f7';c.fillRect(0,0,640,720)
+ for(let i=20;i<640;i+=100)line(c,[[i,0],[i,720]],'#d5dfe1',1.5)
+ for(let i=60;i<720;i+=100)line(c,[[0,i],[640,i]],'#d5dfe1',1.5)
+ const h=f.hint,guard=$('prior').value==='guard',both=k||guard
+ const g=coast?h.lane:occ?(k?f.long:f.short):f.topology
+ if($('ref').checked) for(const p of f.ref)line(c,p.map(xy),'#377de8',7)
+ if(coast){
+  const v=h.cases[!k&&guard?'stale':$('prior').value]
+  if(v){
+   v.sd.forEach((p,i)=>{
+    const u=p.map(xy),bad=v.bad[i],col=bad?'#d31a3e':'#7540a4'
+    c.globalAlpha=bad?1:Math.min(1,.55+v.w[i])
+    line(c,u,col,bad?8:6,bad?[]:[14,6]);arrow(c,...u,col)
+   })
+   if(both&&$('top').checked)h.corr.forEach((p,i)=>{c.globalAlpha=Math.min(1,.5+h.w[i]);line(c,p.map(xy),'#ba6200',4,[8,6])})
+   c.globalAlpha=1
+  }
+ }else if(!occ){
+  const delta=k?r.estimate.shift:r.prev
+  for(const p of r.pre){
+   let u=p.map(([x,y])=>xy([x+100*delta[0],y+100*delta[1]]))
+   line(c,u,'#9268b8',6);arrow(c,...u,'#8056af')
+  }
+ }
+ if($('top').checked&&(!coast||!h.masked))for(const l of g.lanes){
+  const diff=!coast&&!occ&&k&&(r.diff.local_only.includes(l.id)||r.diff.direction_conflict.includes(l.id))
+  line(c,l.p.map(xy),diff?'#d31a3e':l.age?'#c5710a':'#008375',diff?6:4,l.age?[9,6]:[])
+ }
+ if($('edges').checked&&(!coast||!h.masked)){
+  let ids=new Map(g.lanes.map(l=>[l.id,l.p]))
+  for(let [a,b] of g.links){let p=ids.get(a).slice(-2).concat(ids.get(b).slice(0,2)).map(xy);line(c,p,'#31465b',2);arrow(c,p[0],p.at(-1),'#31465b')}
+ }
+ c.fillStyle='#15394e';c.beginPath();c.moveTo(320,535);c.lineTo(307,576);c.lineTo(333,576);c.fill()
+ if(coast){
+  const v=h.cases[!k&&guard?'stale':$('prior').value]
+  $('title'+k).textContent=!v?(h.masked?'道路提示已过期':'局部观测'):(guard?(k?'过滤后 + 记忆':'过期 SD + 记忆'):(k?'SD + 记忆':'仅 SD 道路'))
+  $('cap'+k).textContent=v?'覆盖 '+pct(both?v.coverage:v.nav):g.lanes.length+' 条车道'
+ }else{
+  $('title'+k).textContent=occ?(k?'新版记忆':'上版记忆'):(k?'多段一致性检查':'上版定位')
+  $('cap'+k).textContent=occ?g.lanes.length+' 车道 · '+g.links.length+' 连接':m(k?r.error:r.old_error)
+ }
+}
+function plot(k){
+ let c=$('graph').getContext('2d')
+ c.clearRect(0,0,640,225)
+ let values=frames.map(f=>occ?f.long.lanes.length:f.maps[k].error),prev=frames.map(f=>occ?f.short.lanes.length:f.maps[k].old_error)
+ if(coast){
+  const key=$('prior').value
+  values=frames.map(f=>100*(f.hint.cases[key]?.coverage??0))
+  prev=frames.map(f=>100*((key==='guard'?f.hint.cases.stale?.coverage:f.hint.cases[key]?.nav)??0))
+ }
+ let vmax=coast?100:Math.max(...values,...prev,1)*1.06
+ const x=i=>46+i*5.8,y=v=>188-160*v/vmax
+ if(occ||coast){c.fillStyle='#f9ead1';c.fillRect(x(30),10,x(coast?80:50)-x(30),180)}
+ for(let [a,col] of [[prev,'#9268b8'],[values,'#018675']])line(c,a.map((v,i)=>[x(i),y(v)]).slice(coast?30:0,coast?80:100),col,3.4)
+ line(c,[[x(j),12],[x(j),190]],'#192e44',2)
+ c.font='18px system-ui';c.fillStyle='#435a66';c.fillText(vmax.toFixed(1),4,26);c.fillText('0',14,191)
+ for(let i=0;i<100;i+=20)c.fillText((i/10)+'s',x(i),216)
+}
+async function show(at){
+ j=Math.max(0,Math.min(99,at));if(!frames)return
+ const f=frames[j],k=$('scene').value,r=f.maps[k],img=new Image(),id=++ticket
+ img.src=f.photo;await img.decode();if(id!==ticket)return
+ $('camera').getContext('2d').drawImage(img,0,0,960,540)
+ $('time').textContent=data.clips[clip].route+' · '+(j/10).toFixed(1)+' 秒'
+ $('frame').textContent='帧 '+f.frame;$('seek').value=j;$('where').textContent=(j+1)+' / 100'
+ paint(f,r,0);paint(f,r,1);plot(k)
+ if(coast){
+  const h=f.hint,v=h.cases[$('prior').value],guard=$('prior').value==='guard'
+  const raw=h.cases.stale?.bad.some(Boolean)
+  $('reason').textContent=v?'遮挡 '+((j-29)/10).toFixed(1)+' 秒，已行驶 '+m(h.dist)+'。'+(guard&&raw?(v.bad.some(Boolean)?'假支路仍在。':'已抑制假支路。'):'')+'保留 '+h.corr.length+' 条历史道路提示，最高权重 '+(h.w.length?Math.max(...h.w).toFixed(2):'—')+'。':h.masked?'已经超过 5 秒，清空道路提示。':(j<30?'正在积累独立观测。':'恢复观测，重新建图。')
+  $('trace').textContent='方向覆盖率 (%) · 紫色为左图，绿色为右图'
+  $('hint').textContent='遮挡期间相机仅供查看。橙色为降权后的历史道路提示，紫色为 SD 先验，蓝色参考仅用于评估。权重是启发式分值。'+(guard?'红色标明模拟的假支路。':'')+'本段不使用车道连接推断。'
+  return
+ }
+ const state={keep:'保留原始位置',move:'几何匹配修正',hold:'短时保持',off:'无有效匹配'}
+ $('reason').textContent=occ?(f.blocked?'已遮挡 '+((j-29)/10).toFixed(1)+' 秒 · 本帧没有新观测':'独立观测可用')+'。历史保留 '+f.long.lanes.filter(l=>l.age>0).length+' 条车道。':state[r.estimate.decision]+' · 平移 '+m(Math.hypot(...r.estimate.shift))+'。位置误差 '+m(Math.hypot(...r.bias))+' → '+m(r.error)+'。'
+ $('trace').textContent=occ?'车道数 · 紫色为原记忆，绿色为新记忆':'位置误差 · 紫色为上版，绿色为本版'
+ $('hint').textContent=occ?'橙色虚线是记忆保留的车道。参考车道只用于核验。模拟遮挡只对观测做屏蔽，原图未改动。':'紫色为导航道路。右图红色为局部独有或方向不符的候选差异，可能来自感知、定位或地图的误差。不会修改全局地图。'
+}
+function stop(){clearInterval(playing);playing=0;$('play').textContent='播放'}
+function load(i,at=0){
+ stop();frames=null;ticket++;clip=i;j=at;$('route').value=i;$('status').textContent='载入中…'
+ const el=document.createElement('script');el.src=data.clips[i].file;el.onload=()=>el.remove();el.onerror=()=>$('status').textContent='片段加载失败';document.body.appendChild(el)
+}
+window.geoClip=async(i,body)=>{
+ let raw=Uint8Array.from(atob(body),c=>c.charCodeAt(0))
+ let a=JSON.parse(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).text())
+ if(i!==clip)return
+ frames=a;$('status').textContent='已载入 100 帧';show(j)
+}
+$('prev').onclick=()=>{stop();show(j-1)};$('next').onclick=()=>{stop();show(j+1)}
+$('seek').oninput=e=>{stop();show(+e.target.value)}
+$('play').onclick=()=>{if(!frames)return;if(playing)return stop();if(j===99)show(0);$('play').textContent='暂停';playing=setInterval(()=>j===99?stop():show(j+1),170)}
+$('route').onchange=e=>load(+e.target.value,j)
+for(let id of ['top','edges','ref','scene'])$(id).onchange=()=>show(j)
+function setMode(v,at){
+ stop();occ=v==='occ';coast=v==='coast'
+ for(let id of ['geo','occ','coast'])$(id).classList.toggle('active',id===v)
+ $('scene').hidden=occ||coast;$('prior').hidden=!coast;$('jump').style.display=coast?'flex':'none'
+ $('fail').hidden=occ||coast;$('ref').checked=occ||coast;$('edges').disabled=coast
+ $('spur').textContent=occ?'':coast?'━ 人工加入的假支路':'━ 候选差异'
+ show(at??(occ?39:coast?79:j))
+}
+for(let id of ['geo','occ','coast'])$(id).onclick=()=>setMode(id)
+for(let el of document.querySelectorAll('[data-j]'))el.onclick=()=>{stop();show(+el.dataset.j)}
+$('prior').onchange=()=>{stop();show(j>=30&&j<80?j:79)}
+function example(missed){
+ $('prior').value='guard'
+ for(let i=1;i<=50;i++){
+  let entry=data.clips[(clip+i)%50],points=entry.examples.filter(p=>p[1]===missed)
+  if(points.length){load(entry.index,points[Math.floor(points.length/2)][0]);return}
+ }
+}
+$('blocked').onclick=()=>example(0);$('miss').onclick=()=>example(1)
+$('fail').onclick=()=>{stop();if(!frames)return;let k=$('scene').value;for(let n=1;n<=100;n++){let i=(j+n)%100,r=frames[i].maps[k];if(r.error>Math.hypot(...r.bias)+.01)return show(i)}$('reason').textContent='本片段未发现这种误修正，切换片段可继续检查。'}
+for(let id of ['camera','left','right'])$(id).onclick=()=>{stop();$('big').src=$(id).toDataURL();$('zoom').showModal()}
+$('big').onclick=$('close').onclick=()=>$('zoom').close()
+const query=new URLSearchParams(location.search)
+const mode=query.get('mode')||'coast'
+if(sets[query.get('source')]&&query.get('source')!=='stale')$('prior').value=query.get('source')
+setMode(mode)
+load(Math.min(49,Math.max(0,Number(query.get('clip')??(coast?33:16))||0)),Math.min(99,Math.max(0,Number(query.get('at')??(coast?79:occ?39:45))||0)))
+</script></body></html>

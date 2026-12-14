@@ -1,0 +1,30 @@
+name: optimus-drive
+services:
+  location:
+    image: optimus-local:bev-dinov3
+    pull_policy: never
+    init: true
+    entrypoint: ["python3", "-u", "/app/location_service.py"]
+    read_only: true
+    user: "1000:1000"
+    cpus: 1
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      NVIDIA_VISIBLE_DEVICES: void
+      CUDA_VISIBLE_DEVICES: ""
+    volumes:
+      - ./src/location_service.py:/app/location_service.py:ro
+      - ./src/geometric_location.py:/app/geometric_location.py:ro
+      - ./src/local_map_memory.py:/app/local_map_memory.py:ro
+      - ./src/sd_local_map.py:/app/sd_local_map.py:ro
+      - ./data/bev-v1/maps/Town15-navigation.osm:/maps/Town15-navigation.osm:ro
+    ports:
+      - "127.0.0.1:32815:8081"
+    healthcheck:
+      test: ["CMD","python3","-c","from urllib.request import urlopen; urlopen('http://127.0.0.1:8081/health', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5

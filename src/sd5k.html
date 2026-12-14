@@ -1,0 +1,269 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Town15 · 道路先验与局部记忆</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#162e3d;background:#eff3f5;font:14px/1.55 system-ui,"Noto Sans SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1500px;margin:auto;padding:22px 3% 50px}h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,2.15vw,32px);letter-spacing:-.03em}h2{font-size:18px}h3{font-size:15px}
+a{color:#066258;text-decoration:none}a:hover{text-decoration:underline}
+small,.sub{color:#516875;font-size:13px}.kicker{font-size:11px;letter-spacing:.16em;font-weight:700;color:#097564}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.push{margin-left:auto}.space{justify-content:space-between}.top{margin-top:12px}
+section,.chip{background:white;border:1px solid #d4dfe3;border-radius:12px;padding:16px;margin-top:14px}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.chip{padding:12px 16px}.chip b{font-size:23px;display:block;margin:3px 0;font-weight:650}.chip em{font-style:normal;font-size:14px;font-weight:450;color:#526976}
+.good{color:#087562}.bad{color:#b45309}.blue{color:#1753c2}.red{color:#c81831}.orange{color:#985000}.teal{color:#007568}
+button,select{font:inherit;color:inherit;padding:6px 10px;cursor:pointer;min-height:34px;border:1px solid #c9d6da;border-radius:7px;background:white}
+button:disabled{cursor:default;opacity:.38}button:hover,select:hover{border-color:#178d7b}button.active{background:#096c60;color:white;border-color:#096c60}
+label{cursor:pointer;display:inline-flex;align-items:center;gap:3px}input{accent-color:#067464}input[type=range]{min-width:85px;flex:1;cursor:pointer}
+.tools{padding:10px 0;border-bottom:1px solid #e1e9eb}.grid{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+figure{margin:0;min-width:0}figcaption{margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-weight:650}figcaption small{font-weight:400}
+canvas{width:100%;display:block;background:#eff5f5;border-radius:7px;cursor:zoom-in}.caption{font-size:12px;color:#526b79;margin-top:7px}
+.callout{padding:10px 12px;background:#f3f8f8;border-radius:7px;color:#34505d;font-size:13px}
+dialog{width:min(96vw,1320px);background:white;border:0;border-radius:12px;padding:14px}dialog img{display:block;max-height:82vh;width:100%;object-fit:contain;cursor:zoom-out}dialog::backdrop{background:#142431ad}
+table{border-collapse:collapse;white-space:nowrap;width:100%;text-align:right}th,td{padding:7px 10px;border-bottom:1px solid #e4eaec;font-size:13px}th{font-weight:550;color:#526876}td:first-child,th:first-child{text-align:left;padding-left:0}
+.scroll{overflow-x:auto}tbody tr:hover{background:#fafcfb}summary{cursor:pointer;color:#0b6157;font-weight:600}
+.split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:22px}.plot svg{display:block;width:100%}.plot text{font:12px system-ui;fill:#536b77}
+#state{font-size:13px}#state.bad{font-weight:600}.dot{width:9px;height:9px;border-radius:50%;background:currentColor;display:inline-block;margin-right:5px}
+#where{font-weight:600;min-width:72px;text-align:center}.pill{background:#e9f3ef;color:#096c60;border-radius:5px;padding:4px 8px;font-size:12px}
+#time{font-size:13px}.tabs{gap:6px}#selector{max-width:100%}.chips small{display:block}
+@media(max-width:1100px){main{padding:14px}.grid{grid-template-columns:1fr 1fr}.grid figure:first-child{grid-column:1/-1;display:grid;grid-template-columns:1.3fr 1fr;gap:6px 14px}.grid figure:first-child figcaption{grid-column:1/-1}.split{grid-template-columns:1fr}.chip{padding:10px}.chip b{font-size:20px}}
+@media(max-width:720px){.chips{grid-template-columns:1fr 1fr}.chip b{font-size:18px}.row{gap:7px}.push{margin-left:0}select{max-width:100%}.grid figure:first-child{display:block}section{padding:12px}.grid{gap:7px}main{padding:10px}.grid figcaption{font-size:13px}h2{font-size:16px}.sub,small{font-size:12px}}
+</style></head><body>
+<main><header class="row space"><div><div class="kicker">TEMPORALBEV　/　TOWN15　·　DINOV3</div><h1>导航先验与局部地图记忆</h1>
+<p class="sub">50 条路径 · 5,000 帧训练集 · 七类矢量平均 F1 · 0.5 米匹配</p></div>
+<nav class="row"><a href="#replay">逐帧对照</a><a href="#metrics">全量结果</a><a href="#continuity">冷启动与偏差</a><a href="#training">损失曲线</a><a href="../town15-memory5k/#replay">仅历史版 ↗</a></nav></header>
+<div class="chips" id="chips"></div>
+<section id="replay">
+<div class="row space"><div class="row"><h2>同帧回放</h2><span id="state" class="good">读取中…</span></div>
+<div class="row tabs" id="views"><button data-set="ab" class="active">历史 / 融合</button><button data-set="cold">无记忆 / 仅导航</button><button data-set="bad">融合 / 过期图</button><button data-set="links">融合 / 错向图</button><button data-set="shift">融合 / 偏移 5 米</button><button data-set="maps">读入 / 写回</button></div></div>
+<div class="row top"><select id="route" aria-label="训练路径"></select><button id="prev" aria-label="上一帧">←</button><button id="play">播放</button><button id="next" aria-label="下一帧">→</button>
+<span id="where">1 / 100</span><input aria-label="时间轴" id="seek" type="range" min="0" max="99" value="0">
+<select id="speed" aria-label="回放速度"><option value="500">0.2 倍速</option><option value="200">0.5 倍速</option><option value="100">原速</option></select></div>
+<div class="row tools">
+<select id="category" aria-label="交通元素"><option value="-1">全部交通元素</option></select>
+<label class="blue"><input id="truth" type="checkbox" checked>标注</label><label class="red"><input type="checkbox" id="pred" checked>模型</label>
+<label class="orange"><input type="checkbox" id="history" checked>历史补出</label>
+<label class="teal"><input type="checkbox" id="road" checked>道路先验</label><label><input type="checkbox" id="edges">车道连接</label><label><input type="checkbox" id="boundary">边界</label>
+<select class="push" id="find" aria-label="定位样例"><option value="recovered">融合后命中</option><option value="regressed">融合后漏检</option></select><button id="jump">下一个样例 ↗</button></div>
+<div class="grid top"><figure><figcaption>前相机 <select id="overlay" aria-label="相机投影"><option value="both">历史 + 导航</option><option value="on">仅历史</option><option value="only">仅导航先验</option><option value="off">无记忆</option><option value="m5">偏移 5 米</option><option value="stale">过期图</option><option value="broken">错向图</option><option value="prior">读入地图</option><option value="updated">写回地图</option><option value="none">原图</option></select></figcaption>
+<canvas width="960" height="540" id="camera" aria-label="前相机原图与投影"></canvas>
+<div><p id="time" class="top"></p><p class="callout top" id="reason"></p><p class="caption" id="projection">地面线和面按 LiDAR 估计地面高度投影。信号灯仅有平面点位，在 BEV 中显示。点击图片可放大。</p></div></figure>
+<figure><figcaption><span id="leftTitle">仅感知历史</span><small id="leftInfo"></small></figcaption><canvas width="640" height="720" id="left" aria-label="左侧局部地图"></canvas><p class="caption" id="leftCap"></p></figure>
+<figure><figcaption><span id="rightTitle">历史 + 导航</span><small id="rightInfo"></small></figcaption><canvas width="640" height="720" id="right" aria-label="右侧局部地图"></canvas><p class="caption" id="rightCap"></p></figure></div>
+<div class="row top sub"><span class="blue">● 标注</span><span class="red">● 当前候选的模型输出</span><span class="orange">● 历史补出</span><span class="teal">━ 已确认道路</span><span style="color:#7254b0">┄ 待确认或遮挡</span><span style="color:#737882">┄ 冲突或失效</span><span>◎ 对照目标</span><span class="push">自车朝上　网格 5 米　← → 逐帧</span></div>
+<p class="caption">粗线箭头表示道路级 SD 先验。灰色路段不参与解码。细线及面表示模型或标注的交通元素。“读入 / 写回”展示独立感知记忆，历史预测不参与自我确认。相机图层可单独选择。</p>
+<details class="top"><summary>查看本帧道路可信度与保留的连接</summary><div class="scroll"><table id="segmentTable"></table></div></details>
+<details class="top"><summary>本帧读入了哪些历史元素？</summary><div class="scroll"><table id="tracks"></table></div>
+<p class="caption">局部 ID 在单条路径内有效。历史年龄从最后一次独立观测开始计时。记忆中允许保留尚未通过最终分类器的候选。</p></details>
+</section>
+<section id="metrics"><h2>同帧对照 · 5,000 帧</h2>
+<p class="sub">四种配置共用相同的传感器和历史解码权重。“仅导航”每帧清空历史，先验仍须经过当前观测检查。所有配置都使用相机、LiDAR 和短时运动。</p>
+<div class="scroll top"><table id="results"></table></div>
+<p class="callout top" id="delta"></p>
+<p class="caption">七类按类别平均，不包含只核实了正例的实漆停止线。分类门限 0.5，停止线沿用 0.8 的独立观测门限。参考标注只在离线训练和评分时使用。无六个隔离点数据。</p></section>
+<section id="continuity"><h2>冷启动和过期导航 · 累计七类平均 F1</h2>
+<p class="sub">每段从空记忆开始，统计首帧和前 1、3、5、10 秒。每列合并 50 段的对应帧后计算，只平均有标注的类别。误差场景为人工扰动。</p>
+<div class="scroll top"><table id="stress"></table></div>
+<p class="caption">过期图删除部分道路并添加虚假支路。错向图翻转方向并重接后继。候选错配在同帧内轮换道路特征。断图逐候选核对回退值，共 5,000 帧。以上测量交通元素的输出变化，不评价规划或通行安全。</p></section>
+<section id="training"><div class="split"><div><h2>地图融合层训练损失</h2><div class="plot" id="plot"></div><div class="row sub"><span class="teal">● 总损失</span><span class="blue">● 分类</span><span style="color:#a36214">● 几何损失 × 1.3</span></div></div>
+<div><h2>从本帧观测到下一帧地图</h2><p id="about" class="top"></p>
+<p class="sub top">每个时刻用可行驶空间和车道方向核实道路。冲突立即屏蔽，连续三次矛盾后标记失效，持续支持后可以恢复。上一时刻的点、折线、多边形和车道连接先用车速与 IMU 对齐，再与当前 BEV 特征共同决定置信度和几何。写回时使用独立观测，历史推断不会自己延长有效期。灯色与动态障碍物不进入静态地图。</p>
+<p class="sub top">这是训练集拟合实验。DINOv3、传感器融合和原有输出头冻结，未训练或测试规划。</p></div></div></section>
+</main>
+<dialog id="zoom"><div class="row space"><h3 id="bigTitle"></h3><button id="close">关闭 ×</button></div><img id="big" alt="放大视图"></dialog>
+<script>
+const data=/*DATA*/null
+const $=id=>document.getElementById(id),fmt=v=>v==null?'—':(v*100).toFixed(1)+'%',num=x=>x.toLocaleString('zh-CN')
+const {metrics:M,training:T}=data.report
+const rows=m=>[['七类矢量平均 F1',m.vectors.macro_f1],...data.kinds.map((k,i)=>[data.classes[i]+(i===1?'召回率':' F1'),i===1?m.stop.hits/m.stop.targets:m.vectors.classes[k].f1])]
+const diff=(a,b)=>'<span class="'+(b>=a?'good':'bad')+'">'+(b>a?'+':'')+((b-a)*100).toFixed(2)+' 个百分点</span>'
+const opts=(a)=>a.map((name,i)=>'<option value="'+i+'">'+name+'</option>').join('')
+$('route').innerHTML=opts(data.clips.map(z=>z.route+' · '+z.weather))
+$('category').innerHTML+=opts(data.classes)
+const order=['off','on','only','both'],names=['A　无记忆','B　仅感知历史','C　仅导航先验','D　历史 + 导航']
+const fmt2=v=>(v*100).toFixed(2)+'%'
+const val=k=>M[k].vectors.macro_f1
+const changes=k=>data.clips.reduce((n,c)=>n+c.changes[k],0)
+$('delta').textContent='相对仅历史，融合后新命中 '+num(changes('recovered'))+' 个标注，同时漏掉原先命中的 '+num(changes('regressed'))+' 个。按帧累计，不含停止线。同一元素在多帧出现会重复计数。'
+$('chips').innerHTML=order.map((k,i)=>'<div class="chip"><small>'+names[i]+'</small><b>'+fmt2(val(k))+'</b><small>首帧 '+fmt2(M[k].cold[1])+'</small></div>').join('')
+function table(id,header,rows){
+ $(id).innerHTML='<thead><tr>'+header.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody>'
+}
+table('results',['指标',...names,'D 相对 B','D 精确率','D 召回率'],rows(M.both).map(([name,v],i)=>{
+ const obj=M.both.vectors.classes[data.kinds[i-1]]
+ return [name,...order.map(k=>fmt2(rows(M[k])[i][1])),diff(rows(M.on)[i][1],v),obj?fmt2(obj.precision):'—',obj?fmt2(obj.recall):i===2?fmt2(v):'—']
+}))
+const variants={off:names[0],on:names[1],only:names[2],both:names[3],m1:'偏移 1 米',m3:'偏移 3 米',m5:'偏移 5 米',stale:'缺路 + 虚假支路',broken:'方向和连接错误',other:'远距离错图',swap:'候选错配'}
+table('stress',['输入方案','首帧','前 1 秒','前 3 秒','前 5 秒','全部 10 秒','全程相对 B'],Object.entries(variants).map(([k,v])=>[v,...[1,10,30,50,100].map(w=>fmt2(M[k].cold[w])),diff(val('on'),val(k))]))
+const h=T.history,x=e=>45+e*477/T.epochs,y=v=>203-178*v/Math.max(...h.map(r=>r.loss))
+let svg='<svg viewBox="0 0 540 233" role="img" aria-label="训练损失">'
+for(let i=0;i<=4;i++){
+ const t=h[0].loss*i/4
+ svg+='<path d="M45 '+y(t)+'H522" stroke="#dfebea"/><text x="39" y="'+(y(t)+4)+'" text-anchor="end">'+t.toFixed(2)+'</text>'
+}
+for(let i=0;i<=T.epochs;i+=Math.ceil(T.epochs/6))svg+='<text x="'+x(i)+'" y="222" text-anchor="middle">'+i+'</text>'
+for(const [key,w,col] of [['loss',1,'#087562'],['bce',1,'#1753c2'],['geometry',1.3,'#a36214']]){
+ svg+='<polyline points="'+h.map(r=>[x(r.epoch),y(r[key]*w)].join(',')).join(' ')+'" stroke="'+col+'" stroke-width="2.2" fill="none"/>'
+ for(const r of h)svg+='<circle cx="'+x(r.epoch)+'" cy="'+y(r[key]*w)+'" r="2" fill="'+col+'"><title>第 '+r.epoch+' 轮 · '+(r[key]*w).toFixed(4)+'</title></circle>'
+}
+$('plot').innerHTML=svg+'</svg>'
+$('about').textContent=T.epochs+' 轮 · '+num(T.params)+' 个可训练参数 · 总损失从 '+h[0].loss.toFixed(4)+' 降到 '+h.at(-1).loss.toFixed(4)+'。'+(T.empty_frames?'其中 '+T.empty_frames+' 帧没有矢量候选，仅参与时序更新和评估。':'')
+const pairs={ab:['on','both'],cold:['off','only'],bad:['both','stale'],links:['both','broken'],shift:['both','m5'],maps:['prior','updated']}
+const titles={off:'无记忆',on:'仅感知历史',both:'历史 + 导航',only:'仅导航先验',stale:'过期图',broken:'错向图',m5:'偏移 5 米',prior:'读入地图',updated:'写回地图',none:'原图'}
+const stateName={confirmed:'已确认',prior:'先验',conflict:'冲突',invalidated:'失效',occluded:'暂时遮挡'}
+const blue='#1555d2',red='#e01b36',amber='#ff9211',green='#047c72'
+let mode='ab',clip=0,index=0,frames=null,playing=null,version=0,ticket=0,focus=null
+const keep=(v)=>+$('category').value<0||v[0]===+$('category').value
+function stroke(c,pts,color,width,dash=[]){
+ if(!pts.length)return
+ c.beginPath();c.strokeStyle=c.fillStyle=color;c.lineJoin='round';c.lineCap='round';c.setLineDash(dash);c.lineWidth=width
+ if(pts.length===1){c.arc(...pts[0],width*1.65,0,2*Math.PI);c.fill()}
+ else{pts.forEach(([x,y],j)=>j?c.lineTo(x,y):c.moveTo(x,y));c.stroke()}
+ c.setLineDash([])
+}
+const xy=([x,y])=>[320+y*.2,560-x*.2]
+function marks(c,list,bev,reference=false,memory=false){
+ for(const item of list.filter(keep)){
+  if(!reference&&item[5]&&!$('history').checked)continue
+  const color=reference?blue:(memory?green:(item[5]?amber:red))
+  const w=reference?(bev?6:5):(bev?3.5:2.7)
+  const lines=(item[2]||'solid').match(/solid|broken/g)||['solid']
+  for(let line of (bev?[item[1].map(xy)]:item[3])){
+   lines.forEach((style,k)=>{
+    const draw=lines.length<2?line:line.map(([x,y],i)=>{
+     const [a,b]=line[Math.max(0,i-1)],[u,v]=line[Math.min(line.length-1,i+1)],f=(k?4:-4)/Math.max(.001,Math.hypot(u-a,v-b))
+     return [x+(v-b)*f,y-(u-a)*f]})
+    stroke(c,draw,color,w,style==='broken'?[12,9]:[])
+   })
+  }
+ }
+}
+function lanes(c,[paths,links],color,w){
+ if($('boundary').checked)for(let p of paths)for(let side of [1,2])stroke(c,p[side].map(xy),color,w)
+ if(!$('edges').checked)return
+ for(let p of paths)stroke(c,p[0].map(xy),color,w,[4,6])
+ for(let [a,b] of links){
+  const pts=paths[a][0].slice(-2).concat(paths[b][0].slice(0,2)).map(xy)
+  stroke(c,pts,color,w+1)
+  const [x,y]=pts.at(-1),[u,v]=pts.at(-2),z=Math.atan2(y-v,x-u)
+  stroke(c,[[x-11*Math.cos(z+.5),y-11*Math.sin(z+.5)],[x,y],[x-11*Math.cos(z-.5),y-11*Math.sin(z-.5)]],color,w+1)
+ }
+}
+function paint(f,id,mode){
+ const c=$(id).getContext('2d'),isMap=['prior','updated'].includes(mode)
+ c.fillStyle='#f1f6f7';c.fillRect(0,0,640,720)
+ for(let i=20;i<=620;i+=100)stroke(c,[[i,0],[i,720]],'#d4dfe3',1.4)
+ for(let i=60;i<720;i+=100)stroke(c,[[0,i],[640,i]],'#d4dfe3',1.4)
+ c.font='19px system-ui';c.fillStyle='#6b8190'
+ for(let i=0;i<=25;i+=5)c.fillText(i+'m',10,552-20*i)
+ const g=f.graphs[isMap?mode:['off','only'].includes(mode)?'base':'on'],items=f.vectors[mode]
+ const roads=f.roads[mode]||[]
+ if($('road').checked)for(const [uid,points,status,trust] of roads){
+  const [a,b]=points.map(xy),z=Math.atan2(b[1]-a[1],b[0]-a[0])
+  const color=trust===0?'#82888e':status==='confirmed'?'#00836d':'#8056af'
+  c.globalAlpha=trust===0?.72:.65
+  stroke(c,[a,b],color,trust===0?4:8,trust===0?[4,8]:status==='confirmed'?[]:[15,9])
+  const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2
+  stroke(c,[[x-14*Math.cos(z+.55),y-14*Math.sin(z+.55)],[x,y],[x-14*Math.cos(z-.55),y-14*Math.sin(z-.55)]],color,4)
+  c.globalAlpha=1
+ }
+ if($('truth').checked){lanes(c,f.graphs.truth,blue,3);marks(c,f.vectors.truth,true,true)}
+ if($('pred').checked){lanes(c,g,isMap?green:red,1.7);marks(c,items,true,false,isMap)}
+ if(focus){
+  const pts=focus[2].map(xy),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x=(Math.min(...xs)+Math.max(...xs))/2,y=(Math.min(...ys)+Math.max(...ys))/2
+  c.beginPath();c.arc(x,y,Math.max(26,15+Math.max(...pts.map(p=>Math.hypot(p[0]-x,p[1]-y)))),0,2*Math.PI);c.strokeStyle='#1b2b42';c.lineWidth=2.8;c.stroke()
+ }
+ c.fillStyle='#102f43';c.beginPath();c.moveTo(320,535);c.lineTo(307,576);c.lineTo(333,576);c.closePath();c.fill()
+ $(id+'Title').textContent=titles[mode]
+ $(id+'Info').textContent=items.filter(keep).length+' 个元素'
+ $(id+'Cap').textContent=g[0].length+' 条车道 · '+g[1].length+' 条连接'+(roads.length?' · 屏蔽 '+roads.filter(r=>!r[3]).length+' / '+roads.length+' 段':'')
+}
+async function draw(){
+ if(!frames)return
+ const v=++ticket,f=frames[index],img=new Image()
+ img.src=f.photo
+ await img.decode()
+ if(v!==ticket)return
+ $('where').textContent=(index+1)+' / 100';$('seek').value=index
+ $('time').textContent=data.clips[clip].route+'  ·  帧 '+f.frame+'  ·  '+f.time.toFixed(1)+' s'
+ const a=$('overlay').value,c=$('camera').getContext('2d');c.drawImage(img,0,0,960,540)
+ if(a!=='none'){
+  if($('truth').checked)marks(c,f.vectors.truth,false,true)
+  if($('pred').checked)marks(c,f.vectors[a],false,false,['prior','updated'].includes(a))
+ }
+ paint(f,'left',pairs[mode][0]);paint(f,'right',pairs[mode][1])
+ const explanation={recovered:'仅历史漏检，融合后命中。',regressed:'仅历史命中，融合后漏检。'}
+ const key=pairs[mode][1],roads=f.roads[key]||[]
+ $('reason').textContent=focus?data.classes[focus[0]]+' · '+explanation[focus[1]]+'黑圈标出对应标注。':(mode==='maps'?'当前读入 '+f.vectors.prior.length+' 个历史元素。独立观测更新后写回 '+f.vectors.updated.length+' 个。':'标注 '+f.vectors.truth.filter(keep).length+' 个 · '+titles[key]+'预测 '+f.vectors[key].filter(keep).length+' 个。已确认道路 '+roads.filter(r=>r[2]==='confirmed').length+' 段，屏蔽 '+roads.filter(r=>!r[3]).length+' 段。')
+ table('segmentTable',['右侧路段','状态','可信度','连续支持','连接到'],roads.map(([id,p,state,t,n,next])=>[id,stateName[state],t.toFixed(2),n,next.join('、')||'—']))
+ $('tracks').innerHTML='<tr><th>类别</th><th>局部 ID</th><th>上次观测距今</th><th>支持帧数</th><th>观测分数</th></tr>'+f.vectors.prior.filter(keep).map(v=>'<tr><td>'+data.classes[v[0]]+'</td><td>'+v[6]+'</td><td>'+Math.round(v[7]*1000)+' ms</td><td>'+v[8]+'</td><td>'+v[4].toFixed(3)+'</td></tr>').join('')
+}
+const query=new URLSearchParams(location.search)
+let requested=null
+function stop(){clearInterval(playing);playing=null;$('play').textContent='播放'}
+function go(i,marker=null){index=Math.min(99,Math.max(0,i));focus=marker;draw()}
+function setView(k){mode=k;focus=null;document.querySelectorAll('[data-set]').forEach(b=>b.classList.toggle('active',b.dataset.set===mode));$('overlay').value=pairs[mode][1];draw()}
+function loadError(){
+ $('state').textContent='片段读取失败，请使用完整的查看器目录';$('state').className='bad';stop()
+}
+window.loadMemoryClip=async(c,str)=>{
+ if(c!==clip)return
+ const id=version
+ try{
+  const bytes=Uint8Array.from(atob(str),s=>s.charCodeAt(0))
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  const records=JSON.parse(await new Response(stream).text())
+  if(id!==version)return
+  if(records.length!==100)throw Error('clip')
+  frames=records
+  for(let s of ['play','seek','prev','next'])$(s).disabled=false
+  $('state').textContent='已载入 100 帧';$('state').className='good'
+  const focusEvent=requested&&frames[index].events.find(v=>v[0]===requested[1]&&v[1]===requested[2])
+  go(index,focusEvent)
+ }catch(e){loadError()}
+}
+function select(c,i=0,marker=null){
+ stop();index=i;requested=marker
+ if(c===clip&&frames){go(index,marker&&frames[index].events.find(v=>v[0]===marker[1]&&v[1]===marker[2]));return}
+ clip=c;frames=null;version++;ticket++
+ $('route').value=c;$('state').textContent='正在读取路径…';$('state').className='sub'
+ for(let s of ['play','seek','prev','next'])$(s).disabled=true
+ const script=document.createElement('script')
+ script.src=data.clips[c].file;script.onerror=()=>{if(c===clip)loadError()};script.onload=()=>script.remove();document.body.appendChild(script)
+}
+const events=data.clips.flatMap(c=>c.events)
+function locate(){
+ const kind=+$('category').value,e=events.filter(v=>(kind<0||v[1]===kind)&&v[2]===$('find').value)
+ const target=e.find(v=>v[0]>clip*100+index)||e[0]
+ if(!target){$('reason').textContent='所选类别没有这种情况。';return}
+ setView('ab');select(Math.floor(target[0]/100),target[0]%100,target)
+}
+$('jump').onclick=locate
+$('route').onchange=e=>select(+e.target.value)
+$('seek').oninput=e=>{stop();go(+e.target.value)}
+$('prev').onclick=()=>{stop();go(index-1)}
+$('next').onclick=()=>{stop();go(index+1)}
+$('play').onclick=()=>{
+ if(playing){stop();return}
+ if(index===99)go(0)
+ $('play').textContent='暂停'
+ playing=setInterval(()=>{if(index===99)stop();else go(index+1)},+$('speed').value)
+}
+$('speed').onchange=()=>{if(playing){stop();$('play').click()}}
+document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>setView(b.dataset.set))
+for(const key of ['pred','truth','history','edges','boundary','overlay','road'])$(key).onchange=draw
+$('category').onchange=()=>{focus=null;draw()}
+window.onkeydown=e=>{
+ if(!frames||$('zoom').open||['INPUT','SELECT'].includes(e.target.tagName))return
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();stop();go(index+(e.key==='ArrowLeft'?-1:1))}
+}
+for(let id of ['camera','left','right'])$(id).onclick=()=>{
+ stop();$('bigTitle').textContent=(id==='camera'?'前相机':$(id+'Title').textContent)+'　'+$('time').textContent
+ $('big').src=$(id).toDataURL();$('zoom').showModal()
+}
+$('big').onclick=$('close').onclick=()=>$('zoom').close()
+if(Object.hasOwn(pairs,query.get('view')))setView(query.get('view'))
+const selectedEvent=events.find(v=>v[1]===2&&v[2]==='recovered'&&v[3])||events.find(v=>v[2]==='recovered')
+if(query.has('frame')){
+ const pos=Math.min(4999,Math.max(0,Math.floor(+query.get('frame')||0)));select(Math.floor(pos/100),pos%100)
+}else if(selectedEvent&&mode==='ab')select(Math.floor(selectedEvent[0]/100),selectedEvent[0]%100,selectedEvent)
+else select(0)
+</script></body></html>

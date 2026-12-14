@@ -1,0 +1,98 @@
+<!doctype html><html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Town15 · 多头输出对照</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.55 system-ui,sans-serif;margin:0;background:#f2f5f7;color:#162f42}
+main{max-width:1330px;margin:auto;padding:2.5vw}h1,h2,p{margin:.2em 0 .5em}h1{font-size:27px}h2{font-size:17px}
+.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0}
+button,select{border:1px solid #c5d2db;border-radius:7px;font:inherit;background:white;padding:6px 12px;color:inherit;cursor:pointer}
+article{background:white;padding:14px;border:1px solid #dde4e9;border-radius:10px}canvas{width:100%;display:block;border-radius:5px}
+.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:15px}.red{color:#cb2738}.blue{color:#1456c4}
+small,p{color:#4f6573}#index{min-width:60px;font-variant-numeric:tabular-nums}
+@media(max-width:820px){.grid{grid-template-columns:1fr}main{padding:14px}.row{gap:7px}}
+</style><main>
+<h1 id="heading">Town15 多头输出</h1>
+<div class="row"><select id="split"><option>训练</option><option>验证</option></select>
+<button id="prev">上一帧</button><span id="index"></span><button id="next">下一帧</button>
+<label class="blue"><input type="checkbox" id="ref" checked>参考矢量</label>
+<label class="red"><input type="checkbox" id="pred" checked>模型矢量</label>
+<label><input type="checkbox" id="links">预测车道连接</label></div>
+<div class="grid"><div>
+<article><h2>前相机 · 原图叠加</h2><canvas id="camera" width="960" height="540"></canvas>
+<small>信号灯点只在 BEV 标注。相机投影使用点云地面估计，仅供检查对齐。</small></article>
+<article style="margin-top:14px"><h2>全图语义分割 · 既有权重</h2><canvas id="mask" width="480" height="270"></canvas>
+<small>紫色为道路，白色为道路标线，黄色为交通灯。此处尚未使用新采集的像素标签续训。</small></article>
+</div><article><div class="row"><h2>局部 BEV</h2>
+<select id="layer"><option value="space">预测可行驶空间</option><option value="truth">参考可行驶空间</option>
+<option value="occupancy">当前占用</option><option value="forecast">1 秒后占用</option>
+<option value="topology">道路拓扑区域</option><option value="virtual">推断分隔线 · 独立头</option>
+<option value="empty">仅矢量</option></select></div>
+<canvas id="map" width="640" height="720"></canvas><p id="info"></p>
+<small>上方为车头方向，显示前方 28 米、后方 8 米、左右各 16 米。黑色三角形表示自车。蓝色停止线仅来自多视角确认的实漆。</small>
+</article></div><p id="where"></p>
+<p>样本按参考标签选择，同一帧可切换各输出。缺少停止线参考时，不能将该处所有预测直接算作误报。六个冻结点未参与本页对照。</p>
+</main>
+<script>
+const payload=/*PAYLOAD*/null
+const el=id=>document.getElementById(id)
+el('heading').textContent='Town15 · '+(payload.formal?'正式训练':'CPU 试训')+'第 '+payload.epoch+' 轮 · 已排除车身'
+if(payload.segment_epoch){
+ el('mask').previousElementSibling.textContent='全图语义分割 · 第 '+payload.segment_epoch+' 轮'
+ el('mask').nextElementSibling.textContent='紫色为道路，白色为道路标线，黄色为交通灯。'
+}
+let i=0,ticket=0
+function load(src){let img=new Image();img.src=src;return img.decode().then(()=>img)}
+function stroke(c,points,color,width,dash=[]){
+ if(!points.length)return
+ c.lineJoin='round';c.setLineDash(dash);c.strokeStyle=color;c.lineWidth=width;c.beginPath()
+ if(points.length===1)c.arc(...points[0],6,0,Math.PI*2)
+ else points.forEach(([x,y],k)=>k?c.lineTo(x,y):c.moveTo(x,y))
+ c.stroke();c.setLineDash([])
+}
+const coord=([x,y])=>[320+20*y,560-20*x]
+function vectors(c,items,isBev,color,w){
+ for(const r of items){
+ const pts=r.points.map(isBev?coord:([x,y])=>[2*x,2*y]),s=r.style||'solid'
+ const lines=s.match(/solid|broken/g)||['solid']
+ lines.forEach((style,k)=>{
+ let a=pts
+ if(lines.length===2)a=pts.map(([x,y],j)=>{
+ const [x1,y1]=pts[Math.max(j-1,0)],[x2,y2]=pts[Math.min(j+1,pts.length-1)]
+ let scale=(k?3:-3)/Math.max(.01,Math.hypot(x2-x1,y2-y1))
+ return [x+(y2-y1)*scale,y-(x2-x1)*scale]})
+ stroke(c,a,color,w,style==='broken'?[12,8]:[])})
+ }}
+async function draw(){
+ const current=++ticket,rows=payload.frames.filter(f=>f.split===el('split').value)
+ i=(i+rows.length)%rows.length
+ const f=rows[i],layer=el('layer').value
+ const [rgb,mask,bg]=await Promise.all([load(f.photo),load(f.mask),layer==='empty'?null:load(f.surfaces[layer])])
+ if(current!==ticket)return
+ el('index').textContent=(i+1)+' / '+rows.length
+ el('where').textContent=f.route+'　·　帧 '+f.frame+'　·　参考 '+f.vectors[0].bev.length+' 个矢量，预测 '+f.vectors[1].bev.length+' 个矢量，预测连接 '+f.graph.successors.length+' 条'
+ let c=el('camera').getContext('2d'),b=el('map').getContext('2d')
+ c.drawImage(rgb,0,0,960,540);el('mask').getContext('2d').drawImage(mask,0,0)
+ b.imageSmoothingEnabled=false;b.fillStyle='#eef3f6';b.fillRect(0,0,640,720)
+ if(bg)b.drawImage(bg,0,0,640,720)
+ for(let y=60;y<720;y+=100)stroke(b,[[0,y],[640,y]],'#7894ac49',1)
+ for(let x=20;x<640;x+=100)stroke(b,[[x,0],[x,720]],'#7894ac49',1)
+ if(el('links').checked){
+ const lanes=new Map(f.graph.lanes.map(l=>[l.id,l.center.map(coord)]))
+ for(const p of lanes.values())stroke(b,p,'#18655c',2,[6,6])
+ for(const edge of f.graph.successors){
+ const from=lanes.get(edge.from),to=lanes.get(edge.to)
+ stroke(b,[from.at(-2),from.at(-1),to[0],to[1]],'#733fb1',5)
+ }}
+ for(let k=0;k<2;k++)if(el(k?'pred':'ref').checked){
+ const color=k?'#ed2d35':'#175ee3'
+ vectors(c,f.vectors[k].camera,false,color,k?2.5:4)
+ vectors(b,f.vectors[k].bev,true,color,k?3:5)
+ }
+ b.beginPath();b.moveTo(320,540);b.lineTo(310,568);b.lineTo(330,568);b.closePath();b.fillStyle='#132432';b.fill()
+ el('info').textContent=({space:'绿色为可通行，橙色为障碍，深灰为道路外，浅灰为未知。',truth:'参考由道路几何和 LiDAR 地面回波合成。绿色为可通行，橙色为障碍。',occupancy:'绿色为未占用，橙色为占用，浅灰为未知。',forecast:'橙色为预计占用区域。',virtual:'紫色为推断分隔线，允许与实漆重叠。',topology:'绿色为预测道路区域，可打开车道连接查看有向图。',empty:'蓝色为参考，红色为模型。'})[layer]
+}
+el('next').onclick=()=>{i++;draw()};el('prev').onclick=()=>{i--;draw()}
+el('split').onchange=()=>{i=0;draw()}
+for(const id of ['layer','pred','ref','links'])el(id).onchange=draw
+draw()
+</script></html>

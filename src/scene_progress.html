@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Town15 · TemporalBEV 训练进度</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f5f6;color:#142e40;font:16px/1.6 system-ui;margin:auto;max-width:1060px;padding:4vh 4vw}
+header,nav,.numbers,.row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:9px}
+h1{font-size:clamp(24px,4vw,38px);letter-spacing:-1px;margin:.1em 0}small,p{color:#516974}section{margin:18px 0;padding:20px 24px;border:1px solid #d9e2e4;border-radius:12px;background:white}strong{font-size:24px;display:block;font-variant-numeric:tabular-nums}progress{margin:14px 0 0;accent-color:#087e7b;width:100%}button,select{font:inherit;padding:.42em .9em;cursor:pointer;background:white;color:inherit;border:1px solid #cbd5db;border-radius:8px}button.on{background:#154664;color:white;border-color:#154664}nav{justify-content:flex-start}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:9px 3px;border-bottom:1px solid #e6ebed;text-align:right}td:first-child,th:first-child{text-align:left}svg{display:block;width:100%;font:14px system-ui}p{margin:.6em 0}small{font-size:14px}.gain{color:#00736a}.down{color:#ab4628}#message{color:#a43d2d}footer{font-size:14px;color:#516974}
+</style>
+<header><div><small>CARLA 1.0　/　Town15</small><h1>TemporalBEV 多头训练</h1></div><small id="time"></small></header>
+<section><div class="numbers"><div>核验通过的训练时刻<strong id="train"></strong></div><div>本次补采进度<strong id="new"></strong></div><div>正式训练<strong id="phase"></strong></div></div><progress id="progress"></progress><small>按同步时刻计数。补采数据经过筛查并扣除验证路线后，才会计入训练集。</small></section>
+<nav><button data-key="pilot" class="on">CPU 试训 · 已排除车身</button><button data-key="warmup">13.7 万帧预训练</button><button data-key="fit">正式 BEV 训练</button><button data-key="pixels">全图分割</button></nav>
+<small id="archive"></small>
+<p id="message"></p>
+<section><div class="row"><strong id="heading"></strong><select id="select"></select></div>
+<p id="note"></p><div id="chart"></div>
+<table id="results"></table></section>
+<footer>第 0 轮表示训练前的模型。七类矢量用 0.5 米匹配，实漆停止线只在已核验正样本上计算召回。推断分隔线采用相邻车道的几何代理标签，独立于实漆标线。六个冻结点不参加训练和选模，本页不评估规划。</footer>
+<script>
+const el=id=>document.getElementById(id), n=x=>x.toLocaleString('zh-CN'),pct=x=>x==null?'—':(100*x).toFixed(2)+'%'
+const bev=['交通矢量 · 七类平均 F1','车道连接 F1','车道召回','道路区域 IoU','栅格连接 F1','可行驶空间 IoU','当前占用 IoU','1 秒后占用 IoU','推断分隔线 F1','实漆停止线召回']
+let tab='pilot', data
+function draw(){
+ if(!data)return
+ const s=data[tab]||{}, labels=tab==='pixels'?['全图平均 IoU','交通灯 IoU','道路标线 IoU']:bev
+ const sel=el('select'), v=sel.value||'0'
+ sel.innerHTML=['每轮平均损失',...labels].map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')
+ sel.value=Number(v)<=labels.length?v:'0'
+ const points=s.points||[], last=points.at(-1)
+ el('heading').textContent=last?(s.done?'已结束':'已验证')+' · 第 '+last[0]+' 轮':'尚未开始'
+ el('results').innerHTML=el('chart').innerHTML=''
+ sel.hidden=!last
+ el('note').textContent=!last?'此阶段还没有训练记录。':(s.frames?n(s.frames)+' 个训练时刻，'+n(s.validation)+' 个验证时刻。':'')+(s.selected!=null?'当前选用第 '+s.selected+' 轮。':'首轮尚未验证。')+(s.current?.epoch>last[0]?' 正在训练第 '+s.current.epoch+' 轮，已处理 '+n(s.current.frames)+' 帧。':'')
+ if(!last)return
+ const init=points[0][2], now=last[2],k=+sel.value
+ el('results').innerHTML='<tr><th>验证指标</th><th>训练前</th><th>最近一轮</th><th>变化（百分点）</th></tr>'+labels.map((name,i)=>{
+ const a=init[i],b=now[i],d=b-a
+ return '<tr><td>'+name+'</td><td>'+pct(a)+'</td><td>'+pct(last[0]?b:null)+'</td><td class="'+(d>=0?'gain':'down')+'">'+(a==null||b==null||!last[0]?'—':(d>0?'+':'')+(d*100).toFixed(2))+'</td></tr>'}).join('')
+ const values=points.map(row=>[row[0],k?row[2][k-1]:row[1]]).filter(row=>row[1]!=null)
+ if(!values.length){el('chart').innerHTML='<p>完整一轮结束后显示曲线。</p>';return}
+ const ymax=k?1:Math.max(...values.map(r=>r[1]))*1.1||1, xmax=Math.max(1,last[0])
+ const coords=values.map(([e,y])=>[64+e*690/xmax,194-y*165/ymax])
+ let svg='<svg viewBox="0 0 800 234" role="img" aria-label="按轮次查看指标">'
+ for(let i=0;i<=4;i++){let y=194-i*165/4;svg+='<path d="M64 '+y+'H764" stroke="#dde5e7"/><text x="55" y="'+(y+5)+'" fill="#425b68" text-anchor="end">'+(k?i*25+'%':(i*ymax/4).toFixed(2))+'</text>'}
+ svg+='<polyline stroke="#087e7b" fill="none" stroke-width="3" points="'+coords.join(' ')+'"/>'
+ coords.forEach(([x,y],i)=>{let [e,value]=values[i];svg+='<circle cx="'+x+'" cy="'+y+'" r="4" fill="#087e7b"><title>第 '+e+' 轮 · '+(k?pct(value):value.toFixed(4))+'</title></circle>'})
+ el('chart').innerHTML=svg+'<text x="64" y="222">0</text><text x="754" y="222" text-anchor="end">第 '+xmax+' 轮</text></svg>'
+}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{document.querySelector('.on').className='';b.className='on';tab=b.dataset.key;el('select').value='0';draw()})
+el('select').onchange=draw
+async function refresh(){try{
+ const r=await fetch('/metrics',{cache:'no-store'});if(!r.ok)throw Error()
+ data=await r.json();el('train').textContent=n(data.training)+' / '+n(data.target);el('new').textContent=n(data.captured)+' / '+n(data.budget)
+ el('progress').value=data.training/data.target
+ el('archive').textContent='另批历史录制的编码进度　'+n(data.archive||0)+' / 47,069（已计入现有训练时刻）'
+ el('phase').textContent=({capture:'采集中',inventory:'数据核验',cache:'编码中',fit:'BEV 训练',pixels:'分割训练',complete:'已结束',verify:'输出核验'})[data.stage]||'准备中'
+ el('time').textContent='刷新于 '+new Date().toLocaleTimeString();el('message').textContent='';draw()
+ }catch{el('message').textContent='暂时无法更新数据，15 秒后重试。'}}
+refresh();setInterval(refresh,15000)
+</script></html>

@@ -1,0 +1,6 @@
+FROM optimus-local:bev-joint
+
+USER root
+RUN python3 -m pip install --only-binary=:all: --no-deps --no-cache-dir --target /opt/optimus-vision timm==1.0.31
+ENV PYTHONPATH=/opt/optimus-vision:/opt/optimus-deps:/opt/carla-agents
+USER 1000:1000

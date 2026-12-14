@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Town15 语义分割</title>
+<style>
+  :root { color-scheme: light; font: 16px system-ui,sans-serif; color: #173246; background: #eef3f6 }
+  body { max-width: 1580px; padding: 24px; margin: auto }
+  h1 { font-size: 28px; margin: 0 0 6px }
+  #info { color: #4f6575; margin: 0 0 18px }
+  .controls, #legend { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap }
+  select { font: inherit; padding: 5px; border-radius: 4px; border: 1px solid #9badbb; background: white }
+  main { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,320px),1fr)); gap: 14px; margin: 18px 0 }
+  figure { margin: 0; border: 1px solid #d2dce3; background: white; border-radius: 6px; overflow: hidden }
+  figcaption { padding: 9px 12px; font-weight: 600 }
+  img { display: block; width: 100%; height: auto }
+  #legend span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px }
+  i { width: 12px; height: 12px; border: 1px solid #a2afb8; border-radius: 2px; display: inline-block }
+</style>
+<body>
+<h1>Town15 全图语义分割</h1>
+<p id="info"></p>
+<div class="controls">
+  <label>留出点 <select id="site"></select></label>
+  <label>原录制帧 <select id="frame"></select></label>
+  <label>相机 <select id="camera"></select></label>
+  <label><input id="crosswalk" type="checkbox"> 横道区域预测</label>
+</div>
+<main>
+  <figure><figcaption>相机原图</figcaption><img id="rgb" alt="原始相机图" width="480" height="270"></figure>
+  <figure id="reference-panel"><figcaption>参考语义</figcaption><img id="reference" alt="参考语义掩码" width="480" height="270"></figure>
+  <figure><figcaption id="prediction-title">预测语义</figcaption><img id="prediction" alt="预测语义掩码" width="480" height="270"></figure>
+</main>
+<div id="legend" aria-label="类别图例"></div>
+<!-- replay data -->
+<script>
+  const get = id => document.getElementById(id);
+  const replay = JSON.parse(get('replay-data').textContent);
+  const site = get('site'), frame = get('frame'), camera = get('camera');
+  const choices = Object.entries({front:'前视',left:'左视',right:'右视',rear:'后视'});
+  get('info').textContent = '第 ' + replay.epoch + ' 轮 · 六个固定留出点' +
+    (replay.miou === null ? ' · 原始相机回放' : ' · 平均 IoU ' + (100 * replay.miou).toFixed(1) + '%');
+  get('reference-panel').hidden = replay.miou === null;
+  site.replaceChildren(...[...new Set(replay.frames.map(row=>row.route))].map(name=>new Option(name,name)));
+  camera.replaceChildren(...choices.map(([id,name])=>new Option(name,id)));
+  replay.classes.forEach((name,index)=>{
+    const key=document.createElement('span'), swatch=document.createElement('i');
+    swatch.style.backgroundColor='rgb(' + replay.colors[index].join(',') + ')';
+    key.append(swatch,document.createTextNode(name)); get('legend').append(key);
+  });
+  function paint(){
+    const row=replay.frames.find(row=>row.route===site.value && row.frame===Number(frame.value) && row.camera===camera.value);
+    const showCrosswalk=get('crosswalk').checked;
+    get('rgb').src=row.rgb;
+    if (row.reference) get('reference').src=row.reference;
+    get('prediction-title').textContent=showCrosswalk?'预测横道区域':'预测语义';
+    get('prediction').src=showCrosswalk?row.crosswalk:row.prediction;
+  }
+  function setFrames(){
+    const values=[...new Set(replay.frames.filter(row=>row.route===site.value).map(row=>row.frame))];
+    frame.replaceChildren(...values.map(value=>new Option(String(value),String(value))));
+    frame.selectedIndex=Math.floor(values.length/2); paint();
+  }
+  site.addEventListener('change',setFrames);
+  for(const control of [frame,camera,get('crosswalk')]) control.addEventListener('change',paint);
+  setFrames();
+</script>
+</body>
+</html>

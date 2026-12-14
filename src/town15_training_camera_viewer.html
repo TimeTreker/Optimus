@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Town15 训练帧对照</title>
+<style>
+  :root { color-scheme: light; font: 15px/1.5 system-ui, sans-serif; color: #20262d; background: #f6f7f9;
+    --reference: #165fc5; --model: #c42340; --trajectory: #16755d; --muted: #596471; --rule: #d5dce2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 1480px; margin: auto; padding: 24px clamp(12px, 3vw, 38px) 32px; }
+  h1 { margin: 0 0 14px; font-size: 23px; font-weight: 650; }
+  .controls, .playhead, .legend, .metrics { display: flex; gap: 10px 16px; align-items: center; flex-wrap: wrap; }
+  .controls { margin-bottom: 12px; }
+  .controls label, .legend label { display: inline-flex; align-items: center; gap: 6px; }
+  .legend { color: var(--muted); font-size: 14px; }
+  button, select { min-height: 35px; padding: 4px 10px; font: inherit; color: inherit; background: #fff;
+    border: 1px solid #b5bec8; border-radius: 5px; }
+  button[aria-pressed="true"] { background: #283644; color: #fff; border-color: #283644; }
+  button:disabled { opacity: .45; }
+  .playhead { margin: 14px 0 6px; }
+  .playhead input { flex: 1; min-width: 100px; accent-color: #283644; }
+  #frame-text { display: block; overflow-wrap: anywhere; color: var(--muted); margin-bottom: 14px; }
+  .compare { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  figure { margin: 0; min-width: 0; }
+  figcaption { padding: 5px 0 7px; font-weight: 600; }
+  canvas { display: block; width: 100%; aspect-ratio: 16/9; background: #e9edf1; border: 1px solid var(--rule); }
+  .compare[data-view="bev"] canvas { aspect-ratio: 1.12; }
+  .metrics { margin-top: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .metrics strong { color: #20262d; font-weight: 600; }
+  #status { min-height: 1.5em; color: var(--muted); }
+  [hidden] { display: none !important; }
+  @media (max-width: 820px) { .compare { grid-template-columns: 1fr; } }
+  @media (pointer: coarse) { button, select, .legend label { min-height: 44px; } }
+</style>
+<main>
+  <h1>Town15 训练帧对照</h1>
+  <div class="controls">
+    <div role="group" aria-label="视图">
+      <button id="camera-view" type="button" aria-pressed="true">前视原图</button>
+      <button id="bev-view" type="button" aria-pressed="false">BEV</button>
+    </div>
+    <label>图层 <select id="layer"><option value="elements">交通矢量</option><option value="graph">有向车道连接</option></select></label>
+    <label id="kind-label">元素 <select id="kind"></select></label>
+  </div>
+  <div class="legend">
+    <label style="color:var(--reference)"><input id="reference" type="checkbox" checked>OpenDRIVE 参考</label>
+    <label style="color:var(--model)"><input id="model" type="checkbox" checked>模型输出</label>
+    <label style="color:var(--trajectory)"><input id="trajectory" type="checkbox">局部规划轨迹</label>
+  </div>
+  <div class="playhead">
+    <button id="previous" type="button" disabled>上一帧</button>
+    <input id="frame" type="range" min="0" max="0" value="0" disabled aria-label="训练帧">
+    <button id="next" type="button" disabled>下一帧</button>
+  </div>
+  <output id="frame-text" for="frame"></output>
+  <div class="compare" id="comparison" data-view="camera">
+    <figure><figcaption id="before-caption">第 18 轮</figcaption>
+      <canvas id="before" role="img" aria-label="第 18 轮模型与同帧 OpenDRIVE 对照"></canvas></figure>
+    <figure><figcaption id="after-caption">续训结果</figcaption>
+      <canvas id="after" role="img" aria-label="续训模型与同帧 OpenDRIVE 对照"></canvas></figure>
+  </div>
+  <div class="metrics" id="metrics" aria-label="全训练集评分"></div>
+  <p id="status" role="status"></p>
+</main>
+<script>
+'use strict';
+const find = id => document.getElementById(id);
+const kinds = {crosswalk: '人行横道', direction_arrow: '地面导向箭头', stop_line: '停止线',
+  center_line: '道路中心线', lane_divider: '车道分隔线', edge_line: '车行道边缘线',
+  stop_slow_marking: 'STOP / SLOW 字标', traffic_control_signal: '机动车信号灯'};
+const ink = {reference: '#165fc5', model: '#c42340', trajectory: '#16755d'};
+const controls = {index: find('frame'), layer: find('layer'), kind: find('kind'),
+  reference: find('reference'), model: find('model'), trajectory: find('trajectory')};
+let replay, image, requestedImage = '', view = 'camera';
+
+function line(ctx, points, color, width, dash = [], opacity = 1, filled = false) {
+  if (points.length < 2) return;
+  ctx.save();
+  ctx.strokeStyle = ctx.fillStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.setLineDash(dash);
+  ctx.beginPath();
+  points.forEach(([x,y], index) => index ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+  if (filled) {
+    ctx.closePath(); ctx.globalAlpha = opacity * .15; ctx.fill();
+  }
+  ctx.globalAlpha = opacity;
+  ctx.stroke(); ctx.restore();
+}
+
+function shift(points, offset) {
+  return points.map(([x,y], i) => {
+    const a = points[Math.max(0,i-1)], b = points[Math.min(points.length-1,i+1)];
+    const distance = Math.hypot(b[0]-a[0],b[1]-a[1]) || 1;
+    return [x - (b[1]-a[1])*offset/distance, y + (b[0]-a[0])*offset/distance];
+  });
+}
+
+function point(ctx, [x,y], color, width) {
+  ctx.beginPath(); ctx.fillStyle = color; ctx.arc(x,y,width,0,2*Math.PI); ctx.fill();
+}
+
+function element(ctx, item, project, color, width) {
+  const coordinates = item.points.map(project);
+  if (item.geometry === 'Point') {
+    if (coordinates.length) point(ctx, coordinates[0], color, width + 1);
+  } else if (item.geometry === 'Polygon') {
+    line(ctx, coordinates, color, width, [], .92, true);
+  } else if (['solidsolid','brokenbroken','solidbroken','brokensolid'].includes(item.style)) {
+    const [first, second] = (item.style.match(/solid|broken/g) || []);
+    line(ctx, shift(coordinates,-2), color, width*.66, first === 'broken' ? [5,4] : []);
+    line(ctx, shift(coordinates,2), color, width*.66, second === 'broken' ? [5,4] : []);
+  } else {
+    line(ctx, coordinates, color, width, item.style === 'broken' ? [6,4] : []);
+  }
+}
+
+function arrow(ctx, coordinates, color, width) {
+  if (coordinates.length < 2) return;
+  const b = coordinates.at(-1);
+  const a = coordinates.findLast(p => Math.hypot(p[0]-b[0],p[1]-b[1]) > 1);
+  if (!a) return;
+  const angle = Math.atan2(b[1]-a[1],b[0]-a[0]);
+  const back = delta => [b[0]-7*Math.cos(angle+delta),b[1]-7*Math.sin(angle+delta)];
+  line(ctx, [back(-.53),b,back(.53)], color, width);
+}
+
+function paintPanel(ctx, panel, project, color, width) {
+  if (controls.layer.value === 'graph') {
+    for (const part of panel.graph.boundaries) line(ctx, part.map(project), color, width*.47, [], .55);
+    for (const part of panel.graph.centers) line(ctx, part.map(project), color, width*.65, [], .67);
+    for (const part of panel.graph.connections) {
+      const pixels = part.map(project);
+      line(ctx, pixels, color, width, [6,4]);
+      arrow(ctx, pixels, color, width*.85);
+    }
+  } else {
+    const kind = controls.kind.value;
+    for (const item of panel.elements) {
+      if (kind === 'all' || kind === item.kind) element(ctx, item, project, color, width);
+    }
+  }
+}
+
+function paint(canvas, frame, panelIndex) {
+  const width = canvas.clientWidth, height = canvas.clientHeight, ratio = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.max(1, Math.round(width * ratio)); canvas.height = Math.max(1, Math.round(height * ratio));
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.fillStyle = '#e9edf1'; ctx.fillRect(0,0,width,height);
+  let project;
+  if (view === 'camera') {
+    if (!image) return;
+    const [sourceWidth,sourceHeight] = frame.size;
+    const scale = Math.min(width/sourceWidth,height/sourceHeight);
+    const shownWidth = scale*sourceWidth, shownHeight = scale*sourceHeight;
+    const left = (width-shownWidth)/2, top = (height-shownHeight)/2;
+    ctx.drawImage(image,left,top,shownWidth,shownHeight);
+    project = ([x,y]) => [left+x*scale,top+y*scale];
+  } else {
+    const scale = Math.min((width-44)/32,(height-20)/36);
+    const top = (height-36*scale)/2;
+    project = ([x,y]) => [width/2+y*scale,top+(28-x)*scale];
+    for (const x of [-5,0,5,10,15,20,25]) {
+      line(ctx, [project([x,-16]),project([x,16])], '#9ca9b5', .7);
+      const [u,v] = project([x,-16]); ctx.fillStyle = '#596471'; ctx.font = '11px system-ui'; ctx.fillText(x+' m',u+2,v-3);
+    }
+    for (const y of [-15,-10,-5,0,5,10,15]) line(ctx,[project([-8,y]),project([28,y])],'#b4bec8',.65);
+  }
+  const [reference,...models] = frame[view];
+  if (controls.reference.checked) paintPanel(ctx, reference, project, ink.reference, view === 'camera' ? 3.3 : 3);
+  if (controls.model.checked) paintPanel(ctx, models[panelIndex], project, ink.model, view === 'camera' ? 2.2 : 1.7);
+  if (controls.trajectory.checked) {
+    for (const path of models[panelIndex].path) line(ctx, path.map(project), ink.trajectory, 2.4, [6,4]);
+  }
+}
+
+function openFrame() {
+  if (!replay) return;
+  const index = Number(controls.index.value), frame = replay.frames[index];
+  const epoch = score => controls.layer.value === 'graph' ? score.epoch : score.map_epoch;
+  find('before-caption').textContent = `第 ${epoch(replay.scores[0])} 轮`;
+  find('after-caption').textContent = `第 ${epoch(replay.scores[1])} 轮`;
+  find('previous').disabled = index === 0;
+  find('next').disabled = index === replay.frames.length - 1;
+  find('frame-text').textContent = `${index+1} / ${replay.frames.length} · ${frame.route} · 帧 ${frame.frame}`;
+  if (view === 'camera' && frame.image !== requestedImage) {
+    const src = frame.image;
+    requestedImage = src; image = null;
+    find('status').textContent = '读取原始相机帧…';
+    const photo = new Image();
+    photo.onload = () => {
+      if (requestedImage !== src) return;
+      image = photo; find('status').textContent = ''; openFrame();
+    };
+    photo.onerror = () => { if (requestedImage === src) find('status').textContent = '这帧的原始相机图像读取失败。'; };
+    photo.src = src;
+  }
+  paint(find('before'),frame,0);
+  paint(find('after'),frame,1);
+}
+
+function kindOptions() {
+  const selected = controls.kind.value || 'crosswalk';
+  controls.kind.replaceChildren(new Option('全部可用类别','all'));
+  for (const [key, label] of Object.entries(kinds)) {
+    if (view === 'bev' || key !== 'traffic_control_signal') controls.kind.add(new Option(label,key));
+  }
+  controls.kind.value = [...controls.kind.options].some(option => option.value === selected) ? selected : 'all';
+}
+
+function showView(next) {
+  view = next;
+  find('comparison').dataset.view = view;
+  find('camera-view').setAttribute('aria-pressed', view === 'camera');
+  find('bev-view').setAttribute('aria-pressed', view === 'bev');
+  find('status').textContent = '';
+  kindOptions(); openFrame();
+}
+
+function renderMetrics(scores) {
+  const stats = [['人行横道', ...scores.map(row => row.elements.crosswalk)],
+                 ['地面导向箭头', ...scores.map(row => row.elements.direction_arrow)],
+                 ['有向车道连接', ...scores.map(row => row.successors)]];
+  for (const [name, before, after] of stats) {
+    const item = document.createElement('span'), value = document.createElement('strong');
+    const percent = fraction => (100*fraction).toFixed(1) + '%';
+    item.append(name+' F1 ', value);
+    value.textContent = percent(before)+' → '+percent(after);
+    find('metrics').append(item);
+  }
+}
+
+async function initialize() {
+  const status = find('status');
+  status.textContent = '读取对照帧…';
+  try {
+    const response = await fetch('replay.json');
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    replay = await response.json();
+    if (!replay.frames.length) throw new Error('回放没有训练帧');
+  } catch (error) {
+    status.textContent = `读取失败 · ${error.message}`;
+    return;
+  }
+  controls.index.max = String(replay.frames.length-1);
+  controls.index.value = String(replay.initial);
+  controls.index.disabled = false;
+  controls.index.addEventListener('input',openFrame);
+  find('previous').addEventListener('click',()=>{ controls.index.stepDown(); openFrame(); });
+  find('next').addEventListener('click',()=>{ controls.index.stepUp(); openFrame(); });
+  find('camera-view').addEventListener('click',()=>showView('camera'));
+  find('bev-view').addEventListener('click',()=>showView('bev'));
+  controls.layer.addEventListener('change',()=>{ find('kind-label').hidden = controls.layer.value === 'graph'; openFrame(); });
+  controls.kind.addEventListener('change',()=>{
+    const category = controls.kind.value;
+    const current = replay.frames[Number(controls.index.value)];
+    const has = frame => frame[view][0].elements.some(item => item.kind === category);
+    if (category !== 'all' && !has(current)) {
+      const representative = view === 'camera' ? replay.camera_examples[category] : undefined;
+      const next = representative ?? replay.frames.findIndex(has);
+      if (next >= 0) controls.index.value = String(next);
+    }
+    openFrame();
+  });
+  for (const checkbox of [controls.reference,controls.model,controls.trajectory]) checkbox.addEventListener('change',openFrame);
+  kindOptions(); renderMetrics(replay.scores); openFrame();
+  new ResizeObserver(openFrame).observe(find('comparison'));
+}
+
+initialize();
+</script>
+</html>

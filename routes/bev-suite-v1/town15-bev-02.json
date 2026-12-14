@@ -1,0 +1,44 @@
+{
+  "map": "Town15",
+  "id": "town15-bev-02",
+  "spawn_index": 70,
+  "expert_route_length_m": 265.03,
+  "anchors": [
+    {
+      "name": "departure",
+      "command": "follow",
+      "latitude": 41.503828585996786,
+      "longitude": 2.1085461396505516,
+      "altitude": 150.2366180419922
+    },
+    {
+      "name": "junction_exit",
+      "command": "left",
+      "latitude": 41.50343955075462,
+      "longitude": 2.109466982418579,
+      "altitude": 145.29656982421875
+    },
+    {
+      "name": "delivery_approach",
+      "command": "follow",
+      "latitude": 41.50298883579202,
+      "longitude": 2.110728286681764,
+      "altitude": 139.78631591796875
+    },
+    {
+      "name": "delivery_stop",
+      "command": "stop",
+      "latitude": 41.5027749145559,
+      "longitude": 2.1105591017358627,
+      "altitude": 139.02096557617188
+    }
+  ],
+  "crossing": {
+    "latitude": 41.503479976799284,
+    "longitude": 2.1095146529455997,
+    "altitude": 145.40240478515625,
+    "yaw_deg": 311.55206298828125,
+    "lane_width_m": 3.25,
+    "side": 1
+  }
+}

@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Town15 标线矢量对照</title>
+<style>
+  :root { color-scheme:light; font-family:system-ui,sans-serif; background:#edf1f6; color:#202e43; }
+  * { box-sizing:border-box; }
+  body { margin:0; }
+  main { max-width:1230px; margin:0 auto; padding:24px 18px 30px; }
+  h1 { margin:0 0 16px; font-size:clamp(23px,3vw,34px); }
+  h2 { margin:0; font-size:16px; }
+  .controls,.timeline,.legend { display:flex; flex-wrap:wrap; align-items:center; gap:9px 14px; }
+  .controls label { display:grid; gap:5px; font-size:13px; font-weight:550; }
+  select,button,input { font:inherit; }
+  select,button { min-height:36px; border:1px solid #aebbc9; border-radius:7px; padding:5px 8px;
+    color:#202e43; background:#fff; }
+  button { cursor:pointer; }
+  :focus-visible { outline:2px solid #2361b5; outline-offset:3px; }
+  .timeline { margin:14px 0; }
+  .timeline input { flex:1; min-width:120px; accent-color:#2361b5; }
+  output { font-size:13px; font-variant-numeric:tabular-nums; min-width:128px; }
+  .legend { margin:0 0 14px; font-size:13px; color:#394c64; }
+  .swatch { display:inline-block; width:15px; border-top:3px solid currentColor; margin-right:5px; vertical-align:middle; }
+  .blue { color:#1267be; }
+  .red { color:#bd242c; }
+  .amber { color:#a35408; }
+  .box-swatch { width:12px; height:12px; border:2px solid currentColor; }
+  .panels { display:grid; grid-template-columns:minmax(310px,1fr) minmax(370px,1.5fr); gap:12px; align-items:start; }
+  .side { display:grid; gap:12px; min-width:0; }
+  section { min-width:0; background:#fafcfe; border:1px solid #cbd5e0; border-radius:10px; overflow:hidden; }
+  section header { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:5px;
+    padding:13px 14px; }
+  section header span { color:#4c6279; font-size:12px; }
+  .bev { width:100%; height:auto; max-height:64vh; min-height:270px; display:block; background:#f6f8fb; }
+  .camera { position:relative; aspect-ratio:16/9; background:#ccd7e1; }
+  .camera img,.camera svg { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .mark { vector-effect:non-scaling-stroke; fill:none; stroke-linejoin:round; stroke-linecap:round; stroke-width:2; }
+  .reference { stroke:#176bd3; }
+  .detection { stroke:#d42438; }
+  .camera .reference { stroke:#59afff; }
+  .camera .detection { stroke:#ff5564; }
+  .camera .mark { filter:drop-shadow(0 0 1px #152539); }
+  .boundary { stroke-width:1.6; stroke-dasharray:5 2; }
+  .grid { stroke:#cbd6e1; stroke-width:.7; }
+  .cell { vector-effect:non-scaling-stroke; stroke-width:1.4; }
+  .truth-cell { stroke:#0758b2; fill:none; }
+  .chosen-cell { stroke:#a35408; fill:#ffc26b; fill-opacity:.4; }
+  .cell-focus { stroke:#13334d; stroke-dasharray:3 2; fill:none; vector-effect:non-scaling-stroke; }
+  .scale { fill:#465f77; font-size:10px; paint-order:stroke; stroke:#f6f8fb; stroke-width:2; }
+  .table-wrap { overflow-x:auto; padding:0 12px 10px; }
+  table { width:100%; border-collapse:collapse; text-align:left; font-size:13px; font-variant-numeric:tabular-nums; }
+  th,td { padding:6px; border-bottom:1px solid #dce5ef; white-space:nowrap; }
+  th { font-weight:600; background:#edf2f7; }
+  .cell-link { color:#0758b2; min-height:28px; padding:2px 6px; }
+  .cell-link[aria-pressed="true"] { background:#e4efff; }
+  .cell-reason { font-weight:600; }
+  .cell-reason[data-reason="selected"] { color:#216144; }
+  .cell-reason[data-reason="below"] { color:#a83032; }
+  .grid-note { margin:0 14px 12px; color:#425972; font-size:13px; }
+  [hidden] { display:none !important; }
+  @media(max-width:750px){ .panels { grid-template-columns:1fr; } .bev { max-height:unset; } }
+</style>
+<main>
+  <h1 id="title">Town15 标线矢量对照</h1>
+  <p id="dataStatus" role="status" hidden>这个页面缺少回放数据。请打开实验结果里的 Town15 Viewer。</p>
+  <div class="controls">
+    <label>数据<select id="split"><option value="train">训练</option><option value="validation">验证</option><option value="test" selected>留出测试</option></select></label>
+    <label>路段<select id="site"></select></label>
+    <label>矢量头<select id="model"></select></label>
+    <label id="modeControl">定位方式<select id="mode"><option value="free">模型自行定位</option><option value="oracle">给定真实网格</option></select></label>
+    <label>元素<select id="kind"><option value="all">全部</option><option value="stop_line">停止线</option><option value="crosswalk">人行横道</option></select></label>
+  </div>
+  <div class="timeline">
+    <button id="prev" type="button">上一帧</button>
+    <input id="frame" type="range" min="0" value="0" aria-label="当前路段帧序号">
+    <button id="next" type="button">下一帧</button>
+    <button id="nextLabel" type="button" hidden>下一有标注的帧</button>
+    <output id="position" for="frame"></output>
+  </div>
+  <div class="legend">
+    <label><input id="refVisible" type="checkbox" checked><span class="swatch blue"></span>OpenDRIVE</label>
+    <label><input id="modelVisible" type="checkbox" checked><span class="swatch red"></span>模型矢量</label>
+    <span>实线为停止线，虚线轮廓为人行横道</span>
+    <span id="counts" aria-live="polite"></span>
+  </div>
+  <div id="gridLegend" class="legend" hidden>
+    <label><input id="truthVisible" type="checkbox" checked><span class="swatch box-swatch blue"></span>真实格子</label>
+    <label><input id="chosenVisible" type="checkbox" checked><span class="swatch box-swatch amber"></span>模型选中格子</label>
+    <span>同一个格子被选中时，蓝框内有橙框</span>
+  </div>
+  <div class="panels">
+    <section>
+      <header><h2>自车 BEV</h2><span>上方为车头，单位为米</span></header>
+      <svg id="bev" class="bev" viewBox="0 0 320 360" role="img" aria-label="鸟瞰参考标线和模型矢量"></svg>
+    </section>
+    <div class="side">
+      <section>
+        <header><h2>相机叠图</h2><span id="cameraLabel"></span></header>
+        <div class="camera">
+          <img id="photo" alt="Town15 同步相机帧">
+          <svg id="camera" viewBox="0 0 480 270" role="img" aria-label="相机中的参考标线和模型矢量"></svg>
+        </div>
+      </section>
+      <section id="gridReview" hidden>
+        <header><h2>真实格子得分</h2><span id="thresholds"></span></header>
+        <p id="emptyTruth" class="grid-note" hidden>这一帧在当前元素筛选下没有已核验标注。</p>
+        <div id="truthTable" class="table-wrap">
+          <table aria-label="真实格子的原始分数和模型选择结果">
+            <thead><tr><th scope="col">元素</th><th scope="col">格子（行，列）</th><th scope="col">分数</th><th scope="col">阈值</th><th scope="col">结果</th><th scope="col">最近选中格</th></tr></thead>
+            <tbody id="truthRows"></tbody>
+          </table>
+        </div>
+        <p class="grid-note">在 Docker 内用 CPU 复跑已保存权重。分数来自矢量头的原始输出。选中格子采用原评估的审核掩码和筛选规则。点击表中的格子可以在 BEV 上定位。</p>
+      </section>
+    </div>
+  </div>
+</main>
+<script id="replay" type="application/json">%%REPLAY%%</script>
+<script>
+  const node = id => document.getElementById(id);
+  const payload = node('replay').textContent.trim();
+  const data = payload.startsWith('%%') ? null : JSON.parse(payload);
+  const controls = Object.fromEntries(['split','site','model','mode','kind','frame','refVisible','modelVisible',
+    'truthVisible','chosenVisible'].map(id => [id,node(id)]));
+  const cameraNames = {front:'前相机', rear:'后相机', left:'左相机', right:'右相机'};
+  const kindNames = {stop_line:'停止线', crosswalk:'人行横道'};
+  const reasonNames = {selected:'已选中', ignored:'审核忽略区', below:'低于阈值', neighbor:'邻域有更高分',
+    capacity:'未进前 64 候选', geometry:'形状筛选剔除'};
+  const gridReview = data?.gridReview;
+  let frames = [];
+  let displayedPhoto;
+  function shape(tag, props, text) {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [key, value] of Object.entries(props)) element.setAttribute(key, value);
+    if (text !== undefined) element.textContent = text;
+    return element;
+  }
+  function grid() {
+    const root = node('bev');
+    const elements = [];
+    for (let x = -5; x <= 25; x += 5) {
+      const y = 280 - 10*x;
+      elements.push(shape('line',{x1:0,x2:320,y1:y,y2:y,class:'grid'}));
+      elements.push(shape('text',{x:8,y:y-4,class:'scale'},String(x)+' m'));
+    }
+    for (let y = -15; y <= 15; y += 5) {
+      const x = 160 + 10*y;
+      elements.push(shape('line',{x1:x,x2:x,y1:0,y2:360,class:'grid'}));
+      elements.push(shape('text',{x:x+3,y:350,class:'scale'},String(y)));
+    }
+    root.replaceChildren(...elements);
+  }
+  function draw(group, records, source, cameraView) {
+    for (const record of records) {
+      const polygon = record.kind === 'crosswalk';
+      const paths = cameraView ? record.image : [record.points];
+      for (const trace of paths) {
+        const points = trace.map(([x,y]) => cameraView ? [480*x,270*y] : [160+10*y,280-10*x]);
+        const attributes = {class:'mark '+source+(polygon?' boundary':''),points:points.map(pair => pair.join(',')).join(' ')};
+        group.append(shape(polygon?'polygon':'polyline', attributes));
+      }
+    }
+  }
+  function cellBox([row,col], inset = 0) {
+    const [rows,cols] = gridReview.size;
+    const width = 320/cols, height = 360/rows;
+    return {x:col*width+inset,y:360-(row+1)*height+inset,width:width-2*inset,height:height-2*inset};
+  }
+  const cellLabel = item => '('+item.cell.join(', ')+')';
+  const cellKey = item => item.kind+'/'+item.cell.join('/');
+  const scoreText = value => value.toFixed(5);
+  function drawGridCell(item, source, inset = 0) {
+    const box = shape('rect',{...cellBox(item.cell,inset),class:'cell '+source});
+    box.append(shape('title',{},kindNames[item.kind]+' '+cellLabel(item)+' · '+scoreText(item.score)));
+    node('bev').append(box);
+  }
+  function drawGridReview(entry, matching) {
+    const name = controls.model.value;
+    const {selected,truth} = entry.grids[name];
+    const targets = matching(truth);
+    const chosen = matching(selected);
+    const targetKeys = new Set(targets.map(cellKey));
+    if (controls.chosenVisible.checked) {
+      for (const item of chosen) drawGridCell(item,'chosen-cell',controls.truthVisible.checked && targetKeys.has(cellKey(item)) ? 1.35 : 0);
+    }
+    if (controls.truthVisible.checked) {
+      for (const item of targets) drawGridCell(item,'truth-cell');
+    }
+    const focus = shape('g',{'aria-hidden':'true'});
+    node('bev').append(focus);
+    node('thresholds').textContent = matching(Object.entries(gridReview.thresholds[name]).map(([kind,value])=>({kind,value})))
+      .map(({kind,value})=>kindNames[kind]+' '+value.toFixed(2)).join(' · ');
+    node('emptyTruth').hidden = Boolean(targets.length);
+    node('truthTable').hidden = !targets.length;
+    const [rows,cols] = gridReview.size;
+    const buttons = [];
+    const tableRows = targets.map(item => {
+      const row = document.createElement('tr');
+      const cell = document.createElement('td');
+      const jump = document.createElement('button');
+      jump.type = 'button';
+      jump.className = 'cell-link';
+      jump.textContent = cellLabel(item);
+      jump.setAttribute('aria-pressed','false');
+      buttons.push(jump);
+      jump.addEventListener('click',() => {
+        const active = jump.getAttribute('aria-pressed') === 'true';
+        for (const button of buttons) button.setAttribute('aria-pressed','false');
+        focus.replaceChildren();
+        if (!active) {
+          jump.setAttribute('aria-pressed','true');
+          focus.append(shape('rect',{...cellBox(item.cell,-5),class:'cell-focus'}));
+        }
+      });
+      cell.append(jump);
+      let nearest, distance = Infinity;
+      for (const candidate of chosen.filter(candidate => candidate.kind === item.kind)) {
+        const meters = Math.hypot((item.cell[0]-candidate.cell[0])*36/rows,(item.cell[1]-candidate.cell[1])*32/cols);
+        if (meters < distance) { nearest = candidate; distance = meters; }
+      }
+      const values = [kindNames[item.kind],cell,scoreText(item.score),item.threshold.toFixed(2),reasonNames[item.reason],
+        nearest ? cellLabel(nearest)+' · '+distance.toFixed(2)+' m' : '—'];
+      for (const [index,value] of values.entries()) {
+        const td = index === 1 ? value : document.createElement('td');
+        if (index !== 1) td.textContent = value;
+        if (index === 4) { td.className = 'cell-reason';td.dataset.reason = item.reason; }
+        if (index === 5 && nearest) td.title = '选中格得分 '+scoreText(nearest.score);
+        row.append(td);
+      }
+      return row;
+    });
+    node('truthRows').replaceChildren(...tableRows);
+    node('counts').textContent = '真实格 '+targets.length+' 个 · 选中格 '+chosen.length+' 个';
+  }
+  function render() {
+    if (!frames.length) return;
+    const index = Number(controls.frame.value);
+    const entry = frames[index];
+    const category = controls.kind.value;
+    const matching = list => list.filter(item => category === 'all' || item.kind === category);
+    const reference = matching(entry.reference);
+    const model = matching(entry.models[controls.model.value][controls.mode.value]);
+    grid();
+    node('camera').replaceChildren();
+    for (const [id, cameraView] of [['bev',false],['camera',true]]) {
+      const layer = node(id);
+      if (controls.refVisible.checked) draw(layer, reference,'reference',cameraView);
+      if (controls.modelVisible.checked) draw(layer, model,'detection',cameraView);
+    }
+    node('bev').append(shape('path',{d:'M160 267 L165 282 L160 279 L155 282 Z',fill:'#344b63'}));
+    node('position').value = (index+1)+' / '+frames.length+' · '+entry.frame;
+    node('cameraLabel').textContent = cameraNames[entry.camera]+' · 地面投影';
+    node('counts').textContent = '参考 '+reference.length+' 个 · 模型 '+model.length+' 个';
+    if (gridReview) drawGridReview(entry,matching);
+    node('prev').disabled = index === 0;
+    node('next').disabled = index === frames.length-1;
+    if (displayedPhoto !== entry.photo) {
+      node('photo').src = entry.photo;
+      displayedPhoto = entry.photo;
+    }
+  }
+  function setSite(index = 0) {
+    frames = data[controls.split.value].filter(entry => entry.site === controls.site.value);
+    controls.frame.max = Math.max(0,frames.length-1);
+    controls.frame.value = Math.min(index,frames.length-1);
+    render();
+  }
+  function setSplit() {
+    const sites = [...new Set(data[controls.split.value].map(entry => entry.site))];
+    controls.site.replaceChildren(...sites.map(site => new Option(site,site)));
+    if (controls.split.value === 'train' && sites.includes('train-02')) controls.site.value = 'train-02';
+    const startingFrames = data[controls.split.value].filter(entry => entry.site === controls.site.value);
+    const visible = startingFrames.findIndex(entry => entry.reference.some(mark => gridReview || mark.image.length));
+    setSite(Math.max(0, visible));
+  }
+  function nextLabeled() {
+    const all = data[controls.split.value];
+    const current = all.indexOf(frames[Number(controls.frame.value)]);
+    for (let offset = 1; offset <= all.length; offset++) {
+      const entry = all[(current+offset)%all.length];
+      if (entry.reference.some(mark => controls.kind.value === 'all' || mark.kind === controls.kind.value)) {
+        controls.site.value = entry.site;
+        setSite(all.filter(frame => frame.site === entry.site).indexOf(entry));
+        return;
+      }
+    }
+  }
+  if (data) {
+    const available = (data.test ?? data.train)[0].models;
+    const comparison = Object.hasOwn(available,'geometry_before');
+    const models = [['geometry',comparison?'加训后 · 几何损失':'几何损失版'],
+      ['original_loss',comparison?'加训后 · 原损失':'原损失重训'],
+      ['geometry_before','加训前 · 几何损失'],['original_loss_before','加训前 · 原损失'],['starting','起始 V8']];
+    controls.model.replaceChildren(...models.filter(([key])=>Object.hasOwn(available,key))
+      .map(([key,label])=>new Option(gridReview?.epochs[key] ? label+' · 第 '+gridReview.epochs[key]+' 轮' : label,key)));
+    if (gridReview) {
+      document.title = node('title').textContent = 'Town15 训练帧网格对照';
+      for (const id of ['gridLegend','gridReview','nextLabel']) node(id).hidden = false;
+      node('modeControl').hidden = true;
+      controls.split.replaceChildren(new Option('训练 · '+data.train.length+' 帧','train'));
+      controls.model.value = 'geometry';
+      node('bev').setAttribute('aria-label','鸟瞰标线矢量、真实格子和模型选中格子');
+      node('nextLabel').addEventListener('click',nextLabeled);
+    }
+    controls.split.addEventListener('change',setSplit);
+    controls.site.addEventListener('change',() => setSite());
+    for (const key of ['model','mode','kind','refVisible','modelVisible','truthVisible','chosenVisible']) controls[key].addEventListener('change',render);
+    controls.frame.addEventListener('input',render);
+    node('prev').addEventListener('click',() => { controls.frame.stepDown();render(); });
+    node('next').addEventListener('click',() => { controls.frame.stepUp();render(); });
+    setSplit();
+  } else {
+    for (const element of document.querySelectorAll('.controls,.timeline,.legend,.panels')) element.hidden = true;
+    node('dataStatus').hidden = false;
+  }
+</script>
+</html>

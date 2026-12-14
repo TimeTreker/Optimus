@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Town15 · 5,000 帧训练回放</title>
+<style>
+:root{--ink:#142d3d;--muted:#586c78;--green:#096c5d;--rule:#d8e0e3;--blue:#185ee2;--red:#da293c}
+*{box-sizing:border-box}body{margin:0;background:#f1f4f5;color:var(--ink);font:14px/1.55 system-ui,"Noto Sans SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1460px;margin:auto;padding:22px 3.2vw 40px}h1,h2,h3,p{margin:0}h1{letter-spacing:-.03em;font-size:clamp(21px,2.2vw,32px)}h2{font-size:17px}h3{font-size:14px}
+.sub,small{color:var(--muted)}.sub{font-size:13px}.tag{font-size:11px;letter-spacing:.14em;font-weight:700;color:var(--green)}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.push{margin-left:auto}.gap{margin-top:14px}header{padding-bottom:14px}
+button,select{font:inherit;cursor:pointer;color:inherit;background:#fff;border:1px solid #cbd5d9;border-radius:7px;padding:6px 10px;min-height:35px}
+button:hover,select:hover{border-color:var(--green)}button.on{background:var(--green);color:white;border-color:var(--green)}
+label{cursor:pointer;display:inline-flex;align-items:center;gap:4px}input{accent-color:var(--green)}input[type=range]{cursor:pointer;min-width:80px;flex:1}
+a{color:var(--green);text-decoration:none}a:hover{text-decoration:underline}section{border:1px solid var(--rule);border-radius:12px;background:white;padding:16px}
+.grid{display:grid;grid-template-columns:1.44fr 1fr;gap:18px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.legend{display:flex;align-items:center;gap:7px 14px;flex-wrap:wrap;color:var(--muted);font-size:12px}.legend i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:4px}
+#meta{min-width:85px}canvas,img{display:block;width:100%;border-radius:7px;cursor:zoom-in;background:#f4f6f8}summary{cursor:pointer}
+figure{margin:0;min-width:0}figcaption{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;min-height:27px;font-weight:600}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);margin:0 0 15px;gap:12px}.chip{padding:12px 16px;border:1px solid var(--rule);border-radius:10px;background:#fff}
+.chip b{display:block;font-size:23px;font-weight:650}.chip span{color:var(--muted);font-size:13px}.good{color:var(--green)}.bad{color:#b93c29}
+.controls{padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--rule)}#meta{font-size:13px;color:var(--muted)}
+#idx{min-width:67px;text-align:center;font-weight:600}.blue{color:var(--blue)}.red{color:var(--red)}.info{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#report{margin-top:16px}table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}th,td{text-align:right;padding:7px 8px;border-bottom:1px solid #e5eaec}td:first-child,th:first-child{text-align:left;padding-left:0}th{color:var(--muted);font-weight:500}
+.scroll{overflow-x:auto}.chart{min-width:0;background:#f6f9f9;padding:12px;border-radius:9px}.chart svg{width:100%;display:block}.chart select{max-width:100%}
+.chart text{fill:#5a707c;font-family:inherit;font-size:11px}.chart circle{cursor:crosshair}
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}dialog{border:none;border-radius:12px;width:min(95vw,1360px);padding:12px;background:white}dialog::backdrop{background:#091c2bb0}
+dialog img{object-fit:contain;max-height:82vh;cursor:zoom-out;background:#f5f8fa}#status{font-weight:600;color:var(--green);font-size:13px}#notice{margin-top:8px}
+[hidden]{display:none!important}
+#continuity{margin-top:16px}.sequence{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.flow{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:12px 0}.flow span{color:#164e47;background:#ebf7f5;border:1px solid #c8eae5;border-radius:6px;padding:10px}.flow b{color:#377c77}
+.timeFrame{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:start;gap:10px}
+.timeFrame img,.timeFrame canvas{cursor:default}.timeFrame figcaption{grid-column:1/-1;margin:0}
+@media(max-width:980px){.sequence{grid-template-columns:1fr}}
+@media(max-width:940px){.grid,.chart-grid{grid-template-columns:1fr}.chips{grid-template-columns:1fr 1fr;gap:8px}.chip{padding:10px}.chip b{font-size:20px}main{padding:14px}section{padding:12px}.row{gap:7px}}
+@media(max-width:520px){select{max-width:100%}.two{grid-template-columns:1fr}.chip b{font-size:18px}.push{margin-left:0}}
+</style></head><body><main>
+<header class="info"><div><div class="tag">TEMPORALBEV &nbsp;/&nbsp; TOWN15 &nbsp;·&nbsp; DINOV3</div><h1>5,000 帧训练对照</h1>
+<p class="sub">50 条路径 × 100 个同步时刻　·　四路相机、LiDAR、IMU　·　仅训练集</p></div>
+<div><div id="status"></div><div class="row"><a href="#replay">同帧对照</a><a id="seqLink" href="#continuity" hidden>相邻帧漏检</a><a href="#report">损失曲线与逐类指标 ↓</a></div></div></header>
+<div id="chips" class="chips"></div>
+<section id="replay">
+<div class="row"><h2>前相机与局部 BEV</h2><span id="meta"></span>
+<div class="row push"><button id="old">训练前</button><button id="fixed">仅修复分割</button><button id="new" class="on">训练后</button></div></div>
+<div class="row gap"><button id="prev" aria-label="上一帧">←</button><span id="idx"></span><button id="next" aria-label="下一帧">→</button>
+<input id="range" aria-label="样本序号" type="range" min="0" value="0"><select id="clip" aria-label="路径和帧号"></select></div>
+<div class="row gap controls">
+<select id="kind" aria-label="交通元素"><option value="all">全部交通元素</option></select>
+<label class="blue"><input type="checkbox" id="ref" checked>参考矢量</label><label class="red"><input type="checkbox" id="pred" checked>模型矢量</label>
+<label><input type="checkbox" id="links">车道连接</label><label><input type="checkbox" id="bounds">车道边界</label>
+<select class="push" id="layer" aria-label="BEV 底图">
+<option value="space">可行驶空间</option><option value="truth">参考可行驶空间</option><option value="occupancy">占用栅格</option>
+<option value="topology">道路拓扑区域</option><option value="forecast">1 秒后占用</option><option value="virtual">虚拟分隔线</option><option value="empty">仅矢量</option></select>
+</div>
+<div class="grid"><div>
+<figure><figcaption><span>前相机原图</span><label class="sub"><input type="checkbox" id="hide">仅原图</label></figcaption>
+<canvas id="camera" width="960" height="540" aria-label="原始相机与模型预测叠加"></canvas></figure>
+<div class="row gap"><select id="errors" aria-label="像素误差叠加"><option value="0">显示相机矢量</option><option value="6">交通灯像素误差</option><option value="14">道路标线像素误差</option></select>
+<button id="miss" hidden>下一个漏分样本</button><span class="sub" id="counts"></span></div>
+<div class="sub gap" id="compare" hidden></div>
+<div class="two gap">
+<figure><figcaption>像素参考</figcaption><img id="reference" alt="前相机语义标注"></figure>
+<figure><figcaption id="maskLabel">模型分割</figcaption><img id="mask" alt="前相机模型语义分割"></figure>
+</div><div class="legend gap" id="legend"></div>
+</div>
+<figure><figcaption><span id="birdLabel">局部鸟瞰图</span><small>前方 ↑　网格间隔 5 m</small></figcaption>
+<canvas id="bird" width="640" height="720" aria-label="车道几何和交通元素对照"></canvas><p class="sub gap" id="description"></p></figure>
+</div>
+<p class="sub gap" id="where"></p>
+<details class="gap"><summary>如何读图</summary><p class="sub">每条路径固定选取一个标注丰富的时刻和一个中间时刻。按左右方向键切换，点击图像放大。前相机地面矢量按 LiDAR 地面估计投影，信号灯地理点只在 BEV 显示。蓝色停止线取自核实的实漆标注。没有蓝线也可能是缺少标注。车道连接显示参考和预测各自的有向连接，虚拟分隔线独立于实漆。</p></details>
+</section>
+<section id="continuity" hidden>
+<div class="info"><h2>同一处交通元素，下一帧还在吗？</h2><select id="pairSelect" aria-label="连续性样例"></select></div>
+<p class="sub gap" id="pairSummary"></p>
+<div class="scroll gap"><table id="pairTable"></table></div>
+<p class="sub gap">相邻两帧的参考几何经车速和 IMU 对齐后，保留 0.25 米内无歧义的配对。命中按 0.5 米判断。以下只统计静态位置和形状，同一物体可多次出现。交通灯颜色不在本次标注中。</p>
+<div class="row gap"><span class="blue">蓝色参考</span><span class="red">红色模型</span><span style="color:#9a5a00">橙色为上一帧预测经里程计对齐的位置</span><span>黑圈标出漏检目标</span></div>
+<div class="sequence gap">
+<figure class="timeFrame"><figcaption id="capA"></figcaption><img id="imgA" alt="上一时刻的前相机"><canvas width="640" height="720" id="mapA" aria-label="上一帧局部矢量"></canvas></figure>
+<figure class="timeFrame"><figcaption id="capB"></figcaption><img id="imgB" alt="当前时刻的前相机"><canvas width="640" height="720" id="mapB" aria-label="当前帧局部矢量和上一帧对齐结果"></canvas></figure>
+</div><p class="gap" id="pairReason"></p>
+<p class="sub gap">每种情况展示按采集顺序遇到的第一个样例。前相机只提供现场背景，BEV 使用四路相机和 LiDAR。橙色仅用于离线诊断，模型尚未使用持久局部地图。</p>
+<details class="gap"><summary>下一版设计 · 局部地图如何反馈给模型</summary>
+<div class="flow"><span>上次保存的局部地图</span><b>→</b><span>里程计对齐与裁剪</span><b>→</b><span>局部地图 + 相机 + LiDAR</span><b>→</b><span>模型地图头输出</span><b>→</b><span>记忆模块局部校正</span><b>→</b><span>更新地图供下一帧读入</span></div>
+<p>记忆模块输出可直接绘制的地图，包含灯位、折线、多边形和车道连接。模型下一次识别时可以读取这些几何和属性。刚被遮挡的元素标为历史保留，只有当前传感器的独立观测才能刷新确认时间。灯色单独更新，过期即未知。</p>
+<p class="sub gap">这是下一轮对照实验的接口设计。本页成绩和预测来自未接入地图记忆的模型。</p></details>
+</section>
+<section id="report"><div class="info"><h2>训练过程</h2><div class="row"><button id="bevTab" class="on">BEV 融合</button><button id="pixTab">前相机分割</button></div></div>
+<p id="progress" class="sub gap"></p><div class="chart-grid">
+<div class="chart"><div class="info"><h3>每轮平均损失</h3><select id="loss" aria-label="损失项"></select></div><div id="lc"></div></div>
+<div class="chart"><div class="info"><h3>固定训练样本</h3><select id="metric" aria-label="评估指标"></select></div><div id="mc"></div></div></div>
+<p class="sub">曲线使用每轮全部训练样本的平均损失和固定 250 帧的训练指标，圆点可查看数值。按同一批 250 帧的综合得分选择权重。下表在训练结束后重新评估全部 5,000 帧。</p>
+<h3 class="gap" id="metricTitle"></h3><div class="scroll"><table id="results"></table></div>
+<p class="sub gap" id="explain"></p>
+<details id="countsTable" class="gap" hidden><summary>按类别查看命中、漏检与误检 · 5,000 帧</summary>
+<div class="scroll"><table id="totals"></table></div>
+<p class="sub">表内统计逐帧实例，同一物体可以在多帧出现。实漆停止线标注不完整，只提供已核实目标上的命中与漏检。</p></details>
+<details id="probe" class="gap" hidden><summary>矢量漏检分析 · 固定 250 帧</summary>
+<p class="sub gap" id="probeText"></p><div class="scroll"><table id="probeTable"></table></div>
+<p class="sub gap">逐类调阈值使用相同的 250 帧挑选和打分，结果偏乐观。1 米匹配仅用于检查几何误差。两个对照都不修改模型、上方回放和全量复测结果。</p></details></section>
+<p class="sub gap">此页只检查训练集拟合程度。六个隔离点均未使用，未运行规划、控制或闭环驾驶。</p>
+</main><dialog id="zoom"><div class="info"><h2 id="caption"></h2><button id="close">关闭 ×</button></div><img class="gap" id="large" alt="放大图"></dialog>
+<script>
+const data=/*DATA*/null
+const $=id=>document.getElementById(id),pct=x=>x==null?'—':(x*100).toFixed(1)+'%'
+const titles=['机动车信号灯','实漆停止线','人行横道','道路中心线','车道分隔线','道路边缘线','方向箭头','停止与慢行字标']
+const classes=['其他','车行道','人行道','建筑','墙与护栏','杆','交通灯','交通标志','植被','地形','天空','行人','骑行者与两轮车','机动车','道路标线','水面','其他地面']
+const title=k=>titles[data.kinds.indexOf(k)]
+const phase={old:'训练前',fixed:'仅修复分割',new:'训练后'}
+const frames=data.frames
+let mode=frames[0]?.new?'new':'old',idx=0,ticket=0,tab='fit',reports=data.stages,batches={}
+const query=new URLSearchParams(location.search)
+if(+query.get('sample')>=1&&+query.get('sample')<=frames.length)idx=Math.trunc(+query.get('sample'))-1
+if(['6','14'].includes(query.get('errors')))$('errors').value=query.get('errors')
+if(query.get('report')==='pixels')tab='pixels'
+const names={vectors:'交通矢量',graph:'车道图',free:'可行驶空间',occupancy:'当前占用',future:'未来占用',topology:'道路拓扑',virtual:'虚拟分隔线',semantic:'交叉熵',dice:'加权 Dice'}
+const colors=['#145bea','#e12a3b']
+const diagnostic=data.verification?.fit?.probe
+if(diagnostic){
+ const d=diagnostic
+ $('probe').hidden=false
+ $('probeText').textContent='第 '+data.snapshot.fit+' 轮。同一批预测分别使用原始阈值、按类别重选分数阈值、放宽几何匹配距离。前两组均按 0.5 米匹配。'
+ $('probeTable').innerHTML='<tr><th>类别</th><th>原阈值 F1</th><th>重选阈值 F1</th><th>原阈值 1 米 F1</th><th>原阈值 → 重选</th></tr>'+
+ Object.keys(d.fixed.classes).map(k=>'<tr><td>'+title(k)+'</td><td>'+pct(d.fixed.classes[k].f1)+'</td><td>'+pct(d.tuned.classes[k].f1)+'</td><td>'+pct(d.loose.classes[k].f1)+'</td><td>'+d.cuts[k].toFixed(2)+' → '+d.diagnostic_cuts[k].toFixed(2)+'</td></tr>').join('')+
+ '<tr><td>七类平均</td><td>'+pct(d.fixed.macro_f1)+'</td><td>'+pct(d.tuned.macro_f1)+'</td><td>'+pct(d.loose.macro_f1)+'</td><td>—</td></tr>'
+}
+const coord=([x,y])=>[320+20*y,560-20*x]
+function stroke(c,pts,color,width,dash=[]){
+ if(!pts.length)return
+ c.beginPath();c.lineJoin='round';c.lineCap='round';c.setLineDash(dash);c.strokeStyle=color;c.lineWidth=width
+ if(pts.length===1)c.arc(...pts[0],width+2,0,Math.PI*2)
+ else pts.forEach(([x,y],j)=>j?c.lineTo(x,y):c.moveTo(x,y))
+ c.stroke();c.setLineDash([])
+}
+function vectors(c,objects,bev,color,w){
+ for(const row of objects){
+ if($('kind').value!=='all'&&row.kind!==$('kind').value)continue
+ const pts=row.points.map(bev?coord:([x,y])=>[2*x,2*y]),styles=(row.style||'solid').match(/solid|broken/g)||['solid']
+ styles.forEach((s,k)=>{
+ let draw=pts
+ if(styles.length===2)draw=pts.map(([x,y],i)=>{
+ const [ax,ay]=pts[Math.max(0,i-1)],[bx,by]=pts[Math.min(pts.length-1,i+1)]
+ const a=(k?3.8:-3.8)/Math.max(.01,Math.hypot(bx-ax,by-ay))
+ return [x+(by-ay)*a,y-(bx-ax)*a]})
+ stroke(c,draw,color,w,s==='broken'?[13,9]:[])})
+ }}
+function arrow(c,pts,col,w){
+ stroke(c,pts,col,w)
+ if(pts.length<2)return
+ let [x,y]=pts.at(-1),[u,v]=pts.at(-2),a=Math.atan2(y-v,x-u)
+ stroke(c,[[x-9*Math.cos(a-.55),y-9*Math.sin(a-.55)],[x,y],[x-9*Math.cos(a+.55),y-9*Math.sin(a+.55)]],col,w)
+}
+function image(src){const im=new Image();im.src=src;return im.decode().then(()=>im)}
+function sequencePanel(seq){
+ const pairs=[]
+ $('continuity').hidden=$('seqLink').hidden=false
+ $('pairSummary').textContent='在 '+seq.transitions.toLocaleString('zh-CN')+' 对相邻采样中检查第 '+seq.epoch+' 轮模型。采样间隔中位数 '+Math.round(seq.dt_quantiles_s[1]*1000)+' 毫秒。每条路径单独统计。'
+ $('pairTable').innerHTML='<tr><th>静态几何</th><th>稳定配对</th><th>上一帧命中</th><th>下一帧漏检</th><th>漏检比例</th><th>漏检中旧预测对齐后仍在 0.5 米内</th></tr>'+
+ Object.entries(seq.counts).map(([k,z])=>{
+  const prev=(z.kept||0)+(z.lost||0)
+  for(const scenario of ['inside','outside']){
+   const x=seq.examples[k][scenario]
+   if(x)pairs.push({name:title(k)+(scenario==='inside'?' · 历史位置仍准确':' · 历史位置已偏离'),...x})
+  }
+  return '<tr><td>'+title(k)+'</td><td>'+z.stable_pairs+'</td><td>'+prev+'</td><td>'+(z.lost||0)+'</td><td>'+pct(prev?(z.lost||0)/prev:null)+'</td><td>'+(z.propagated_inside||0)+' / '+(z.lost||0)+'</td></tr>'
+ }).join('')
+ const drawPair=()=>{
+  const x=pairs[+$('pairSelect').value]
+  if(!x)return
+  for(const [side,record,target] of [['A',x.original,x.old_target],['B',x.current,x.target]]){
+   const c=$('map'+side).getContext('2d')
+   $('cap'+side).textContent=(side==='A'?'上一帧 · 命中':'下一帧 · 漏检')+'　'+x.route+'　帧 '+record.frame
+   $('img'+side).src=record.rgb;c.fillStyle='#f0f5f7';c.fillRect(0,0,640,720)
+   for(let a=20;a<640;a+=100)stroke(c,[[a,0],[a,720]],'#7894ac50',2)
+   for(let a=60;a<720;a+=100)stroke(c,[[0,a],[640,a]],'#7894ac50',2)
+   const xy=target.points.map(coord),xs=xy.map(p=>p[0]),ys=xy.map(p=>p[1])
+   const cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2
+   c.beginPath();c.arc(cx,cy,Math.max(36,14+Math.max(...xy.map(([x,y])=>Math.hypot(x-cx,y-cy)))),0,Math.PI*2);c.strokeStyle='#172e42';c.lineWidth=4;c.stroke()
+   for(const [items,color,width] of [[record.ref,colors[0],13],[record.pred,colors[1],8],[side==='B'?x.projected:[],'#f89712',5]])
+    for(const obj of items)stroke(c,obj.points.map(coord),color,width)
+   c.beginPath();c.moveTo(320,533);c.lineTo(301,580);c.lineTo(339,580);c.closePath();c.fillStyle='#102b3a';c.fill()
+  }
+  $('pairReason').textContent='间隔 '+Math.round(x.seconds*1000)+' 毫秒，上一帧预测对齐到当前坐标后与目标相差 '+x.error_m.toFixed(3)+' 米。'+(x.error_m<=.5?'保留这条历史记录有机会补上漏检。':'直接沿用上一帧仍超出匹配范围。')
+ }
+ $('pairSelect').innerHTML=options(pairs.map((p,i)=>[i,p.name]));$('pairSelect').onchange=drawPair;drawPair()
+}
+async function showErrors(c,f,cls,selected,t){
+ const [ref,model]=await Promise.all([image(f.mask),image(f['mask_'+selected])])
+ if(t!==ticket)return
+ const tmp=document.createElement('canvas')
+ tmp.width=ref.width;tmp.height=ref.height
+ const g=tmp.getContext('2d',{willReadFrequently:true})
+ const raster=im=>{g.drawImage(im,0,0);return g.getImageData(0,0,tmp.width,tmp.height)}
+ const a=raster(ref).data,b=raster(model).data,map=g.createImageData(tmp.width,tmp.height)
+ const [r,v,l]=data.colors[cls],hit=(d,i)=>d[i]===r&&d[i+1]===v&&d[i+2]===l
+ for(let i=0;i<a.length;i+=4){
+  if(a[i]===218&&a[i+1]===223&&a[i+2]===226)continue
+  const truth=hit(a,i),predicted=hit(b,i)
+  if(truth||predicted)map.data.set(truth?(predicted?[0,216,122,198]:[24,104,255,233]):[255,33,71,221],i)
+ }
+ g.putImageData(map,0,0);c.imageSmoothingEnabled=false;c.drawImage(tmp,0,0,960,540);c.imageSmoothingEnabled=true
+}
+async function draw(){
+ if(!frames.length)return
+ const t=++ticket,f=frames[idx],stage=mode==='new'?'new':'old',pred=f[stage],bg=$('layer').value
+ if(!pred)return
+ const [rgb,under]=await Promise.all([image(f.photo),bg==='empty'?null:image(bg==='truth'?f.space:pred[bg])])
+ if(t!==ticket)return
+ $('idx').textContent=(idx+1)+' / '+frames.length;$('clip').value=String(idx);$('range').value=String(idx)
+ $('meta').textContent=f.sample+' · '+f.weather
+ $('reference').src=f.mask;$('mask').src=f['mask_'+mode]||f.mask_fixed
+ $('maskLabel').textContent='模型分割 · '+(mode==='new'&&f.mask_new?'第 '+data.snapshot.pixels+' 轮':phase[mode])
+ $('birdLabel').textContent='局部 BEV · '+(mode==='new'?'第 '+data.snapshot.fit+' 轮':'训练前')
+ for(const k in phase)$(k).classList.toggle('on',k===mode)
+ const c=$('camera').getContext('2d'),b=$('bird').getContext('2d')
+ c.drawImage(rgb,0,0,960,540);b.imageSmoothingEnabled=false;b.fillStyle='#f3f7f8';b.fillRect(0,0,640,720)
+ if(under)b.drawImage(under,0,0,640,720)
+ for(let x=20;x<640;x+=100)stroke(b,[[x,0],[x,720]],'#7894ac50',1)
+ for(let y=60;y<720;y+=100)stroke(b,[[0,y],[640,y]],'#7894ac50',1)
+ for(const [k,o] of [f.truth,pred].entries()){
+ if(!$(k?'pred':'ref').checked)continue
+ const col=colors[k]
+ if($('bounds').checked)for(const p of o.lanes.boundaries)stroke(b,p.map(coord),col,k?1.8:3)
+ if($('links').checked){
+ for(const p of o.lanes.centers)stroke(b,p.map(coord),col,k?1.6:2.8,[4,5])
+ for(const p of o.lanes.connections)arrow(b,p.map(coord),col,k?2.6:4.8)}
+ if(!$('hide').checked&&$('errors').value==='0')vectors(c,o.camera,false,col,k?2.6:4.4)
+ vectors(b,o.bev,true,col,k?2.6:4.8)}
+ b.beginPath();b.moveTo(320,543);b.lineTo(309,569);b.lineTo(331,569);b.closePath();b.fillStyle='#102b3a';b.fill()
+ const cls=+$('errors').value
+ $('miss').hidden=!cls
+ $('compare').hidden=!cls
+ $('counts').textContent=''
+ if(cls){
+  const [tp,fn,fp]=f['counts_'+mode][cls]
+  $('compare').textContent=classes[cls]+' · 本帧参考 '+(tp+fn)+' 像素　'+Object.keys(phase).filter(k=>f['counts_'+k]).map(k=>{
+   const [a,b,c]=f['counts_'+k][cls]
+   return phase[k]+' IoU '+pct(a+b+c?a/(a+b+c):null)
+  }).join('　/　')
+  $('counts').innerHTML='<span class="good">绿 命中 '+tp+'</span>　<span class="blue">蓝 漏分 '+fn+'</span>　<span class="red">红 误分 '+fp+'</span>　IoU '+pct(tp+fn+fp?tp/(tp+fn+fp):null)
+  if(!$('hide').checked)await showErrors(c,f,cls,mode,t)
+  if(t!==ticket)return
+ }
+ $('description').textContent=({space:'绿色为可通行，橙色为障碍，灰色为道路外。',truth:'参考来自道路几何和 LiDAR 地面回波。',occupancy:'绿色为未占用，橙色为占用，浅灰为未知。',forecast:'橙色为预测的 1 秒后占用区域。',topology:'绿色为模型输出的道路区域，可勾选车道连接。',virtual:'紫色为独立头推断的分隔线，可能与实漆重合。',empty:'蓝色为参考，红色为预测。'})[bg]
+ const count=a=>a.filter(o=>$('kind').value==='all'||o.kind===$('kind').value).length
+ $('where').textContent=f.route+'　·　帧 '+f.frame+'　·　矢量数量　参考 '+count(f.truth.bev)+' / 预测 '+count(pred.bev)+'　·　有向连接　参考 '+f.truth.lanes.connections.length+' / 预测 '+pred.lanes.connections.length
+}
+function go(i){idx=(i+frames.length)%frames.length;draw()}
+function options(items){return items.map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}
+$('kind').innerHTML+=options(data.kinds.map(k=>[k,title(k)]))
+$('legend').innerHTML=[1,2,6,7,14,13,8].map(k=>'<span><i style="background:rgb('+data.colors[k]+');border:1px solid #abbac5"></i>'+classes[k]+'</span>').join('')
+$('clip').innerHTML=options(frames.map((f,i)=>[i,f.route.replace('t15-','')+' · '+f.frame]))
+$('range').max=frames.length-1
+$('prev').onclick=()=>go(idx-1);$('next').onclick=()=>go(idx+1)
+$('clip').onchange=e=>go(+e.target.value);$('range').oninput=e=>go(+e.target.value)
+for(const id of ['layer','pred','ref','links','kind','bounds','hide'])$(id).onchange=draw
+$('errors').onchange=()=>{$('hide').checked=false;draw()}
+$('miss').onclick=()=>{
+ const cls=+$('errors').value
+ for(let j=1;j<=frames.length;j++){
+  const [tp,fn]=frames[(idx+j)%frames.length]['counts_'+mode][cls]
+  if(fn>0&&fn>=tp){$('hide').checked=false;go(idx+j);return}
+ }
+ $('counts').textContent='本组样本没有漏分至少一半参考像素的帧'
+}
+$('miss').title='定位在所选类别上漏掉至少一半参考像素的样本'
+for(const k in phase)$(k).onclick=()=>{mode=k;draw()}
+$('new').disabled=!frames[0]?.new||!frames[0]?.mask_new
+$('replay').hidden=!frames.length
+window.addEventListener('keydown',e=>{if($('zoom').open||['INPUT','SELECT'].includes(e.target.tagName))return
+ if(e.key==='ArrowRight')go(idx+1);if(e.key==='ArrowLeft')go(idx-1)})
+for(const id of ['camera','mask','reference','bird'])$(id).onclick=()=>{
+ $('large').src=$(id).src||$(id).toDataURL();$('caption').textContent=$(id).closest('figure').querySelector('figcaption').firstChild.textContent+' · '+frames[idx].frame;$('zoom').showModal()}
+$('close').onclick=$('large').onclick=()=>$('zoom').close()
+
+function rows(v){
+ if(!v)return []
+ if(v.miou!=null)return [['全图 mIoU',v.miou],['交通灯 IoU',v.per_class['交通灯'].iou],['道路标线 IoU',v.per_class['道路标线'].iou],['交通灯像素召回率',v.per_class['交通灯'].recall],['交通灯像素精确率',v.per_class['交通灯'].precision],['像素准确率',v.pixel_accuracy],
+ ...classes.filter(k=>!['交通灯','道路标线'].includes(k)).map(k=>[k+' IoU',v.per_class[k].iou])]
+ return [['七类矢量平均 F1',v.vectors.macro_f1],['车道连接 F1',v.graph.successor_f1],['车道实例召回率',v.graph.lane_recall],['车道实例精确率',v.graph.lane_precision],['车道连接召回率',v.graph.successor_recall],['已匹配车道的连接精确率',v.graph.successor_precision_on_matched_lanes],['实漆停止线召回率',v.painted_stop.positive_recall],
+ ...Object.entries(v.vectors.classes).map(([k,c])=>[title(k)+' F1',c.f1]),['可行驶空间 IoU',v.space.classes.free.iou],['占用栅格 IoU',v.occupied.iou],['道路区域 IoU',v.road.iou],['拓扑邻接 F1',v.adjacency.f1],['未来占用 IoU',v.future_1s.iou],['虚拟分隔线 F1',v.virtual_divider.f1]]
+}
+function curve(id,arr,metric){
+ const pairs=arr.filter(x=>x[1]!=null)
+ if(!pairs.length){$(id).textContent='等待首轮完整记录';return}
+ const low=metric?0:Math.max(0,Math.min(...pairs.map(z=>z[1]))*.90),hi=metric?1:Math.max(.001,...pairs.map(z=>z[1]))*1.05
+ const last=Math.max(1,arr.at(-1)[0]),xf=x=>52+x*430/last,yf=y=>183-151*(y-low)/(hi-low),val=y=>metric?pct(y):y.toFixed(3)
+ let s='<svg viewBox="0 0 514 217" role="img">'
+ for(let j=0;j<=4;j++){const y=low+(hi-low)*j/4;s+='<path d="M52 '+yf(y)+'H482" stroke="#d7e1e4"/><text text-anchor="end" x="47" y="'+(yf(y)+4)+'">'+val(y)+'</text>'}
+ s+='<polyline fill="none" stroke="'+(metric?'#175dc9':'#0e8876')+'" stroke-width="2.5" points="'+pairs.map(([x,y])=>[xf(x),yf(y)].join(',')).join(' ')+'"/>'
+ for(let j=0;j<=last;j+=Math.max(1,Math.ceil(last/9)))s+='<text text-anchor="middle" x="'+xf(j)+'" y="204">'+j+'</text>'
+ for(const [x,y] of pairs)s+='<circle cx="'+xf(x)+'" cy="'+yf(y)+'" r="3.5" fill="'+(metric?'#175dc9':'#0e8876')+'"><title>第 '+x+' 轮 · '+val(y)+'</title></circle>'
+ const [ep,y]=pairs.at(-1)
+ s+='<text text-anchor="end" x="482" y="15">第 '+ep+' 轮　'+val(y)+'</text></svg>'
+ $(id).innerHTML=s
+}
+function update(){
+ const done=reports.fit?.complete&&reports.pixels?.complete
+ $('status').textContent=done?'两阶段训练完成　·　全量复测':'训练进行中　·　每 30 秒刷新'
+ $('chips').innerHTML=[['fit',0],['fit',1],['pixels',0],['pixels',1]].map(([stage,k])=>{
+ const r=reports[stage],val=rows(r?.final||r?.initial)[k],pre=rows(r?.legacy||r?.initial)[k],caption=val?.[0]||({fit:['七类矢量平均 F1','车道连接 F1'],pixels:['全图 mIoU','交通灯 IoU']})[stage][k]
+ return '<div class="chip"><span>'+caption+'</span><b>'+pct(val?.[1])+'</b><small>'+(r?.complete?'训练前 '+pct(pre?.[1])+'　·　第 '+r.best_epoch+' 轮':r?'初始值　·　已跑 '+r.history.length+' 轮':'正在计算基线')+'</small></div>'
+ }).join('')
+ const r=reports[tab],pix=tab==='pixels'
+ $('countsTable').hidden=pix||!r?.complete
+ $('probe').hidden=pix||!diagnostic
+ if(!pix&&r?.complete){
+  const pair=(a,b)=>a.toLocaleString('zh-CN')+' → '+b.toLocaleString('zh-CN')
+  $('totals').innerHTML='<tr><th>类别</th><th>参考</th><th>命中 前 → 后</th><th>漏检 前 → 后</th><th>误检 前 → 后</th><th>训练后精确率</th><th>训练后召回率</th></tr>'+
+   data.kinds.map(k=>{
+    const paint=k==='stop_line',find=v=>paint?v.painted_stop:v.vectors.classes[k]
+    const a=find(r.initial),b=find(r.final)
+    return '<tr><td>'+title(k)+'</td><td>'+b.targets.toLocaleString('zh-CN')+'</td><td>'+pair(a.matched,b.matched)+'</td><td>'+pair(a.targets-a.matched,b.targets-b.matched)+'</td><td>'+(paint?'—':pair(a.predicted-a.matched,b.predicted-b.matched))+'</td><td>'+pct(b.precision)+'</td><td>'+pct(paint?b.positive_recall:b.recall)+'</td></tr>'
+   }).join('')
+ }
+ $('bevTab').classList.toggle('on',!pix);$('pixTab').classList.toggle('on',pix)
+ $('results').innerHTML=$('explain').textContent=$('metricTitle').textContent=$('lc').innerHTML=$('mc').innerHTML=''
+ if(!r){$('progress').textContent='正在计算 5,000 帧训练前的指标。';return}
+ let h=r.history,loss=$('loss').value||'total',k=+$('metric').value||0,keys=Object.keys(h.at(-1)?.loss||{}),ls=rows(r.initial)
+ $('loss').innerHTML=options([['total','总损失'],...keys.map(x=>[x,names[x]||x])]);$('loss').value=keys.includes(loss)?loss:'total';loss=$('loss').value
+ $('metric').innerHTML=options(ls.map(([n],i)=>[i,n]));$('metric').value=k
+ let batch=batches[tab]
+ $('progress').textContent='已完成 '+h.length+' 轮　·　选用第 '+r.best_epoch+' 轮'+(r.complete?'　·　5,000 帧复测完成':batch?.epoch>h.length?'　·　正在第 '+batch.epoch+' 轮，已处理 '+batch.seen+' 帧':'')
+ curve('lc',h.map(x=>[x.epoch,loss==='total'?Object.values(x.loss).reduce((a,b)=>a+b,0):x.loss[loss]]),false)
+ curve('mc',[[0,rows(r.initial_monitor)[k][1]],...h.map(x=>[x.epoch,rows(x.monitor)[k][1]])],true)
+ const base=rows(r.legacy||r.initial),fixed=rows(r.initial),end=rows(r.final)
+ $('metricTitle').textContent='5,000 帧训练集 · '+(pix?'前相机语义分割':'矢量、拓扑与空间')
+ $('results').innerHTML='<tr><th>指标</th><th>训练前</th>'+(pix?'<th>仅修复分割</th>':'')+'<th>训练后</th><th>相对训练前变化</th></tr>'+
+ base.map(([name,a],i)=>{let z=end[i]?.[1],d=z==null||a==null?null:(z-a)*100
+ return '<tr><td>'+name+'</td><td>'+pct(a)+'</td>'+(pix?'<td>'+pct(fixed[i]?.[1])+'</td>':'')+'<td>'+pct(z)+'</td><td class="'+(d>=0?'good':'bad')+'">'+(d==null?'—':(d>0?'+':'')+d.toFixed(2)+' 个百分点')+'</td></tr>'}).join('')
+ $('explain').textContent=pix?'全图 mIoU 取有参考像素的 '+Object.values(r.initial.per_class).filter(x=>x.target_pixels).length+' 个类别的平均值。仅修复分割关闭了 RGB 分支的分数覆盖，使用原来的主解码器。训练后使用更新过的主解码器。':'参考矢量取训练目标中可编码的实例，按 0.5 米匹配。车道按 1 米匹配，连接精确率以匹配的车道为准。实漆停止线单列，未审核区域不计为可靠负例。虚拟分隔线使用相邻车道的共享边界作代理标注。'
+}
+for(const [button,key] of [['bevTab','fit'],['pixTab','pixels']])$(button).onclick=()=>{tab=key;$('metric').value=0;$('loss').value='total';update()}
+$('loss').onchange=$('metric').onchange=update
+async function refresh(){
+ if(!data.preview||location.protocol==='file:')return
+ const get=async url=>{try{let r=await fetch(url,{cache:'no-store'});return r.ok?await r.json():null}catch{return null}}
+ await Promise.all(['pixels','fit'].map(async key=>{let [r,b]=await Promise.all([get(key+'.json'),get(key+'-batch.json')]);if(r)reports[key]=r;batches[key]=b}))
+ update()
+ const v=await get('version.json')
+ if(v&&(!v.preview||v.frames!==frames.length||v.stages.fit!==data.snapshot.fit||v.stages.pixels!==data.snapshot.pixels))location.reload()
+}
+draw();update()
+if(data.sequence)sequencePanel(data.sequence)
+if(data.preview&&location.protocol!=='file:')setInterval(refresh,30000)
+</script></body></html>

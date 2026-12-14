@@ -1,0 +1,12 @@
+services:
+  viewer:
+    extends:
+      file: compose.bev.yaml
+      service: learner
+    command: ["bev_viewer.py"]
+    depends_on:
+      carla:
+        condition: service_started
+    ports:
+      - '127.0.0.1:8786:8080'
+    stop_grace_period: 20s

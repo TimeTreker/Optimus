@@ -1,0 +1,36 @@
+{
+  "map": "Town15",
+  "id": "campus-pilot-v1",
+  "spawn_index": 363,
+  "expert_route_length_m": 220.14,
+  "anchors": [
+    {
+      "name": "departure",
+      "command": "follow",
+      "latitude": 41.499549419001745,
+      "longitude": 2.0952032271098173,
+      "altitude": 169.4999542236328
+    },
+    {
+      "name": "junction_exit",
+      "command": "right",
+      "latitude": 41.50040422013438,
+      "longitude": 2.095443541929111,
+      "altitude": 168.68663024902344
+    },
+    {
+      "name": "delivery_approach",
+      "command": "follow",
+      "latitude": 41.50025717831106,
+      "longitude": 2.0965519121023832,
+      "altitude": 165.88827514648438
+    },
+    {
+      "name": "delivery_stop",
+      "command": "stop",
+      "latitude": 41.500227299608525,
+      "longitude": 2.096885863655503,
+      "altitude": 165.0426483154297
+    }
+  ]
+}

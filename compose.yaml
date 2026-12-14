@@ -1,0 +1,45 @@
+name: optimus-bc
+
+services:
+  carla:
+    image: carla-local:1.0-ubuntu24.04
+    init: true
+    shm_size: 2gb
+    devices:
+      - nvidia.com/gpu=all
+    command:
+      - bash
+      - CarlaUnreal.sh
+      - -RenderOffScreen
+      - -ResX=480
+      - -ResY=270
+      - -nosound
+      - -notrace
+      - -quality-level=Low
+      - -carla-rpc-port=2000
+      - -carla-streaming-port=2001
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 2000), 2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 48
+
+  collector:
+    image: optimus-local:carla-bc
+    build:
+      context: .
+      dockerfile: Dockerfile.collector
+      network: host
+    init: true
+    working_dir: /project
+    environment:
+      CARLA_HOST: carla
+      CARLA_PORT: '2000'
+      PYTHONPATH: /workspace/PythonAPI/carla
+      PYTHONDONTWRITEBYTECODE: '1'
+      OPENBLAS_NUM_THREADS: '2'
+    volumes:
+      - ./src:/project:ro
+      - ./data:/data
+      - ./routes:/routes
+    command: ["collect.py", "--route", "/routes/town15-campus.json", "--output", "/data/town15-campus"]

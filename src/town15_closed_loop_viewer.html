@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Town15 闭环驾驶回放</title>
+<style>
+:root{font:16px system-ui,sans-serif;color:#19364a;background:#edf3f6;color-scheme:light}
+body{max-width:1380px;margin:auto;padding:24px}h1{margin:6px 0 8px;font-size:28px}h2{font-size:18px;margin:10px 0}
+button,select{font:inherit;min-height:34px;border:1px solid #9db1be;border-radius:5px;padding:4px 9px;background:#fff;color:inherit}button{cursor:pointer}button:disabled{cursor:default}
+a{color:#185780}.hint{color:#516778;line-height:1.5}.row,.controls,.facts,.events{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center}.controls{margin:16px 0}.facts .metric{padding:8px 12px;border-radius:5px;background:#dce9ee;line-height:1.4}
+.views,.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}figure,.panel{margin:0;border:1px solid #cbd9e2;background:#fff;border-radius:7px;overflow:hidden;min-width:0}
+figure img{width:100%;height:auto;display:block;background:#e4eef4;aspect-ratio:16/9}figcaption,.panel{padding:8px 12px}canvas{width:100%;height:214px;display:block}
+.slider{width:100%;accent-color:#19776c}.timeline{display:flex;align-items:center;gap:12px}.timestamp{white-space:nowrap;font-variant-numeric:tabular-nums}.events button{white-space:normal;text-align:left}.event-collision{border-color:#b87272;color:#942e2e}.event-stop{border-color:#bf9b52;color:#735115}.event-finish{border-color:#71a29d;color:#27645d}
+[hidden]{display:none!important}@media(max-width:580px){body{padding:12px}.charts,.views{grid-template-columns:1fr}}
+</style>
+<body>
+<h1>Town15 闭环驾驶回放</h1>
+<p id="status" class="hint" aria-live="polite">正在读取本次测试状态</p>
+<div id="replay" hidden>
+  <div class="controls">
+    <label>路线 <select id="route"></select></label>
+    <button id="play" type="button">播放</button>
+    <label>速度 <select id="rate"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+  </div>
+  <div class="facts" id="facts"></div>
+  <div class="views">
+    <figure><figcaption>前视相机</figcaption><img id="front" alt="真实前视录像帧"></figure>
+    <figure id="chase-panel"><figcaption>车辆追踪相机</figcaption><img id="chase" alt="真实追踪录像帧"></figure>
+  </div>
+  <div class="timeline"><input class="slider" id="seek" type="range" min="0" step="0.05" aria-label="回放时间"><output class="timestamp" id="time"></output></div>
+  <p id="driving" class="hint"></p>
+  <div class="charts">
+    <section class="panel"><h2>路线轨迹</h2><canvas id="map" aria-label="SD 导航路线和车辆走过的轨迹"></canvas><p class="hint">蓝色虚线为 SD 路线，绿色为实走轨迹，圆点为车辆与终点。</p></section>
+    <section class="panel"><h2>实测车速</h2><canvas id="speed" aria-label="车速曲线与停车区间"></canvas><p class="hint">淡黄色为停车区间，红线标出碰撞时刻。</p></section>
+  </div>
+  <h2>停车、碰撞与结束事件</h2>
+  <div class="events" id="events"></div>
+  <p class="hint">停车按驶出后实测车速连续至少 0.5 秒低于 0.25 m/s 统计。</p>
+  <p class="row"><a id="report">本路线报告</a><a id="trace">逐帧控制记录</a></p>
+</div>
+<p><a href="run.log">测试日志</a></p>
+<script>
+const el = id => document.getElementById(id);
+const strings = {complete:'已完成',collision:'发生碰撞',left_drivable_lane:'驶离可行驶车道',stalled:'车辆停滞',timeout:'达到时间上限',
+  learned:'模型控制',lidar_guard:'LiDAR 制动保护',stale_sensor_stop:'传感器超时制动',initial_brake:'出发前制动',
+  follow:'沿路行驶',left:'左转',right:'右转',stop:'终点停车',waiting:'等待行人',crossing:'行人正在过街',cleared:'行人已通过'};
+const phases = {waiting:'等待 Chromie 释放 GPU',starting:'正在启动 CARLA 1.0 Town15',driving:'正在运行闭环驾驶',
+  packaging:'已结束驾驶，正在整理回放',done:'两条路线均已完成测试，GPU 测试容器已退出',
+  partial:'部分路线已生成回放，其他路线请查阅测试日志',interrupted:'测试已停止，详细原因见测试日志'};
+let tracks, track, playing = false, time = 0, tickStart = 0, replayStart = 0, animationId = 0;
+
+function before(items, value, property) {
+  let left = 0, right = items.length;
+  while (left < right) {
+    const middle = (left + right) >> 1;
+    if (items[middle][property] <= value) left = middle + 1;
+    else right = middle;
+  }
+  return left - 1;
+}
+
+function canvas(id) {
+  const target = el(id), width = target.clientWidth, height = target.clientHeight, dpi = devicePixelRatio || 1;
+  if (target.width !== Math.round(width * dpi) || target.height !== Math.round(height * dpi)) {
+    target.width = Math.round(width * dpi); target.height = Math.round(height * dpi);
+  }
+  const ctx = target.getContext('2d');
+  ctx.setTransform(dpi, 0, 0, dpi, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  return {ctx, width, height};
+}
+
+function line(ctx, pairs, color, dash = []) {
+  ctx.beginPath(); ctx.strokeStyle = color; ctx.setLineDash(dash); ctx.lineWidth = 2;
+  pairs.forEach(([x,y],i) => { if (i) ctx.lineTo(x,y); else ctx.moveTo(x,y); });
+  ctx.stroke(); ctx.setLineDash([]);
+}
+
+function dot(ctx, [x,y], color) {
+  ctx.beginPath(); ctx.fillStyle = color; ctx.arc(x,y,5,0,2*Math.PI); ctx.fill();
+}
+
+function drawTrack(index) {
+  const {ctx,width,height} = canvas('map');
+  const plan = track.summary.navigation_map?.guidance_xy_m || [];
+  const end = track.summary.navigation_map?.goal_xy_m;
+  const actual = track.telemetry.map(row => row.ego_pose.xyz_m.slice(0,2));
+  const points = actual.concat(plan, end ? [end] : []);
+  const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const scale = Math.min((width-32) / Math.max(maxX-minX,1), (height-32) / Math.max(maxY-minY,1));
+  const project = ([x,y]) => [width/2 + (x-(minX+maxX)/2)*scale, height/2 + (y-(minY+maxY)/2)*scale];
+  line(ctx, plan.map(project), '#5a85b5', [5,4]);
+  line(ctx, actual.map(project), '#a6bfc0');
+  line(ctx, actual.slice(0,index+1).map(project), '#167164');
+  if(end) dot(ctx, project(end), '#406d9e');
+  dot(ctx, project(actual[index]), '#19776c');
+}
+
+function drawSpeed() {
+  const {ctx,width,height}=canvas('speed');
+  const left=40, right=width-12, top=8, bottom=height-16;
+  const duration=Math.max(1,track.telemetry.at(-1).sim_time_s);
+  const limit=Math.max(5, Math.ceil(Math.max(...track.telemetry.map(row=>row.speed_mps*3.6))/5)*5);
+  const x=t=>left+Math.min(t,duration)*(right-left)/duration;
+  const y=v=>bottom-v*(bottom-top)/limit;
+  ctx.font='12px system-ui'; ctx.fillStyle='#516778';
+  for(let v=0;v<=limit;v+=5){line(ctx,[[left,y(v)],[right,y(v)]],'#e3eaef');ctx.fillText(`${v}`,4,y(v)+3);}
+  ctx.fillText('km/h',4,14);
+  for(const event of track.events){
+    if(event.type==='stop'){ctx.fillStyle='#f6e9b8';ctx.fillRect(x(event.time),top,Math.max(1,x(event.end)-x(event.time)),bottom-top);}
+    if(event.type==='collision')line(ctx,[[x(event.time),top],[x(event.time),bottom]],'#a24646');
+  }
+  line(ctx,track.telemetry.map(row=>[x(row.sim_time_s),y(row.speed_mps*3.6)]),'#19776c');
+  line(ctx,[[x(time),top],[x(time),bottom]],'#3e6989',[4,3]);
+}
+
+function picture(id,file) {
+  const img=el(id);
+  if (file) {
+    const url=`${track.id}/${file}`;
+    if(img.getAttribute('src')!==url) img.src=url;
+  } else img.removeAttribute('src');
+}
+
+function render() {
+  const index=Math.max(0,before(track.telemetry,time,'sim_time_s')), row=track.telemetry[index];
+  const camera=track.cameras[before(track.cameras,row.frame,'frame')];
+  picture('front',camera?.files.front);
+  picture('chase',camera?.files.chase);
+  el('chase-panel').hidden=!camera?.files.chase;
+  el('seek').value=time; el('time').textContent=`${time.toFixed(1)} / ${track.telemetry.at(-1).sim_time_s.toFixed(1)} s`;
+  const values=[`${(row.speed_mps*3.6).toFixed(1)} km/h`, `距终点 ${row.goal_distance_m.toFixed(1)} m`,
+    strings[row.source] || row.source, `刹车 ${row.control.brake.toFixed(2)}`];
+  if(row.command?.maneuver) values.push(strings[row.command.maneuver] || row.command.maneuver);
+  if(row.crossing_phase) values.push(strings[row.crossing_phase] || row.crossing_phase);
+  if(camera) values.push(`相机帧 ${camera.frame}`);
+  el('driving').textContent=values.join(' · ');
+  drawTrack(index); drawSpeed();
+}
+
+function pause() { playing=false; cancelAnimationFrame(animationId); el('play').textContent='播放'; }
+function advance(now) {
+  if(!playing)return;
+  const end=track.telemetry.at(-1).sim_time_s;
+  time=Math.min(end,replayStart+(now-tickStart)*Number(el('rate').value)/1000);
+  render();
+  if(time>=end)pause(); else animationId=requestAnimationFrame(advance);
+}
+
+function eventLabel(event) {
+  const start=`${event.time.toFixed(1)} s`;
+  if(event.type==='stop')return `${start} · ${event.at_goal?'终点停车':'停车'} ${event.duration.toFixed(1)} s · ${strings[event.main_source] || event.main_source}`;
+  if(event.type==='collision')return `${start} · 碰撞 ${event.actor}`;
+  if(event.type==='pedestrian_enter')return `${start} · 行人进入车道`;
+  if(event.type==='pedestrian_clear')return `${start} · 行人离开车道`;
+  return `${start} · ${strings[event.result] || event.result}`;
+}
+
+function route() {
+  pause(); track=tracks[el('route').value];
+  const s=track.summary;
+  time=track.telemetry.find(row=>row.frame>=track.cameras[0].frame)?.sim_time_s || 0;
+  el('seek').max=track.telemetry.at(-1).sim_time_s;
+  const facts=[strings[s.result] || s.result, `停车 ${s.stop_count} 次`, `碰撞 ${s.collisions.length} 次`,
+    `行驶 ${s.traveled_m.toFixed(1)} m`, `终点距离 ${s.goal_distance_m.toFixed(1)} m`];
+  if(s.scene.type==='pedestrian_crossing')facts.push(s.scene.yield_observed?'检测到行人让行':'未观测到行人让行');
+  el('facts').replaceChildren(...facts.map(value=>{const item=document.createElement('span');item.className='metric';item.textContent=value;return item;}));
+  el('events').replaceChildren(...track.events.map(event=>{
+    const button=document.createElement('button');button.type='button';button.className=`event-${event.type}`;button.textContent=eventLabel(event);
+    button.onclick=()=>{pause();time=Math.min(event.time,track.telemetry.at(-1).sim_time_s);render();};return button;
+  }));
+  el('report').href=`${track.id}/run.json`; el('trace').href=`${track.id}/run.jsonl`;
+  render();
+}
+
+el('route').onchange=route;
+el('seek').oninput=()=>{pause();time=Number(el('seek').value);render();};
+el('rate').onchange=()=>{if(playing){replayStart=time;tickStart=performance.now();}};
+el('play').onclick=()=>{
+  if(playing){pause();return;}
+  if(time>=track.telemetry.at(-1).sim_time_s)time=0;
+  playing=true;el('play').textContent='暂停';replayStart=time;tickStart=performance.now();animationId=requestAnimationFrame(advance);
+};
+window.addEventListener('resize',()=>{if(track)render();});
+
+async function load(name) {
+  const response=await fetch(name,{cache:'no-store'});
+  if(!response.ok)throw new Error(name);
+  return response.json();
+}
+async function status() {
+  try{
+    const result=await load('status.json');
+    el('status').textContent=`驾驶检查点 ${result.decoder_epoch} · ${phases[result.phase]}${result.route?' · Town15-'+result.route:''}`;
+    if(result.phase==='done'||result.phase==='partial'){
+      tracks=await load('replay.json');
+      el('route').replaceChildren(...Object.keys(tracks).map(id=>new Option(`Town15-${id}`,id)));
+      el('replay').hidden=false;route();return;
+    }
+    if(result.phase==='interrupted')return;
+  }catch(error){el('status').textContent='回放暂未就绪，正在重新检查。';}
+  setTimeout(status,4000);
+}
+status();
+</script>
+</body>
+</html>

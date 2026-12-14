@@ -1,0 +1,12 @@
+FROM optimus-local:bev-v1 AS carla_client
+FROM chromie-sglang:latest
+
+COPY --from=carla_client /opt/carla-venv/lib/python3.12/site-packages/carla.cpython-312-x86_64-linux-gnu.so /opt/optimus-deps/
+COPY --from=carla_client /opt/carla-venv/lib/python3.12/site-packages/shapely /opt/optimus-deps/shapely
+COPY --from=carla_client /opt/carla-venv/lib/python3.12/site-packages/shapely.libs /opt/optimus-deps/shapely.libs
+COPY --from=carla_client /opt/carla-agents /opt/carla-agents
+
+WORKDIR /project
+ENV PYTHONPATH=/opt/optimus-deps:/opt/carla-agents PYTHONDONTWRITEBYTECODE=1
+USER 1000:1000
+ENTRYPOINT ["python3", "-u"]

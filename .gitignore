@@ -1,0 +1,30 @@
+/data
+__pycache__/
+
+# Local datasets, checkpoints and run products
+/runs/
+/checkpoints/
+/outputs/
+/town15-diagnosis-*/
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+*.onnx
+*.npz
+*.npy
+*.bag
+*.mcap
+*.log
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Machine-local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+/.aws/
+/.codex/

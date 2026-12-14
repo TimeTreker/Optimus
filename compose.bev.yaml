@@ -1,0 +1,34 @@
+services:
+  carla:
+    command:
+      - bash
+      - CarlaUnreal.sh
+      - -RenderOffScreen
+      - -ResX=320
+      - -ResY=180
+      - -nosound
+      - -notrace
+      - -quality-level=Low
+      - -carla-rpc-port=2000
+      - -carla-streaming-port=2001
+      - -noraytracing
+      - /Game/Carla/Maps/Town15/Town15
+      - '-ini:Engine:[/Script/EngineSettings.GameMapsSettings]:GameDefaultMap=/Game/Carla/Maps/Town15/Town15,[/Script/EngineSettings.GameMapsSettings]:ServerDefaultMap=/Game/Carla/Maps/Town15/Town15'
+      - '-ini:Engine:[/Script/Engine.RendererSettings]:r.RayTracing=False,[/Script/Engine.RendererSettings]:r.Streaming.PoolSize=384'
+      - '-ExecCmds=r.Streaming.PoolSize 384,r.Nanite.Streaming.StreamingPoolSize 224,r.RenderTargetPoolMin 48,r.Shadow.Virtual.MaxPhysicalPages 512'
+
+  learner:
+    image: optimus-local:bev-v1
+    build:
+      context: .
+      dockerfile: Dockerfile.bev
+      network: host
+    init: true
+    working_dir: /project
+    environment:
+      CARLA_HOST: carla
+      CARLA_PORT: '2000'
+    volumes:
+      - ./src:/project:ro
+      - ./data:/data
+      - ./routes:/routes:ro

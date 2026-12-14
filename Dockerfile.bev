@@ -1,0 +1,9 @@
+FROM optimus-local:autonomy-v1
+
+USER root
+RUN /opt/carla-venv/bin/python -m pip install --no-cache-dir \
+    --extra-index-url https://download.pytorch.org/whl/cpu 'torch==2.8.0+cpu'
+USER 1000:1000
+ENV OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 OPENBLAS_NUM_THREADS=2
+WORKDIR /opt/optimus
+ENTRYPOINT ["/opt/carla-venv/bin/python", "-u"]

@@ -1,0 +1,9 @@
+FROM carla-local:ubuntu24.04-base
+
+WORKDIR /opt/optimus
+COPY src/sparse_nav.py src/nav_service.py ./
+COPY routes/town15-campus.json /opt/optimus/default-route.json
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+USER 1000:1000
+EXPOSE 8080
+ENTRYPOINT ["python3", "-u", "/opt/optimus/nav_service.py"]

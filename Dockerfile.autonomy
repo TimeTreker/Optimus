@@ -1,0 +1,11 @@
+FROM optimus-local:carla-bc AS client
+FROM carla-local:ubuntu24.04-base
+
+WORKDIR /opt/optimus
+COPY --from=client /opt/carla-venv /opt/carla-venv
+COPY --from=client /workspace/PythonAPI/carla/agents /opt/carla-agents/agents
+COPY src/campus_route.py src/vehicle_common.py src/drive_service.py ./
+ENV PYTHONPATH=/opt/carla-agents PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=2
+USER 1000:1000
+EXPOSE 8080
+ENTRYPOINT ["/opt/carla-venv/bin/python", "-u", "/opt/optimus/drive_service.py"]

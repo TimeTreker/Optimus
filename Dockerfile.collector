@@ -1,0 +1,6 @@
+FROM carla-local:external-bridge
+
+USER root
+RUN /opt/carla-venv/bin/python -m pip install --no-cache-dir \
+    networkx==3.4.2 shapely==2.1.1 pillow==11.3.0
+USER 1000:1000

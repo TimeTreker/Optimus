@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Town15 灯头漏检复核</title>
+<style>
+:root{font:16px system-ui,sans-serif;color:#17364a;background:#edf2f5;color-scheme:light}
+body{max-width:1250px;margin:auto;padding:20px}h1{font-size:27px;margin:8px 0}a{color:#165b85}p{line-height:1.45}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}select,button{font:inherit;padding:5px 8px;max-width:100%;background:#fff;border:1px solid #9cafbd;border-radius:4px}
+.stats,.hint{color:#506575;margin:6px 0}.detail{margin:9px 0;font-weight:600}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+figure{margin:0;background:#fff;border:1px solid #cedae3;border-radius:5px;overflow:hidden}figcaption{padding:8px;font-weight:600}img{display:block;width:100%;height:auto;image-rendering:pixelated}
+.field-image{max-width:640px}.note{border-left:3px solid #5d8498;padding-left:10px}.label{color:#8b630d}.prediction{color:#aa353e}
+@media(max-width:420px){body{padding:10px}.grid{gap:5px}figcaption{font-size:13px}}
+</style>
+<body>
+<a href="../">返回续训对照</a>
+<h1>Town15 灯头漏检复核</h1>
+<p class="stats" id="stats" aria-live="polite">正在加载验证录像</p>
+<p class="stats" id="breakdown"></p>
+<p class="stats" id="experiment" hidden></p>
+<div class="controls">
+  <label>类别 <select id="filter"></select></label>
+  <label>样例 <select id="case"></select></label>
+  <button id="previous" type="button">上一例</button>
+  <button id="next" type="button">下一例</button>
+</div>
+<p class="detail" id="case-detail" aria-live="polite"></p>
+<p class="note" id="note" hidden></p>
+<p class="hint" id="score"></p>
+<div class="grid">
+  <figure><figcaption>相机原图局部</figcaption><img id="rgb" alt="灯头原图局部"></figure>
+  <figure><figcaption class="label">现有标签（黄）</figcaption><img id="label" alt="现有标签"></figure>
+  <figure><figcaption class="prediction">当前模型掩码（红）</figcaption><img id="published" alt="当前模型预测"></figure>
+  <figure><figcaption class="prediction">较低阈值的输出（红）</figcaption><img id="low" alt="较低阈值的预测"></figure>
+  <figure id="candidate-panel" hidden><figcaption class="prediction">追加训练后的掩码（红）</figcaption><img id="candidate" alt="追加训练后的预测"></figure>
+</div>
+<details><summary>查看灯头在整张相机图中的位置</summary>
+  <figure class="field-image"><figcaption>黄色框标出局部图区域</figcaption><img id="full" alt="原始相机画面及局部图位置"></figure>
+</details>
+<p class="hint">覆盖率按现有标签连通区域计算。“可能漏标”由地图投影提供线索，结合原图和复核说明判断。</p>
+<script>
+const el = id => document.getElementById(id);
+const percent = new Intl.NumberFormat('zh-CN', {style:'percent', maximumFractionDigits:1});
+const categories = {no_overlap:'完全漏检', nearby_mask:'完全漏检，附近有预测', partial_low:'覆盖不足一半',
+  partial_high:'覆盖 50% 至 95%', mostly_covered:'至少覆盖 95%', annotation_candidate:'待复核的地图候选',
+  confirmed_label_gap:'确认漏标'};
+const modes = [['zeros','完全漏检'],['confirmed','确认模型漏检'],['partial','部分覆盖'],['notes','人工复核样例'],
+  ['gaps','可能漏标'],['all','全部已标注区域']];
+const cameraNames = {front:'前视',left:'左视',right:'右视',rear:'后视'};
+
+async function start() {
+  const load = async name => {
+    const response = await fetch(name, {cache:'no-cache'});
+    if (!response.ok) throw new Error(name);
+    return response.json();
+  };
+  const report = await load('baseline.json');
+  const [review, extended, recovery] = await Promise.all([load('review.json').catch(() => ({})),
+    load('continued.json').catch(() => null), load('recovery-scores.json').catch(() => null)]);
+  const upgraded = new Map(extended?.cases.map(row => [row.id, row]) || []);
+  const rows = report.cases.map(row => ({...row, note:review[row.id], result:upgraded.get(row.id)}));
+  const filter = el('filter'), picker = el('case');
+  let visible = [];
+  const hasLabel = row => row.area !== undefined;
+  el('stats').textContent = `原验证集 ${report.validation_views.toLocaleString()} 张图 · ${report.positive_views} 张含标签 · ` +
+    `当前像素召回 ${percent.format(report.matched_pixels/report.label_pixels)} · 阈值 ${report.threshold}`;
+  const misses = rows.filter(row => hasLabel(row) && row.matched === 0);
+  const stillMissed = misses.filter(row => row.low_matched === 0).length;
+  el('breakdown').textContent = `${misses.length} 个标注区域完全漏检 · 降到 ${report.low_threshold} 时仍有 ${stillMissed} 个区域没有重叠`;
+  if (recovery?.shown) {
+    const result = recovery.scores[recovery.shown];
+    const mode = recovery.selected ? '已选用续训权重' : '本轮续训候选，保留现用权重';
+    el('experiment').textContent = `${mode} · 新候选 IoU ${percent.format(result.iou)} · ` +
+      `精确率 ${percent.format(result.precision)} · 召回率 ${percent.format(result.recall)}`;
+    el('experiment').hidden = false;
+  }
+  filter.replaceChildren(...modes.map(([id, title]) => new Option(title, id)));
+
+  function show() {
+    const row = visible[picker.selectedIndex];
+    if (!row) {
+      el('case-detail').textContent = '此类别暂无样例。';
+      el('previous').disabled = el('next').disabled = true;
+      return;
+    }
+    el('case-detail').textContent = `${categories[row.category]} · CARLA ${row.frame} 帧 · ${cameraNames[row.camera]}`;
+    el('note').hidden = !row.note;
+    el('note').textContent = row.note || '';
+    if (hasLabel(row)) {
+      const continued = row.result?.candidate_matched;
+      el('score').textContent = `标签覆盖 ${row.matched}/${row.area} · 阈值 ${report.low_threshold} 时 ${row.low_matched}/${row.area}` +
+        ` · 标签内最高分 ${row.score_max.toFixed(2)}` + (continued == null ? '' : ` · 追加训练后 ${continued}/${row.area}`);
+    } else {
+      el('score').textContent = '黄色小框是候选灯头位置，该区域未用于像素召回计分。';
+    }
+    for (const key of ['rgb','label','published','low','full']) el(key).src = row.images[key];
+    el('candidate-panel').hidden = !row.result?.images.candidate;
+    if (row.result?.images.candidate) el('candidate').src = row.result.images.candidate;
+    el('previous').disabled = picker.selectedIndex === 0;
+    el('next').disabled = picker.selectedIndex === visible.length - 1;
+  }
+
+  function choose(initialId) {
+    const relevant = {zeros:row => hasLabel(row) && row.matched === 0,
+      confirmed:row => row.note?.startsWith('确认模型漏检。'),
+      partial:row => hasLabel(row) && row.matched > 0 && row.matched < row.area,
+      notes:row => Boolean(row.note), gaps:row => !hasLabel(row), all:hasLabel};
+    visible = rows.filter(relevant[filter.value]).sort((left,right) =>
+      Number(right.category === 'confirmed_label_gap') - Number(left.category === 'confirmed_label_gap') ||
+      ((right.area || 0) - (right.matched || 0)) - ((left.area || 0) - (left.matched || 0)));
+    picker.replaceChildren(...visible.map(row => new Option(`${row.frame} · ${cameraNames[row.camera]} · ${row.id}`, row.id)));
+    if (visible.some(row => row.id === initialId)) picker.value = initialId;
+    show();
+  }
+
+  filter.addEventListener('change', () => choose());
+  picker.addEventListener('change', show);
+  el('previous').addEventListener('click', () => { picker.selectedIndex -= 1; show(); });
+  el('next').addEventListener('click', () => { picker.selectedIndex += 1; show(); });
+  const initialId = new URLSearchParams(location.search).get('case');
+  const initial = rows.find(row => row.id === initialId);
+  if (initial) filter.value = hasLabel(initial) ? 'all' : 'gaps';
+  choose(initialId);
+}
+start().catch(() => { el('stats').textContent = '验证样例暂时无法加载，请刷新页面。'; });
+</script>
+</body>
+</html>

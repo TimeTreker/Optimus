@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Town15 交通灯和标线预测对照</title>
+<style>
+:root{color-scheme:light;font:16px system-ui,sans-serif;color:#19364a;background:#eef3f6}
+body{max-width:1640px;padding:24px;margin:auto}h1{font-size:28px;margin:0 0 8px}
+.controls,.legend{display:flex;gap:12px 18px;align-items:center;flex-wrap:wrap}select{font:inherit;padding:5px;border:1px solid #9badbb;border-radius:4px;background:#fff}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin:18px 0}
+figure{margin:0;border:1px solid #d2dce3;background:white;border-radius:6px;overflow:hidden}figcaption{padding:9px 12px;font-weight:600}
+.image-window{aspect-ratio:480/270;overflow:hidden}img{display:block;width:100%;height:auto;max-width:none}
+.hint{color:#50677b;margin:0 0 19px}.signal{color:#a12937}.lane{color:#087d48}
+table{border-collapse:collapse;margin-top:10px;font-variant-numeric:tabular-nums}td,th{padding:7px 11px;border-bottom:1px solid #d2dce3;text-align:left}
+</style>
+<body>
+<h1>Town15 交通灯与车道标线</h1>
+<p class="hint" id="status"><!-- initial frame --></p>
+<div class="controls">
+  <label>数据划分 <select id="split"></select></label>
+  <label>录像 <select id="route"></select></label>
+  <label>帧 <select id="frame"></select></label>
+  <label>相机 <select id="camera"></select></label>
+  <label><input type="checkbox" id="only-mask"> 只看预测掩码</label>
+  <label><input type="checkbox" id="zoom"> 放大灯头</label>
+</div>
+<main>
+  <figure><figcaption>相机原图</figcaption><div class="image-window"><img id="rgb" alt="相机原图" width="480" height="270"></div></figure>
+  <figure id="reference-panel" hidden><figcaption>离线标签</figcaption><div class="image-window"><img id="reference" alt="离线标签" width="480" height="270"></div></figure>
+  <figure><figcaption>修改前</figcaption><div class="image-window"><img id="before" alt="修改前预测" width="480" height="270"></div></figure>
+  <figure><figcaption>重训后</figcaption><div class="image-window"><img id="after" alt="重训后预测" width="480" height="270"></div></figure>
+</main>
+<p class="legend"><span class="signal">红色 · 灯头</span><span class="lane">绿色 · 车道标线</span></p>
+<p><a id="curves">打开训练曲线</a></p>
+<details><summary>独立路口的像素指标</summary>
+  <table><thead><tr><th>类别</th><th>模型</th><th>IoU</th><th>精确率</th><th>召回率</th></tr></thead><tbody id="scores"></tbody></table>
+  <p class="hint">指标基于独立验证路口中经 RGB 核对的像素。冻结留出点供图像对照。</p>
+</details>
+<!-- replay data -->
+<script>
+const get=id=>document.getElementById(id);
+const replay=get('replay');
+if(replay){
+const data=JSON.parse(replay.textContent);
+const split=get('split'),route=get('route'),frame=get('frame'),camera=get('camera');
+const zoom=get('zoom');
+const cams={front:'前视',left:'左视',right:'右视',rear:'后视'};
+function options(menu,values,label=x=>x){menu.replaceChildren(...values.map(value=>new Option(label(value),String(value))))}
+function unique(values){return [...new Set(values)]}
+function setZoom(bounds){
+  for(const id of ['rgb','reference','before','after']){
+    const img=get(id);
+    if(bounds){
+      const [x,y,right,bottom]=bounds,w=right-x,h=bottom-y;
+      img.style.width=`${48000/w}%`;
+      img.style.transform=`translate(${-100*x/480}%,${-100*y/270}%)`;
+      img.parentElement.style.aspectRatio=`${w}/${h}`;
+    }else{
+      img.style.width='';img.style.transform='';img.parentElement.style.aspectRatio='';
+    }
+  }
+}
+function paint(){
+ const row=data.frames.find(row=>row.split===split.value&&row.route===route.value&&row.frame===Number(frame.value)&&row.camera===camera.value);
+ if(!row)return;
+ const selection=data.selection||('选用第 '+data.epoch+' 轮');
+ get('status').textContent=row.split+' · '+selection+' · CARLA '+row.frame+' 帧';
+ get('rgb').src=row.rgb;
+ get('reference-panel').hidden=!row.reference;
+ if(row.reference)get('reference').src=row.reference;
+ const suffix=get('only-mask').checked?'_mask':'';
+ get('before').src=row['before'+suffix]; get('after').src=row['after'+suffix];
+ zoom.disabled=!row.zoom;
+ setZoom(zoom.checked?row.zoom:null);
+}
+function cameras(){
+ options(camera,unique(data.frames.filter(row=>row.split===split.value&&row.route===route.value&&row.frame===Number(frame.value)).map(row=>row.camera)),x=>cams[x]);
+ paint();
+}
+function frameList(){
+ options(frame,unique(data.frames.filter(row=>row.split===split.value&&row.route===route.value).map(row=>row.frame)));
+ frame.selectedIndex=Math.floor(frame.length/2);
+ cameras();
+}
+function routes(){
+ options(route,unique(data.frames.filter(row=>row.split===split.value).map(row=>row.route)),x=>x.split('/').at(-1));
+ frameList();
+}
+options(split,unique(data.frames.map(row=>row.split)));
+split.addEventListener('change',routes);route.addEventListener('change',frameList);
+frame.addEventListener('change',cameras);camera.addEventListener('change',paint);
+get('only-mask').addEventListener('change',paint);
+zoom.addEventListener('change',paint);
+get('curves').href=data.curves;
+const percent=new Intl.NumberFormat('zh-CN',{style:'percent',maximumFractionDigits:1});
+for(const name of Object.keys(data.scores.before)){
+  for(const [version,caption] of [['before','修改前'],['after','重训后']]){
+    const result=data.scores[version][name],row=get('scores').insertRow();
+    for(const value of [name,caption,...['iou','precision','recall'].map(key=>percent.format(result[key]))])row.insertCell().textContent=value;
+  }
+}
+routes();
+}else{
+ get('status').textContent='此文件是查看器模板。请打开导出的回放页面。';
+}
+</script>
+</body>
+</html>

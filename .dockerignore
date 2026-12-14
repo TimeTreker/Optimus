@@ -1,0 +1,9 @@
+**
+!Dockerfile.collector
+!Dockerfile.autonomy
+!Dockerfile.navigation
+!Dockerfile.bev
+!src/
+!src/*.py
+!routes/
+!routes/town15-campus.json
