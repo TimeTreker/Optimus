@@ -8,7 +8,7 @@ import torch
 from memory5k_inputs import WORK,ROOT,CKPT,read,load_clip,digest,atomic_json
 from sd_local_map import NavigationRoads,RoadGuard,LocalMap,road_features,advance
 from temporal_map_feedback import D,H
-from sd_temporal_bev import RoadResidual
+from sd_metis_bev import RoadResidual
 
 SD=Path('/sd')
 OSM=Path('/maps/Town15-navigation.osm')

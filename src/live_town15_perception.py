@@ -53,7 +53,7 @@ def run(args):
     if not thresholds.keys() <= head.shapes.keys():
         raise ValueError('The scored taxonomy and the trained perception head disagree')
     route = json.loads(args.route.read_text())
-    config = {'model': 'TemporalBEV', 'head': type(head).__name__,
+    config = {'model': 'MetisBEV', 'head': type(head).__name__,
               'map_epoch': report.get('map_epoch', report['selected_epoch']), 'classes': {kind:ELEMENTS[kind].zh for kind in classes},
               'map': 'Town15', 'driver': 'BehaviorAgent', 'bev_bounds': [X_RANGE[0] - 1., X_RANGE[1] + 1.,
                                                                        Y_RANGE[0] - 1., Y_RANGE[1] + 1.]}

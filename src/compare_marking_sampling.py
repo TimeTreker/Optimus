@@ -1,4 +1,4 @@
-"""Compare global and projected-reference sampling with the rest of TemporalBEV frozen."""
+"""Compare global and projected-reference sampling with the rest of MetisBEV frozen."""
 
 import argparse
 from collections import Counter

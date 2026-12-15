@@ -51,6 +51,6 @@ def decode_topology(probability, thresholds, x_range, y_range):
               round(y_range[0] + (col + 0.5) * (y_range[1] - y_range[0]) / size, 3),
               round(float(centerline[row, col]), 3)] for row, col in index]
     edges = [[index[a], index[b], confidence] for a, b, confidence in links if a in index and b in index]
-    return {'source': 'TemporalBEV', 'size': size, 'nodes_xy_confidence': nodes, 'edges': edges,
+    return {'source': 'MetisBEV', 'size': size, 'nodes_xy_confidence': nodes, 'edges': edges,
             'thresholds': {'road': road_threshold, 'node': node_threshold, 'edge': edge_threshold},
             'road_probability': np.rint(road.ravel() * 255).astype(np.uint8).tolist()}

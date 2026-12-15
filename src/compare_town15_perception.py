@@ -275,7 +275,7 @@ def compare(args):
                             and frame['frame'] == paint_frames[len(paint_frames)//2]['frame'])
         if args.baseline_grounded:
             original = examples.get('crosswalk', (0., original))[1]
-        replay = {'model':'TemporalBEV',
+        replay = {'model':'MetisBEV',
             'map_epoch':epoch if same_backbone else after['epoch'],'baseline_epoch':epoch,
             'split_label':'Town15 独立实驾' if args.driving else 'Town15 独立点位','initial':original,
             'bev_bounds':[X_RANGE[0]-1,X_RANGE[1]+1,Y_RANGE[0]-1,Y_RANGE[1]+1], 'map_scores':scores,

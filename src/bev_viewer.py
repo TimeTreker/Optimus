@@ -183,7 +183,7 @@ def main():
     signal.signal(signal.SIGTERM, shutdown)
     with ThreadingHTTPServer(('0.0.0.0', 8080), Handler) as server:
         server.run = Run()
-        print('TemporalBEV viewer listening on port 8080', flush=True)
+        print('MetisBEV viewer listening on port 8080', flush=True)
         try:
             server.serve_forever()
         finally:

@@ -1,4 +1,4 @@
-"""Cache frozen TemporalBEV context and ground-view camera features for reviewed routes."""
+"""Cache frozen MetisBEV context and ground-view camera features for reviewed routes."""
 
 import argparse
 import json

@@ -1,4 +1,6 @@
-# TemporalBEV 的道路先验与局部地图记忆
+# MetisBEV 的道路先验与局部地图记忆
+
+> 本页记录解码阶段使用 SD 道路先验的实验。目标设计将 SD、当前局部观测和历史融合地图一起送入 MetisBEV 和 [MetisMap](METIS_MAP.md)，路线意图单独送入轨迹解码器。
 
 [相机与 BEV 逐帧回放](http://127.0.0.1:32778/town15-sd5k/#replay) · [冷启动与干扰测试](http://127.0.0.1:32778/town15-sd5k/#continuity) · [损失曲线](http://127.0.0.1:32778/town15-sd5k/#training)
 
@@ -9,7 +11,7 @@
 ```mermaid
 flowchart TD
     S["Town15 道路级 OSM"] --> N["GNSS 与 IMU 方位裁剪<br/>约 12 米采样、2 米量化"]
-    X["四路相机、LiDAR、短时运动"] --> D["冻结的 TemporalBEV 和独立输出头"]
+    X["四路相机、LiDAR、短时运动"] --> D["冻结的 MetisBEV 和独立输出头"]
     D --> E["可见空间、路面、车道方向"]
     D --> A["当前交通元素与车道"]
     E --> G["道路证据核验与连接筛选"]
@@ -48,7 +50,7 @@ do
 done
 ```
 
-入口为 [RoadAwareTemporalBEV](src/sd_temporal_bev.py) 和 [SDMemory](src/sd_local_map.py)。调用 `from_files` 依次传入现有感知网络、场景权重、历史解码器权重和本次道路修正权重。用 `new_stream()` 创建流，`step` 接收原传感器和 `NavigationRoads.local(latitude, longitude, compass_rad)` 裁剪的道路。模型的 `forward` 只接收核验后的地图与本地观测。输出包括读入的地图、独立测量、解码结果和供下一帧使用的更新地图。
+入口为 [RoadAwareMetisBEV](src/sd_metis_bev.py) 和 [SDMemory](src/sd_local_map.py)。调用 `from_files` 依次传入现有感知网络、场景权重、历史解码器权重和本次道路修正权重。用 `new_stream()` 创建流，`step` 接收原传感器和 `NavigationRoads.local(latitude, longitude, compass_rad)` 裁剪的道路。模型的 `forward` 只接收核验后的地图与本地观测。输出包括读入的地图、独立测量、解码结果和供下一帧使用的更新地图。
 
 [构建](src/sd5k.py) · [训练](src/train_sd5k.py) · [评估](src/eval_sd5k.py) · [导出](src/export_sd5k.py)
 
@@ -56,7 +58,7 @@ done
 
 ## 2026-12-14 训练结果
 
-混合训练目标从 0.3765 下降至 0.3555。下表以 0.5 米一对一几何匹配计算七类宏平均 F1。起步窗口分别汇总各段前 1、10、30、50 和 100 帧。所有窗口都覆盖七类。无记忆仍然使用 TemporalBEV 自身的相邻帧输入。仅导航模式每个时间戳清空外部历史。四组共享感知及基线解码器权重。
+混合训练目标从 0.3765 下降至 0.3555。下表以 0.5 米一对一几何匹配计算七类宏平均 F1。起步窗口分别汇总各段前 1、10、30、50 和 100 帧。所有窗口都覆盖七类。无记忆仍然使用 MetisBEV 自身的相邻帧输入。仅导航模式每个时间戳清空外部历史。四组共享感知及基线解码器权重。
 
 | 模式 | 首帧 | 前 1 秒 | 前 3 秒 | 前 5 秒 | 完整 10 秒 |
 | --- | ---: | ---: | ---: | ---: | ---: |

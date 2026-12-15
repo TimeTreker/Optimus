@@ -1,4 +1,4 @@
-"""Train a twenty-class TemporalBEV element head on Town15 sensor recordings."""
+"""Train a twenty-class MetisBEV element head on Town15 sensor recordings."""
 
 import argparse
 from collections import Counter

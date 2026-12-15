@@ -1,4 +1,4 @@
-"""Fine-tune a shared TemporalBEV, its driving decoder, and continuous map heads."""
+"""Fine-tune a shared MetisBEV, its driving decoder, and continuous map heads."""
 
 import argparse
 from collections import Counter
@@ -13,7 +13,7 @@ from torch import nn
 from torch.nn import functional as F
 from torch.utils.data import DataLoader, Subset, TensorDataset
 
-from bev_policy import BEV_SIZE, TemporalBEV, X_RANGE, Y_RANGE, camera_size, matches_sensor_rig
+from bev_policy import BEV_SIZE, MetisBEV, X_RANGE, Y_RANGE, camera_size, matches_sensor_rig
 from bev_vector_recordings import VectorRecordings, temporal_inputs
 from bev_vector_targets import encode_labels, feature_records
 from camera_calibration_hint import NOISE_LIMITS, reflect_camera_parameters, training_camera_parameters
@@ -178,7 +178,7 @@ def supports_planning(scores):
 def load_model(base, replacement_encoder=None, replacement_lift=False, replacement_temporal=False,
                add_calibration_hint=False, add_high_res_detail=False):
     vector = base['semantic_vectors']
-    model = TemporalBEV(base['calibration'], base['use_camera'], structured=base.get('structured', False),
+    model = MetisBEV(base['calibration'], base['use_camera'], structured=base.get('structured', False),
                         topology=base.get('topology') is not None, semantic_vectors=True,
                         semantic_ground_detail=vector.get('ground_detail', False),
                         image_encoder=replacement_encoder or base.get('image_encoder'),

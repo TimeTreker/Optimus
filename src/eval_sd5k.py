@@ -8,7 +8,7 @@ import sd5k as s
 from sd5k import SD,WORK,ROOT,CKPT,read,atomic_json,digest,VARIANTS,OSM
 from evaluate_memory5k import load_head,CLASSES,VectorTotals,hits,base_scene,RIG,amp
 from memory5k_inputs import weights,KINDS
-from sd_temporal_bev import RoadResidual,RoadAwareTemporalBEV,fixed,decode,D,H
+from sd_metis_bev import RoadResidual,RoadAwareMetisBEV,fixed,decode,D,H
 
 MODES=('off','on','only','both','m1','m3','m5','stale','broken','other','swap')
 EXPORT=('off','on','only','both','m5','stale','broken')
@@ -81,7 +81,7 @@ def live():
     scene,cuts=base_scene(CKPT)
     scene.to(memory_format=torch.channels_last).eval()
     scene.encoder.image.cpu_bf16=True
-    net=RoadAwareTemporalBEV.from_files(scene,CKPT,WORK/'feedback.pt',SD/'roads.pt')
+    net=RoadAwareMetisBEV.from_files(scene,CKPT,WORK/'feedback.pt',SD/'roads.pt')
     mem=net.new_stream();old=net.base.new_stream()
     data=b.data
     poses=s.poses(0)

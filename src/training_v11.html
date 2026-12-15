@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Town15 · V11 训练进度</title><link rel="icon" href="data:,">
+<style>body{background:#f1f5f6;color:#173143;font:16px/1.65 system-ui,sans-serif;margin:0;font-variant-numeric:tabular-nums}main{max-width:970px;margin:5vh auto;padding:20px}article{border-radius:14px;padding:22px;background:white;border:1px solid #d0dfe5;margin:16px 0}h1,h2,p{margin:0 0 10px}small,a,b{color:#057665}h1{font-size:clamp(22px,4vw,36px)}progress{width:100%;height:18px;accent-color:#077c69}span{float:right;color:#376477}table{width:100%;text-align:right;border-collapse:collapse;font-size:14px}th,td{padding:6px 9px;border-bottom:1px solid #ecf0f1}#log{overflow-x:auto}svg{width:100%}a{font-weight:600}strong{font-size:24px}header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}</style>
+<main><header><small>OPTIMUS　/　TOWN15　/　MetisBEV</small><a href="holdout.html" id="held" hidden>复核集 9,857 帧 ↗</a><a id="replay" hidden href="./?view=review#replay">原相机与 BEV 回放 ↗</a></header>
+<h1>V11　时序车道几何与连接</h1>
+<p id="intro"></p>
+<article><h2 id="status">正在读取本轮记录</h2><div id="stages"></div><small id="now"></small></article>
+<article id="train"><h2>训练曲线</h2><div id="chart">完成首轮后显示训练损失和选模指标。</div><div id="log"></div></article>
+<article><h2>数据边界</h2>逐帧计数以录制路径和同步时刻为准。选模和复核路径独立于本轮训练。上游冻结模型可能已见过这些路径。原 50 段只做同帧回放对照，六个隔离点继续排除。训练在 CPU Docker 中运行，最多 18 轮。</article>
+</main><script>
+const get=id=>document.getElementById(id),fmt=x=>x.toLocaleString('zh-CN'),pct=x=>(x*100).toFixed(2)+'%';
+async function read(name){try{const r=await fetch(name+'.json',{cache:'no-store'});return r.ok?await r.json():null}catch(e){return null}}
+function bar(label,n,m){return '<div>'+label+'<span>'+fmt(n)+' / '+fmt(m)+'</span></div><progress value="'+n+'" max="'+m+'"></progress>'}
+function plot(vals,t,color){let lo=Math.min(...vals),hi=Math.max(...vals);return '<div>'+t+'　<b>'+vals.at(-1).toFixed(5)+'</b></div><svg viewBox="0 0 800 93"><path d="M6 82H797 M6 45H797 M6 8H797" stroke="#e5ecee"/><polyline points="'+vals.map((v,i)=>[8+i*780/17,82-74*(v-lo)/(hi-lo||1)]).join(' ')+'" stroke-width="2" fill="none" stroke="'+color+'"/>'+vals.map((v,i)=>'<circle cx="'+(8+i*780/17)+'" cy="'+(82-74*(v-lo)/(hi-lo||1))+'" r="3" fill="'+color+'"><title>第 '+(i+1)+' 轮　'+v.toFixed(5)+'</title></circle>').join('')+'</svg>'}
+async function refresh(){
+ const [s,c,f,t,d]=await Promise.all(['split','encoded','features','training','ready'].map(read));if(!s)return;
+ get('intro').innerHTML='<strong>'+fmt(t?.frames||s.frames[1])+'</strong> 个独立帧　·　'+s.paths[1]+' 条路径　·　选模 '+fmt(s.frames[2])+' 帧　·　复核 '+fmt(s.frames[3])+' 帧';
+ let total=s.frames.slice(1).reduce((a,b)=>a+b),hist=t?.history||[];
+ get('status').textContent=d?'训练和复核完成':t?.complete?'训练完成，复核与回放准备中':hist.length?'正在优化逐点修正网络':f?.done===total?'等待训练指标':c?.done===total?'构建时序车道样本':'提取冻结模型的车道和有向边';
+ get('stages').innerHTML=bar('感知输出 · 三组时刻',c?.done||0,total)+bar('配对与投影',f?.done||0,total)+bar('完整训练轮次',hist.length,18);
+ get('now').textContent=(d?'结果已保存':'每 15 秒刷新一次，按完整批次记录')+'　·　读取时间 '+new Date().toLocaleTimeString("zh-CN",{timeZone:"Asia/Shanghai"})+' 北京时间';
+ if(hist.length){get('intro').innerHTML+='<br><small>原始训练组 '+fmt(s.frames[1])+' 帧，剔除 '+fmt(s.frames[1]-t.frames)+' 个空输出。有效帧均参与置信度监督，其中 '+fmt(t.counts['1'].supported)+' 帧提供逐点几何监督。</small>';get('chart').innerHTML=plot(hist.map(r=>r.loss),'训练总损失','#0a8275')+plot(hist.map(r=>r.val),'选模损失','#316bbb');get('log').innerHTML='<p>当前选中第 '+t.best+' 轮</p><table><tr><th>轮次</th><th>独立帧</th><th>训练损失</th><th>选模损失</th><th>半米命中</th><th>连接命中</th></tr>'+hist.map(r=>'<tr><td>'+(r.epoch===t.best?'★ ':'')+r.epoch+'</td><td>'+fmt(r.frames)+'</td><td>'+r.loss.toFixed(5)+'</td><td>'+r.val.toFixed(5)+'</td><td>'+fmt(r.half)+'</td><td>'+fmt(r.edges)+'</td></tr>').join('')+'</table><small>选模曲线采用固定的初始车道匹配。最终复核重新进行一对一分配。</small>'}
+ if(d){get('held').hidden=false;get('replay').hidden=false;clearInterval(timer);if(!location.pathname.endsWith('training.html'))location.reload()}
+}
+let timer=setInterval(refresh,15000);refresh()
+</script></html>

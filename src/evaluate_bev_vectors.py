@@ -8,7 +8,7 @@ import numpy as np
 import torch
 from shapely.geometry import LineString
 
-from bev_policy import TemporalBEV, X_RANGE, Y_RANGE, camera_size, matches_sensor_rig
+from bev_policy import MetisBEV, X_RANGE, Y_RANGE, camera_size, matches_sensor_rig
 from bev_vector_recordings import VectorRecordings, temporal_inputs
 from bev_vector_targets import OpenDriveVectors, feature_records
 from camera_calibration_hint import NOISE_LIMITS, biased_camera_parameters
@@ -68,7 +68,7 @@ def evaluate(path, dataset, selections, truth, split, kinds=KINDS, tight_match_m
         raise ValueError('Only learned temporal fusion supports missing odometry')
     if dataset.image_size != camera_size(checkpoint):
         raise ValueError('Test camera resolution differs from the checkpoint encoder')
-    model = TemporalBEV(checkpoint['calibration'],checkpoint['use_camera'],structured=checkpoint.get('structured',False),
+    model = MetisBEV(checkpoint['calibration'],checkpoint['use_camera'],structured=checkpoint.get('structured',False),
                         topology=checkpoint.get('topology') is not None,semantic_vectors=True,
                         semantic_ground_detail=vector.get('ground_detail',False),
                         image_encoder=checkpoint.get('image_encoder'), camera_lift=checkpoint.get('camera_lift'),

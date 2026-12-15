@@ -1,0 +1,153 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Town15 · V11 路径复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#162e3d;background:#eff3f5;font:14px/1.55 system-ui,"Noto Sans SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1500px;margin:auto;padding:22px 3% 50px}h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,2.15vw,32px);letter-spacing:-.03em}h2{font-size:18px}h3{font-size:15px}
+a{color:#066258;text-decoration:none}a:hover{text-decoration:underline}
+small,.sub{color:#516875;font-size:13px}.kicker{font-size:11px;letter-spacing:.16em;font-weight:700;color:#097564}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.push{margin-left:auto}.space{justify-content:space-between}.top{margin-top:12px}
+section,.chip{background:white;border:1px solid #d4dfe3;border-radius:12px;padding:16px;margin-top:14px}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.chip{padding:12px 16px}.chip b{font-size:23px;display:block;margin:3px 0;font-weight:650}.chip em{font-style:normal;font-size:14px;font-weight:450;color:#526976}
+.good{color:#087562}.bad{color:#b45309}.blue{color:#1753c2}.red{color:#c81831}.orange{color:#985000}.teal{color:#007568}
+button,select{font:inherit;color:inherit;padding:6px 10px;cursor:pointer;min-height:34px;border:1px solid #c9d6da;border-radius:7px;background:white}
+button:disabled{cursor:default;opacity:.38}button:hover,select:hover{border-color:#178d7b}button.active{background:#096c60;color:white;border-color:#096c60}
+label{cursor:pointer;display:inline-flex;align-items:center;gap:3px}input{accent-color:#067464}input[type=range]{min-width:85px;flex:1;cursor:pointer}
+.tools{padding:10px 0;border-bottom:1px solid #e1e9eb}.grid{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+figure{margin:0;min-width:0}figcaption{margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-weight:650}figcaption small{font-weight:400}
+canvas{width:100%;display:block;background:#eff5f5;border-radius:7px;cursor:zoom-in}.caption{font-size:12px;color:#526b79;margin-top:7px}
+.callout{padding:10px 12px;background:#f3f8f8;border-radius:7px;color:#34505d;font-size:13px}
+dialog{width:min(96vw,1320px);background:white;border:0;border-radius:12px;padding:14px}dialog img{display:block;max-height:82vh;width:100%;object-fit:contain;cursor:zoom-out}dialog::backdrop{background:#142431ad}
+table{border-collapse:collapse;white-space:nowrap;width:100%;text-align:right}th,td{padding:7px 10px;border-bottom:1px solid #e4eaec;font-size:13px}th{font-weight:550;color:#526876}td:first-child,th:first-child{text-align:left;padding-left:0}
+.scroll{overflow-x:auto}tbody tr:hover{background:#fafcfb}summary{cursor:pointer;color:#0b6157;font-weight:600}
+.split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:22px}.plot svg{display:block;width:100%}.plot text{font:12px system-ui;fill:#536b77}
+#state{font-size:13px}#state.bad{font-weight:600}.dot{width:9px;height:9px;border-radius:50%;background:currentColor;display:inline-block;margin-right:5px}
+#where{font-weight:600;min-width:72px;text-align:center}.pill{background:#e9f3ef;color:#096c60;border-radius:5px;padding:4px 8px;font-size:12px}
+#time{font-size:13px}.tabs{gap:6px}#selector{max-width:100%}.chips small{display:block}
+@media(max-width:1100px){main{padding:14px}.grid{grid-template-columns:1fr 1fr}.grid figure:first-child{grid-column:1/-1;display:grid;grid-template-columns:1.3fr 1fr;gap:6px 14px}.grid figure:first-child figcaption{grid-column:1/-1}.split{grid-template-columns:1fr}.chip{padding:10px}.chip b{font-size:20px}}
+@media(max-width:720px){.chips{grid-template-columns:1fr 1fr}.chip b{font-size:18px}.row{gap:7px}.push{margin-left:0}select{max-width:100%}.grid figure:first-child{display:block}section{padding:12px}.grid{gap:7px}main{padding:10px}.grid figcaption{font-size:13px}h2{font-size:16px}.sub,small{font-size:12px}}
+
+#graph{width:100%;aspect-ratio:2.7;background:#f8fafb;margin-top:10px}#trace{font-size:13px}h2{margin:0}#camera{aspect-ratio:16/9}
+@media(max-width:980px){.grid figure:first-child{display:block}.grid figure:first-child canvas{float:left;width:54%;margin-right:12px}.grid figure:first-child #graph{width:42%;margin-left:auto}}
+@media(max-width:600px){.grid figure:first-child canvas,.grid figure:first-child #graph{width:100%;float:none}}
+#camera{aspect-ratio:16/9}#step button{font-size:13px}.caption{font-size:13px}.state{border-radius:6px;padding:3px 8px;background:#fff1ce;color:#855200}.state.on{background:#e2f5ee;color:#036457}.grid{grid-template-columns:1.12fr 1fr 1fr}.grid #note{font-size:13px}.grid figure{position:relative}#clip{max-width:100%}.info{font-size:12px;color:#526976}#meta{display:block}#photo{display:block}#auth{font-size:12px}tr.focus{background:#e7f4f1}#trend{aspect-ratio:3.65;background:#f7f9f9;cursor:auto;margin-top:7px}.pill{font-size:13px}.stat{font-weight:650;color:#124a51}b.mark{font-weight:600}
+@media(max-width:1100px){.grid{grid-template-columns:1fr 1fr}.grid figure:first-child{display:grid;grid-template-columns:1.25fr 1fr;gap:7px 12px}.grid figure:first-child canvas{float:none;width:100%;margin:0}.grid figure:first-child #trend{margin-top:10px}}@media(max-width:650px){.grid figure:first-child{display:block}#trend{display:none}#step{gap:4px}#step button{padding:4px 6px}}
+[hidden]{display:none!important}
+#step:has(#start[hidden]){margin:0}#step:has(#start[hidden]) .state{display:none}
+#truejoin{background:#e3f4ef;color:#006354;border-color:#89c8ba}
+#clip{max-width:min(36vw,350px)}@media(max-width:650px){#clip{max-width:95%}}
+
+#step[hidden]{display:none} .good{color:#006c62}.bad{color:#a6480a}
+#note{margin-top:10px;line-height:1.8}#meta{line-height:1.8}
+#replay{scroll-margin-top:8px} #replay h2{font-size:17px}
+.chip b{font-size:clamp(16px,1.55vw,23px)}
+#phase{margin:0} .chip{min-width:0}
+#status{font-size:13px}#auth{line-height:1.5}
+.chip small{font-size:12px}
+tr.best{background:#ebf6f1} #gain{border-color:#88bfa9}#loss{border-color:#daa989}
+@media(max-width:765px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.chip b{font-size:15px}#clip{max-width:85vw}}
+#play{background:#0d7264;color:white;min-width:66px}.cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}.cards article,.unit{min-width:0;padding:16px;background:#f5f8fa;border:1px solid #dfe8eb;border-radius:10px}
+.cards svg{width:100%;display:block}.cards h3{font-size:16px}svg text{font:12px system-ui;fill:#536976}
+.blueLine:before,.greenLine:before{content:'';display:inline-block;width:19px;height:3px;vertical-align:middle;background:#3376be;margin-right:6px}
+.greenLine:before{background:#087962}.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0}
+.tiles b{color:#085e58;font-size:15px}.unit p{font-size:13px;line-height:1.7;margin-top:8px}
+#architecture .unit:last-child{background:#e0f3ee;border-color:#98d8ca}#edgebars{display:grid;grid-template-columns:repeat(16,minmax(40px,1fr));min-width:750px;gap:5px}
+#edgebars button{padding:6px 0;font-size:12px}#edgebars button:hover{background:#edf6f3}#edgebars b{display:block;font-size:14px}#edgebars i{display:block;margin:7px auto;width:14px;position:relative;height:72px}
+#edgebars i:before{position:absolute;content:"";top:36px;width:32px;left:-9px;background:#97aeb9;height:1px}#edgebars span{position:absolute;left:0;right:0;border-radius:2px}
+#training,#architecture{scroll-margin-top:10px}
+@media(max-width:1060px){.tiles{grid-template-columns:repeat(2,1fr)}.cards{grid-template-columns:1fr}}
+@media(max-width:650px){.tiles{grid-template-columns:1fr}.unit{padding:11px}.grid figure:first-child #camera{float:none;width:100%;margin:0}}
+.amberLine{color:#a55214}.amberLine:before{content:"";display:inline-block;width:18px;border-top:3px solid #d57620;margin-right:7px;vertical-align:middle}#trace th,#edgeTrace th{position:sticky;top:0;background:#f0f5f7}#scores tr.focus td,#gross tr.focus td{font-weight:600;color:#085c51}#method,#base{max-width:100%}</style></head><body><main>
+<header class="row space"><div><div class="kicker">OPTIMUS　/　TOWN15　/　V11</div><h1>按路径复核逐点修正</h1><p class="sub">9,857 个同步时刻 · 22 条路径 · 44 段录制 · 10 Hz</p></div><nav class="row"><a href="./#replay">原 5,000 帧 V10 对照 ↗</a><a href="training.html">训练曲线 ↗</a><a href="#paths">各段得失</a></nav></header>
+<div class="chips" id="totals"></div>
+<section id="replay"><div class="row"><h2>原相机与局部地图</h2><select id="clip" aria-label="录制"></select><button id="more">半米改善</button><button id="less">半米退步</button><button id="win">连接改善</button><button id="lose">连接退步</button><span class="push" id="state"></span></div>
+<div class="row top"><button id="prev">←</button><button id="play">播放</button><button id="next">→</button><input type="range" min="0" max="200" value="0" style="flex:1" id="time" aria-label="帧序号"><b id="current"></b></div>
+<div class="tools row"><label class="blue"><input type="checkbox" checked id="ref">参考</label><label class="red"><input type="checkbox" checked id="pred">预测</label><label><input type="checkbox" checked id="tight">按半米着色</label><label><input type="checkbox" checked id="changes">突出得失</label><label><input type="checkbox" id="points">右图支持点</label><label><input type="checkbox" id="edges">全部正确连接</label></div>
+<div class="grid top"><figure><figcaption>原始前相机<small id="frame"></small></figcaption><canvas id="camera" width="960" height="540"></canvas><p id="note" class="callout top"></p><p class="caption">左图橙色为丢失的正确匹配，右图青色为新增。圆圈标记正确连接的变化。点击图像放大。</p><p class="caption" id="whereClip"></p></figure>
+<figure><figcaption>冻结场景解码器</figcaption><canvas id="a" width="640" height="720"></canvas><p id="ac" class="sub"></p></figure>
+<figure><figcaption>V11 独立修正候选</figcaption><canvas id="b" width="640" height="720"></canvas><p id="bc" class="sub"></p></figure></div>
+<p class="caption">两侧均使用同一个冻结模型。只调整有历史观测支持的几何点，车道与边的数量不变。黑点表示满足方向和距离约束的投影位置。每格 5 米。</p>
+</section><section id="paths"><h2>逐段复核</h2><p class="caption" id="ci"></p><p class="callout top">本轮训练与选模均排除了这 22 条路径。上游模型可能见过这些场景。此页直接比较时序场景解码器与新增修正候选，不经过 V10 的记忆与融合。</p><div class="scroll top"><table id="routes"></table></div></section>
+<dialog id="zoom"><button id="close">关闭 ×</button><img id="big" alt="放大图"></dialog><script>
+const data=/*DATA*/null
+const $=id=>document.getElementById(id),pct=x=>(100*x).toFixed(2)+'%',signed=x=>(x>0?'+':'')+x;
+function table(id,headers,rows){$(id).innerHTML='<thead><tr>'+headers.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}
+function line(c,p,col,w,d=[]){if(!p.length)return;c.lineWidth=w;c.strokeStyle=col;c.setLineDash(d);c.lineCap='round';c.lineJoin='round';c.beginPath();c.moveTo(...p[0]);for(let q of p.slice(1))c.lineTo(...q);c.stroke();c.setLineDash([])}
+function xy([x,y]){return [320+y*.2,560-x*.2]}
+function arrow(c,a,b,col){
+ let x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,t=Math.atan2(b[1]-a[1],b[0]-a[0])
+ line(c,[[x-12*Math.cos(t+.5),y-12*Math.sin(t+.5)],[x,y],[x-12*Math.cos(t-.5),y-12*Math.sin(t-.5)]],col,4)
+}
+function edge(c,a,b,color){
+ let p=a.slice(-2).concat(b.slice(0,2)).map(xy)
+ line(c,p,color,3);arrow(c,p[0],p[3],color)
+}
+const {clips,events,totals,interval}=data
+$('totals').innerHTML=[['车道 F1','f1',pct],['半米命中','half',String],['正确连接','true_edges',String],['连接召回','successor_recall',pct]].map(([label,k,f])=>'<div class="chip"><small>'+label+'</small><b>'+f(totals.baseline[k])+' → '+f(totals.v11[k])+'</b><small>原始感知 → 逐点修正</small></div>').join('')
+$('ci').textContent='以路径为单位配对重采样 10,000 次，95% 区间为半米命中变化 '+interval.half.map(x=>signed(Math.round(x))).join(' 至 ')+' 条，正确连接变化 '+interval.edges.map(x=>signed(Math.round(x))).join(' 至 ')+' 条。'
+table('routes',['录制','天气','帧数','车道变化','半米变化','连接变化'],clips.map((e,i)=>['<button data-id="'+i+'">'+e.name+' ↗</button>',e.weather,e.n,...e.diff.map(signed)]))
+clips.forEach((r,i)=>$('clip').add(new Option(r.name+' · '+r.weather,i)))
+let frames=[],clip=-1,j=0,ticket=0,playing=0
+function draw(key,frame){
+ const g=frame[key],other=frame[key==='a'?'b':'a'],c=$(key).getContext('2d')
+ const color=key==='a'?'#d2670d':'#038876',field=$('tight').checked?'near':'ref'
+ c.fillStyle='#f3f7f9';c.fillRect(0,0,640,720)
+ for(let i=20;i<640;i+=100)line(c,[[i,0],[i,720]],'#d1dfe4',1.5)
+ for(let i=60;i<720;i+=100)line(c,[[0,i],[640,i]],'#d1dfe4',1.5)
+ if($('ref').checked)for(let p of frame.y)line(c,p.map(xy),'#2858c8',5)
+ if($('pred').checked){
+  for(let p of g.center)line(c,p.map(xy),'#da2d4d',3.5)
+  g.center.forEach((p,i)=>{
+   if($('changes').checked&&g[field][i]>=0&&!other[field].includes(g[field][i]))line(c,p.map(xy),color,8)
+   if(key==='b'&&$('points').checked)p.forEach((v,k)=>{if(frame.mask[i]&(1<<k)){c.beginPath();c.arc(...xy(v),4,0,2*Math.PI);c.fillStyle='#152d42';c.fill()}})
+  })
+  for(let [u,v] of g.links){
+   const changed=$('changes').checked&&!other.links.some(([x,y])=>g.ref[u]===other.ref[x]&&g.ref[v]===other.ref[y])
+   if(changed||$('edges').checked)edge(c,g.center[u],g.center[v],changed?color:'#6c7384')
+   if(changed)for(let p of [g.center[u].at(-1),g.center[v][0]]){c.beginPath();c.arc(...xy(p),11,0,2*Math.PI);c.strokeStyle=color;c.lineWidth=4;c.stroke()}
+  }
+ }
+ c.fillStyle='#142d42';c.beginPath();c.moveTo(320,536);c.lineTo(310,568);c.lineTo(330,568);c.fill()
+ $(key+'c').textContent='车道 '+g.score[0]+' / '+frame.y.length+'　半米 '+g.score[1]+'　正确连接 '+g.score[2]+' / '+frame.links.length
+}
+async function show(i){
+ if(!frames.length)return
+ j=Math.min(Math.max(i,0),frames.length-1)
+ const id=++ticket,f=frames[j],img=new Image()
+ img.src='data:image/jpeg;base64,'+f.img;await img.decode();if(id!==ticket)return
+ $('camera').getContext('2d').drawImage(img,0,0,960,540)
+ $('current').textContent=(j+1)+' / '+frames.length;$('time').value=j;$('frame').textContent='帧 '+f.frame
+ $('whereClip').textContent='第 '+(clip+1)+' 段 · 路径 '+clips[clip].path+' · '+clips[clip].weather
+ $('note').textContent=f.b.score.map((x,i)=>['车道 ','半米 ','连接 '][i]+signed(x-f.a.score[i])).join('　')
+ draw('a',f);draw('b',f)
+}
+function stop(){clearInterval(playing);playing=0;$('play').textContent='播放'}
+function load(i,at){
+ stop();if(i===clip&&frames.length)return show(at)
+ frames=[];clip=i;j=at;ticket++;$('clip').value=i;$('state').textContent='加载中'
+ const el=document.createElement('script');el.src=clips[i].file;el.onload=()=>el.remove();el.onerror=()=>$('state').textContent='加载失败';document.body.appendChild(el)
+}
+window.readRoute=async(i,b)=>{
+ const a=Uint8Array.from(atob(b),v=>v.charCodeAt(0))
+ const rows=await new Response(new Blob([a]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+ if(i!==clip)return
+ frames=rows;$('time').max=frames.length-1;$('state').textContent='已加载 '+frames.length+' 帧';show(j)
+}
+$('clip').onchange=e=>load(+e.target.value,0)
+$('time').oninput=e=>{stop();show(+e.target.value)}
+$('prev').onclick=()=>{stop();show(j-1)}
+$('next').onclick=()=>{stop();show(j+1)}
+$('play').onclick=()=>{if(playing)return stop();if(!frames.length)return;$('play').textContent='暂停';playing=setInterval(()=>show((j+1)%frames.length),165)}
+for(let el of document.querySelectorAll('input[type="checkbox"]'))el.onchange=()=>show(j)
+for(let el of document.querySelectorAll('button[data-id]'))el.onclick=()=>{load(+el.dataset.id,0);$('replay').scrollIntoView()}
+function cases(k,s){return events.filter(e=>e.diff[k]*s>0).sort((a,b)=>s*(b.diff[k]-a.diff[k]))}
+for(let [id,k,s] of [['win',2,1],['lose',2,-1],['more',1,1],['less',1,-1]]){
+ const list=cases(k,s);let idx=0;$(id).disabled=!list.length;$(id).title='连续点击可查看 '+list.length+' 帧'
+ $(id).onclick=()=>{const e=list[idx++%list.length];$('tight').checked=k===1;load(e.clip,e.at)}
+}
+for(let el of document.querySelectorAll('canvas'))el.onclick=()=>{stop();$('big').src=el.toDataURL();$('zoom').showModal()}
+$('big').onclick=$('close').onclick=()=>$('zoom').close()
+const query=new URLSearchParams(location.search),first=cases(1,1)[0]||{clip:0,at:0}
+const id=Number(query.get('clip')??first.clip)
+load(clips[id]?id:0,Number(query.get('at')??first.at)||0)
+</script></main></body></html>

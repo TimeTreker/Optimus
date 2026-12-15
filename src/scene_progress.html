@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Town15 · TemporalBEV 训练进度</title>
+<title>Town15 · MetisBEV 训练进度</title>
 <style>
 *{box-sizing:border-box}body{background:#f3f5f6;color:#142e40;font:16px/1.6 system-ui;margin:auto;max-width:1060px;padding:4vh 4vw}
 header,nav,.numbers,.row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:9px}
 h1{font-size:clamp(24px,4vw,38px);letter-spacing:-1px;margin:.1em 0}small,p{color:#516974}section{margin:18px 0;padding:20px 24px;border:1px solid #d9e2e4;border-radius:12px;background:white}strong{font-size:24px;display:block;font-variant-numeric:tabular-nums}progress{margin:14px 0 0;accent-color:#087e7b;width:100%}button,select{font:inherit;padding:.42em .9em;cursor:pointer;background:white;color:inherit;border:1px solid #cbd5db;border-radius:8px}button.on{background:#154664;color:white;border-color:#154664}nav{justify-content:flex-start}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:9px 3px;border-bottom:1px solid #e6ebed;text-align:right}td:first-child,th:first-child{text-align:left}svg{display:block;width:100%;font:14px system-ui}p{margin:.6em 0}small{font-size:14px}.gain{color:#00736a}.down{color:#ab4628}#message{color:#a43d2d}footer{font-size:14px;color:#516974}
 </style>
-<header><div><small>CARLA 1.0　/　Town15</small><h1>TemporalBEV 多头训练</h1></div><small id="time"></small></header>
+<header><div><small>CARLA 1.0　/　Town15</small><h1>MetisBEV 多头训练</h1></div><small id="time"></small></header>
 <section><div class="numbers"><div>核验通过的训练时刻<strong id="train"></strong></div><div>本次补采进度<strong id="new"></strong></div><div>正式训练<strong id="phase"></strong></div></div><progress id="progress"></progress><small>按同步时刻计数。补采数据经过筛查并扣除验证路线后，才会计入训练集。</small></section>
 <nav><button data-key="pilot" class="on">CPU 试训 · 已排除车身</button><button data-key="warmup">13.7 万帧预训练</button><button data-key="fit">正式 BEV 训练</button><button data-key="pixels">全图分割</button></nav>
 <small id="archive"></small>

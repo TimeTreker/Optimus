@@ -33,7 +33,7 @@ def topology_layer(local):
     return dict(lanes=lanes,successors=links,coordinate_frame='ego',units='m')
 
 class TopologyMemory(SDMemory):
-    """Compatible with RoadAwareTemporalBEV.step. Expose a distinct, non-measured graph layer."""
+    """Compatible with RoadAwareMetisBEV.step. Expose a distinct, non-measured graph layer."""
     def __init__(self,cuts,*,refine=True):
         super().__init__(cuts)
         self.refine=refine

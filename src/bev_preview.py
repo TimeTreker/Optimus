@@ -1,4 +1,4 @@
-"""Publish display frames without blocking the TemporalBEV control loop."""
+"""Publish display frames without blocking the MetisBEV control loop."""
 
 import json
 from threading import Condition, Thread

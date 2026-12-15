@@ -1,15 +1,17 @@
 # Town15 局部建图、遮挡与导航定位
 
+> 下文描述 V2 实验。完整系统的[定位预测与建图时序](METIS_MAP.md#单帧时序)另行定义。只有当前独立观测可供几何匹配，历史和 SD 补全仍可参与融合地图更新。
+
 [五秒遮挡回放](http://127.0.0.1:32778/town15-geometry-v2/?mode=coast&clip=33&at=79#replay) · [假支路漏过的片段](http://127.0.0.1:32778/town15-geometry-v2/?mode=coast&clip=32&at=59#replay) · [车道级对照](http://127.0.0.1:32778/town15-geometry-v2/?mode=occ#replay) · [定位对照](http://127.0.0.1:32778/town15-geometry-v2/?mode=geo#accuracy)
 
 ## 记忆维护随车移动的局部地图
 
 ```mermaid
 flowchart LR
-  C["相机、LiDAR、车辆状态"] --> B["TemporalBEV 独立观测分支"]
+  C["相机、LiDAR、车辆状态"] --> B["MetisBEV 独立观测分支"]
   B -->|"车道、连接、可见路面、交通元素"| M["局部建图记忆"]
   I["短时里程计与 IMU"] --> M
-  M -->|"上一帧的局部地图"| F["TemporalBEV 地图解码"]
+  M -->|"上一帧的局部地图"| F["MetisBEV 地图解码"]
   B --> F
   S["SD 道路与路口"] --> G["局部可信度检查"]
   B --> G

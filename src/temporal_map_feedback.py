@@ -1,4 +1,4 @@
-"""Optional trainable map decoder of TemporalBEV. Input/output maps are explicit metric geometry."""
+"""Optional trainable map decoder of MetisBEV. Input/output maps are explicit metric geometry."""
 import hashlib
 import numpy as np
 import torch
@@ -116,7 +116,7 @@ def read_map(head,observations,graph,local_map,feat,scores,order):
     items=emit(entries,logits.detach().sigmoid().cpu().numpy(),p+delta.detach().cpu().numpy(),order)
     return items,fuse_lanes(graph,local_map)[0]
 
-class TemporalBEVWithMap(nn.Module):
+class MetisBEVWithMap(nn.Module):
     """Causal streaming facade around the scene network, with an explicit LocalMap input.
     Call forward with one sensor timestamp and its short visual history. Map state is external.
     """

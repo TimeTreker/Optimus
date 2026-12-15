@@ -1,4 +1,4 @@
-"""Directed lane instances decoded from the established camera/LiDAR TemporalBEV."""
+"""Directed lane instances decoded from the established camera/LiDAR MetisBEV."""
 
 import math
 
@@ -52,12 +52,12 @@ class DirectedLaneHead(nn.Module):
             nn.init.zeros_(self.edge_endpoints[-1].weight)
             nn.init.zeros_(self.edge_endpoints[-1].bias)
 
-    def forward(self, temporal_bev, detail=None):
+    def forward(self, metis_bev, detail=None):
         if self.detail_features is not None:
             if detail is None:
                 raise ValueError('The directed lane head requires the fine BEV features')
-            temporal_bev = temporal_bev + self.detail_features(detail)
-        memory = self.features(temporal_bev).flatten(2).transpose(1, 2) + self.position
+            metis_bev = metis_bev + self.detail_features(detail)
+        memory = self.features(metis_bev).flatten(2).transpose(1, 2) + self.position
         tokens = self.decoder(self.queries.weight.expand(len(memory), -1, -1), memory)
         residual = self.geometry(tokens).unflatten(-1, (3, self.points, 2))
         center, left, right = ((residual + self.reference).sigmoid()

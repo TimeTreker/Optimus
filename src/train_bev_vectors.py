@@ -1,4 +1,4 @@
-"""Train and validate the sensor-only TemporalBEV semantic vector head."""
+"""Train and validate the sensor-only MetisBEV semantic vector head."""
 
 import argparse
 from collections import Counter
@@ -12,7 +12,7 @@ from torch.nn import functional as F
 from torch.utils.data import DataLoader, TensorDataset
 from shapely.geometry import LineString, Polygon, box
 
-from bev_policy import X_RANGE, Y_RANGE, TemporalBEV, camera_size, matches_sensor_rig, plane
+from bev_policy import X_RANGE, Y_RANGE, MetisBEV, camera_size, matches_sensor_rig, plane
 from camera_calibration_hint import reflect_camera_parameters
 from bev_vector_recordings import VectorRecordings, temporal_inputs
 from bev_vector_targets import OpenDriveVectors, encode_labels, feature_records, line_points, parts, polygon_points
@@ -198,14 +198,14 @@ def main():
     base = torch.load(args.checkpoint, weights_only=True, map_location='cpu')
     if not base['use_camera']:
         raise ValueError('The semantic vector training pipeline expects the surround cameras and LiDAR')
-    model = TemporalBEV(base['calibration'], True, structured=base.get('structured', False),
+    model = MetisBEV(base['calibration'], True, structured=base.get('structured', False),
                         topology=base.get('topology') is not None, semantic_vectors=True,
                         semantic_ground_detail=args.ground_detail, image_encoder=base.get('image_encoder'),
                         camera_lift=base.get('camera_lift'), temporal_fusion=base.get('temporal_fusion'),
                         calibration_hint=base.get('calibration_hint',False),high_res_detail=base.get('high_res_detail',False))
     missing, unexpected = model.load_state_dict(base['state_dict'], strict=False)
     if unexpected or any(not key.startswith('vector_head.') for key in missing):
-        raise ValueError('Mismatched TemporalBEV checkpoint')
+        raise ValueError('Mismatched MetisBEV checkpoint')
     if args.warm_start:
         if args.ground_detail != base['semantic_vectors'].get('ground_detail',False):
             raise ValueError('Warm start requires the same semantic feature configuration')
@@ -235,7 +235,7 @@ def main():
     style_weights = torch.tensor([min(4.,(largest/max(1,style_counts[style]))**.5) for style in STYLES])
     optimizer = torch.optim.AdamW(head.parameters(), lr=.0009 if args.warm_start else .0015, weight_decay=.0003)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, args.epochs, eta_min=.00025)
-    report = {'schema': 'temporalbev-semantic-vector-training/v1', 'train_routes': train_routes,
+    report = {'schema': 'metisbev-semantic-vector-training/v1', 'train_routes': train_routes,
               'validation_routes': valid_routes, 'train_examples': len(train_set), 'validation_examples': len(valid_set),
               'encoder_training_routes': base['trained_routes'],
               'train_labels_by_kind': dict(Counter(item['kind'] for frame in train_refs for item in frame)),

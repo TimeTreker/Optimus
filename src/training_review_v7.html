@@ -1,0 +1,128 @@
+<style>
+#casePicker{padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid #e1e9eb}
+#casePicker button{font-size:13px;padding:8px 12px}
+#casePicker button:not(.active) span{color:#53707e}
+#casePicker button.active span{color:#e3fffa}
+#casePicker a{font-size:13px;margin-left:auto}
+#play{background:#126b63;color:white;min-width:68px}
+#training{scroll-margin-top:12px}
+#training .trainPanels{display:grid;grid-template-columns:1fr 1.1fr;gap:22px;margin-top:15px}
+#training article{border-radius:10px;background:#f6f9fa;border:1px solid #e0e8eb;padding:16px;min-width:0}
+#training svg{width:100%;display:block;touch-action:pan-y}
+#training text{font:12px system-ui;fill:#536776}
+#training h3{font-size:16px}
+#training strong{font-weight:650}
+#training output{font-size:14px;font-weight:650;color:#016d62}
+#training .legend{display:flex;align-items:center;gap:12px;font-size:12px}
+#training .legend span:before{content:"";display:inline-block;width:10px;height:10px;background:var(--tone);border-radius:3px;margin-right:4px}
+#phaseChart g[role=button]{cursor:pointer}
+#phaseChart g[role=button]:hover .zone,#phaseChart g[role=button]:focus .zone{fill:#e2ecee}
+#training .caption{font-size:13px;line-height:1.75}
+#training a{font-weight:600}
+#lossPlot{cursor:crosshair}
+#epochPick{min-width:100px}
+#casePicker button{white-space:normal}
+#training .chip{margin:0}
+@media(max-width:900px){#training .trainPanels{grid-template-columns:1fr}#casePicker a{margin:0}}
+</style>
+<!-- split -->
+<section id="training">
+  <div class="row space"><h2>V7 训练曲线与恢复表现</h2><a href="#replay">回到相机与 BEV ↑</a></div>
+  <div class="trainPanels">
+    <article>
+      <div class="row space"><h3>恢复头训练损失</h3><output id="lossOut" for="epochPick"></output></div>
+      <p class="caption" id="fitNote"></p>
+      <svg id="lossPlot" viewBox="0 0 540 240" role="img" aria-label="恢复头每轮训练损失，拖动下方滑块查看具体数值"></svg>
+      <div class="row"><span class="sub">第 1 轮</span><input type="range" id="epochPick" aria-label="训练轮次" min="1"><span id="lastEpoch" class="sub"></span></div>
+      <p class="caption" id="lossSummary"></p>
+    </article>
+    <article>
+      <div class="row space"><h3>恢复前 6 帧 · V7 形状融合</h3><select id="refMethod" aria-label="图表比较基线"><option value="guarded">相对 V6</option><option value="supervised">相对 V5</option></select></div>
+      <div class="legend top"><span style="--tone:#10786a">车道命中</span><span style="--tone:#3979bb">半米命中</span><span style="--tone:#b66922">正确连接</span></div>
+      <svg id="phaseChart" viewBox="0 0 540 240" aria-label="各恢复时刻相对基线的净变化，选择任意一列在回放中查看"></svg>
+      <p class="caption" id="diffSummary"></p>
+      <p class="caption">每组汇总 100 次恢复。选择一组，查看当前片段对应时刻的原相机和两版地图。</p>
+    </article>
+  </div>
+  <p class="callout top">曲线来自 60 轮训练日志。回放使用最终权重，切换轮次仅查看损失。恢复头训练排除了这 600 帧的标注，原有感知模型已使用过这些路段。图表只反映这批训练数据。</p>
+</section>
+<!-- split -->
+const review=/*reviewData*/null
+const sign=n=>n>0?'+'+n:String(n)
+const lossSeries=review.training.loss,rounds=lossSeries.length
+const lossBox=$('lossPlot'),epoch=$('epochPick')
+epoch.max=rounds;epoch.value=rounds
+$('lastEpoch').textContent='第 '+rounds+' 轮'
+$('fitNote').textContent=review.training.frames.toLocaleString('zh-CN')+' 帧 · '+review.training.fit_lanes.toLocaleString('zh-CN')+' 条车道样本 · '+rounds+' 轮'
+$('lossSummary').textContent='训练损失从 '+lossSeries[0].toFixed(5)+' 降到 '+lossSeries.at(-1).toFixed(5)+'，下降 '+pct(1-lossSeries.at(-1)/lossSeries[0])+'。'
+const vmin=Math.floor(Math.min(...lossSeries)*100)/100,vmax=Math.ceil(Math.max(...lossSeries)*100)/100
+const lx=i=>56+i*466/(rounds-1),ly=v=>18+186*(vmax-v)/(vmax-vmin)
+const path=lossSeries.map((v,i)=>(i?'L':'M')+lx(i)+' '+ly(v)).join(' ')
+const svgText=(x,y,t,a='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'">'+t+'</text>'
+const grid=(x1,x2,y)=>'<line x1="'+x1+'" x2="'+x2+'" y1="'+y+'" y2="'+y+'" stroke="#d6e0e5"/>'
+let lossContent='<defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#219d86" stop-opacity=".24"/><stop offset="1" stop-color="#219d86" stop-opacity=".02"/></linearGradient></defs>'
+for(let i=0;i<=5;i++){
+ const v=vmin+(vmax-vmin)*i/5
+ lossContent+=grid(56,522,ly(v))+svgText(45,ly(v)+4,v.toFixed(2),'end')
+}
+for(let n of [1,10,20,30,40,50,60])lossContent+=svgText(lx(n-1),225,n)
+lossBox.innerHTML=lossContent+'<path d="'+path+' L522 204 L56 204Z" fill="url(#shade)"/><path d="'+path+'" stroke="#10786a" stroke-width="3" fill="none"/><g id="cursor"></g>'
+function drawLoss(){
+ const i=+epoch.value-1,x=lx(i),v=lossSeries[i]
+ $('lossOut').textContent='第 '+(i+1)+' 轮　'+v.toFixed(6)
+ $('cursor').innerHTML='<line x1="'+x+'" x2="'+x+'" y1="18" y2="204" stroke="#62948c" stroke-dasharray="4 4"/><circle cx="'+x+'" cy="'+ly(v)+'" r="5" fill="#10786a" stroke="white" stroke-width="2"/>'
+}
+epoch.oninput=drawLoss
+lossBox.onpointermove=lossBox.onpointerdown=e=>{
+ const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(lossBox.getScreenCTM().inverse())
+ epoch.value=Math.round((pt.x-56)/466*(rounds-1))+1;drawLoss()
+}
+drawLoss()
+function chart(){
+ const ref=$('refMethod').value,keys=['tp','half','true_edges'],colors=['#10786a','#3979bb','#b66922']
+ const deltas=o=>keys.map(k=>o.shape[k]-o[ref][k])
+ const rows=Array.from({length:6},(_,i)=>deltas(M['phase-'+(20+i)]))
+ const height=Math.ceil(Math.max(...rows.flat().map(Math.abs))/5)*5
+ const cy=n=>111-84*n/height
+ let h=''
+ for(const k of [height,height/2,0,-height/2,-height])h+=grid(40,530,cy(k))+svgText(33,cy(k)+4,sign(k),'end')
+ rows.forEach((row,i)=>{
+   const x=81+i*81
+   h+='<g role="button" tabindex="0" data-offset="'+i+'" aria-label="恢复第 '+(i+1)+' 帧，净变化 '+row.join('、')+'"><rect class="zone" x="'+(x-39)+'" y="8" width="78" height="222" rx="5" fill="transparent"/>'
+   row.forEach((n,k)=>{
+     const bx=x+(k-1)*23,y=cy(n)
+     h+='<rect x="'+(bx-9)+'" y="'+Math.min(111,y)+'" width="18" height="'+Math.max(1,Math.abs(y-111))+'" rx="2" fill="'+colors[k]+'"/>'+svgText(bx,y+(n<0?14:-6),sign(n))
+   })
+   h+=svgText(x,222,'第 '+(i+1)+' 帧')+'</g>'
+ })
+ $('phaseChart').innerHTML=h
+ for(const col of $('phaseChart').querySelectorAll('g')){
+   const jump=()=>{stop();$('mode').value='block';$('base').value=ref;$('method').value='shape';report();show(+$('start').value+20+Number(col.dataset.offset));$('replay').scrollIntoView()}
+   col.onclick=jump;col.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();jump()}}
+ }
+ const t=deltas(M.recovery)
+ $('diffSummary').textContent='600 帧合计　车道 '+sign(t[0])+'　半米 '+sign(t[1])+'　连接 '+sign(t[2])
+}
+$('refMethod').onchange=chart;chart()
+$('casePicker').innerHTML='<b>重点帧</b>'+review.cases.map((r,i)=>'<button data-case="'+i+'">'+r.label+' · '+r.frame+'　<span>车道 '+sign(r.lanes)+'　连接 '+sign(r.edges)+'</span></button>').join('')+'<a href="#training">查看训练曲线 ↓</a>'
+function markCase(){
+ for(const btn of $('casePicker').querySelectorAll('button')){
+   const r=review.cases[btn.dataset.case]
+   btn.classList.toggle('active',clip===r.clip&&j===r.at&&$('mode').value==='block'&&$('base').value==='guarded'&&$('method').value==='shape')
+ }
+}
+for(const btn of $('casePicker').querySelectorAll('button'))btn.onclick=()=>{
+ const r=review.cases[btn.dataset.case]
+ stop();$('mode').value='block';$('base').value='guarded';$('method').value='shape'
+ $('changes').checked=true;$('pred').checked=true;$('miss').checked=false;report()
+ if(clip===r.clip&&frames)show(r.at);else load(r.clip,r.at)
+}
+$('cycle').onclick=()=>{
+ if(loopTimer)return stop()
+ if(!frames)return
+ stop();$('mode').value='block';$('cycle').classList.add('active')
+ const at=j>=60?60:30
+ let offset=17
+ show(at+offset)
+ loopTimer=setInterval(()=>{offset=offset===25?17:offset+1;show(at+offset)},380)
+}

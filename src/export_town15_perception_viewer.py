@@ -129,7 +129,7 @@ def export(args):
                 print(f'Exported {len(frames)} / {len(frame_ids)} synchronized frames', flush=True)
     initial = max(range(len(frames)), key=lambda i: len({item['kind'] for item in frames[i]['road_elements']
                                                         if item['camera_paths']}))
-    payload = {'model': 'TemporalBEV', 'head': type(head).__name__,
+    payload = {'model': 'MetisBEV', 'head': type(head).__name__,
                'map_epoch': report.get('map_epoch', report['selected_epoch']),
                'coordinate_frame': 'ego_heading_x_forward_y_right_m', 'bev_bounds': [x_min, x_max, y_min, y_max],
                'classes': {kind: ELEMENTS[kind].zh for kind in dataset.kinds}, 'thresholds': thresholds,

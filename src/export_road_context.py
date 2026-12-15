@@ -151,7 +151,7 @@ def predicted_boundary(bev):
         for a, b in spans.reshape(-1, 2):
             if b - a >= 2:
                 lines.append(rounded(simplify(path[a:b + 1] * cell + lower, .25)))
-    return {'source': 'TemporalBEV road probability contour', 'threshold': threshold, 'lines': lines}
+    return {'source': 'MetisBEV road probability contour', 'threshold': threshold, 'lines': lines}
 
 
 class RoadContext:

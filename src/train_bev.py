@@ -1,4 +1,4 @@
-"""Train the temporal BEV driving network using route-level splits."""
+"""Train the MetisBEV driving network using route-level splits."""
 
 import argparse
 from bisect import bisect_right
@@ -12,7 +12,7 @@ import torch
 from torch.nn import functional as F
 from torch.utils.data import DataLoader, Dataset
 
-from bev_policy import ACTIONS, CAMERAS, IMAGE_SIZE, SECONDS, TemporalBEV, lidar_grid, relative_pose, resize_camera, route_state
+from bev_policy import ACTIONS, CAMERAS, IMAGE_SIZE, SECONDS, MetisBEV, lidar_grid, relative_pose, resize_camera, route_state
 
 
 def rows(path):
@@ -213,11 +213,11 @@ def main():
     if not val_routes:
         raise ValueError('No qualified validation route')
     args.output.mkdir(parents=True, exist_ok=False)
-    model = TemporalBEV(train.calibration, use_camera=not args.lidar_only, structured=not args.unstructured)
+    model = MetisBEV(train.calibration, use_camera=not args.lidar_only, structured=not args.unstructured)
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.0012, weight_decay=0.0002)
     train_loader = DataLoader(train, batch_size=32, shuffle=True)
     val_loader = DataLoader(validation, batch_size=48)
-    report = {'model': 'TemporalBEV', 'decoder': 'unrestricted' if args.unstructured else 'forward-integrated speed and learned lateral path',
+    report = {'model': 'MetisBEV', 'decoder': 'unrestricted' if args.unstructured else 'forward-integrated speed and learned lateral path',
               'device': 'cpu', 'uses_camera': not args.lidar_only,
               'train': train.routes, 'validation': validation.routes, 'train_examples': len(train),
               'validation_examples': len(validation), 'epochs': [],

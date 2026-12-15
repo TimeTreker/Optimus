@@ -270,7 +270,7 @@ def export(args):
     examples = {site: max((i for i, row in enumerate(frames) if row['route'] == site),
                           key=lambda i: example_priority(frames[i])) for site in report['sites']}
     initial = examples['test-01']
-    payload = {'diagnostic': report, 'model': 'TemporalBEV', 'map_epoch': 13, 'initial': initial,
+    payload = {'diagnostic': report, 'model': 'MetisBEV', 'map_epoch': 13, 'initial': initial,
                'site_examples': examples,
                'split_label': 'Town15 留出集', 'classes': {KIND: '人行横道'}, 'front_examples': {KIND: initial},
                'bev_bounds': [X_RANGE[0] - 1, X_RANGE[1] + 1, Y_RANGE[0] - 1, Y_RANGE[1] + 1], 'frames': frames}

@@ -1,4 +1,4 @@
-"""Continuous, ego-frame semantic map vectors predicted from temporal BEV features."""
+"""Continuous, ego-frame semantic map vectors predicted from MetisBEV features."""
 
 import numpy as np
 import torch

@@ -7,7 +7,7 @@ import torch
 import torch.nn.functional as F
 from memory5k_inputs import WORK,ROOT,CKPT,read,atomic_json,digest,weights,KINDS,load_clip
 from build_memory5k import build
-from temporal_map_feedback import MapReadout,TemporalBEVWithMap,candidates,read_map,D,H
+from temporal_map_feedback import MapReadout,MetisBEVWithMap,candidates,read_map,D,H
 from local_map_memory import MapMemory, LocalMap,costs,vertices
 from train_fusion5k import save
 

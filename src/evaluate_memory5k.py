@@ -7,7 +7,7 @@ import torch
 import build_memory5k as builder
 from memory5k_inputs import WORK,ROOT,CKPT,read,atomic_json,digest,weights,KINDS,base_scene
 from train_fusion5k import amp,RIG
-from temporal_map_feedback import MapReadout,TemporalBEVWithMap,read_map,emit,D
+from temporal_map_feedback import MapReadout,MetisBEVWithMap,read_map,emit,D
 from local_map_memory import MapMemory,LocalMap,fuse_lanes,vertices
 from train_town15_full_fit import VectorTotals
 from train_bev_vectors import point_cost
@@ -107,7 +107,7 @@ def stream_test():
     scene,cuts=base_scene(CKPT)
     scene.to(memory_format=torch.channels_last).eval()
     scene.encoder.image.cpu_bf16=True
-    net=TemporalBEVWithMap.from_files(scene,CKPT,WORK/'feedback.pt')
+    net=MetisBEVWithMap.from_files(scene,CKPT,WORK/'feedback.pt')
     mem=net.new_stream()
     outcomes=[];changes=[]
     data=builder.data

@@ -1,4 +1,4 @@
-"""TemporalBEV scene inference. No route, vehicle controls or planner are needed."""
+"""MetisBEV scene inference. No route, vehicle controls or planner are needed."""
 
 import torch
 from torch import nn

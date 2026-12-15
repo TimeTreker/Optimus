@@ -51,7 +51,7 @@
 </main>
 <main id="viewerApp" hidden>
   <header>
-    <div><span class="eyebrow">OPTIMUS / TEMPORALBEV</span><div class="headline"><h1>Town15 驾驶诊断</h1><span class="phase" id="phase" role="status">连接中</span></div></div>
+    <div><span class="eyebrow">OPTIMUS / MetisBEV</span><div class="headline"><h1>Town15 驾驶诊断</h1><span class="phase" id="phase" role="status">连接中</span></div></div>
     <div class="controls"><button id="run" type="button" disabled>开始驾驶</button><button id="stop" type="button" disabled>停止本次</button></div>
   </header>
   <p class="notice" id="connectionStatus" role="status" hidden>实时服务暂未响应，页面会自动重试。</p>
@@ -74,7 +74,7 @@
       <div class="foot"><a href="/maps/Town15-navigation.osm" download>OSM</a><a href="/maps/Town15.xodr" download>OpenDRIVE</a><a href="/maps/Town15-delivery-area.xosc" download>OpenSCENARIO</a></div>
     </section>
     <section class="panel" aria-labelledby="bev-title">
-      <div class="panel-head"><h2 id="bev-title" class="map-title">TemporalBEV 局部拓扑</h2><div class="controls" aria-label="选择局部图层"><button id="learned" type="button" aria-pressed="true">模型拓扑</button><button id="topology" type="button" aria-pressed="false">LiDAR 连通</button><button id="height" type="button" aria-pressed="false">回波高度</button><button id="lidar" type="button" aria-pressed="false">模型 LiDAR</button></div></div>
+      <div class="panel-head"><h2 id="bev-title" class="map-title">MetisBEV 局部拓扑</h2><div class="controls" aria-label="选择局部图层"><button id="learned" type="button" aria-pressed="true">模型拓扑</button><button id="topology" type="button" aria-pressed="false">LiDAR 连通</button><button id="height" type="button" aria-pressed="false">回波高度</button><button id="lidar" type="button" aria-pressed="false">模型 LiDAR</button></div></div>
       <canvas class="draw bev" id="bevPlot" role="img" aria-label="自车坐标系下的局部图层以及未来规划点"></canvas>
       <div class="foot"><div class="legend"><span><i class="swatch"></i>模型轨迹</span><span><i id="layerSwatch" class="swatch learned"></i><span id="layerLabel">预测中心线连接</span></span><span id="roadLegend"><i class="swatch predicted-road"></i>预测道路</span><span id="blockedLegend" hidden><i class="swatch blocked"></i>高于拟合地面</span></div><a id="mapDownload" class="caption" download="town15-local-map.json" hidden>下载局部 JSON</a></div>
       <p class="map-status" id="localStatus">等待同帧模型拓扑和规划。</p>

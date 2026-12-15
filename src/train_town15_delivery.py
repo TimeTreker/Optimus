@@ -224,7 +224,7 @@ def main():
     if train_ids & val_ids or holdout & (train_ids | val_ids | set(base['trained_routes']) | set(base['validation_routes'])):
         raise ValueError('Held-out routes must be excluded from training and model selection')
     if not matches_sensor_rig(training.calibration,base) or not matches_sensor_rig(validation.calibration,base):
-        raise ValueError('Driving observations do not match the TemporalBEV sensor rig')
+        raise ValueError('Driving observations do not match the MetisBEV sensor rig')
     if training.calibration!=validation.calibration:
         raise ValueError('Training and validation used different camera parameters')
     model=load_model(base).to(device)

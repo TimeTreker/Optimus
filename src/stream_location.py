@@ -5,9 +5,9 @@ import torch
 from align5k import src,OUT,WORK,CKPT,SD,OSM,atomic_json
 import build_memory5k as b
 from evaluate_memory5k import amp,base_scene,RIG
-from sd_temporal_bev import RoadAwareTemporalBEV
+from sd_metis_bev import RoadAwareMetisBEV
 from location_service import server,translated
-from aligned_temporal_bev import packet,locate
+from aligned_metis_bev import packet,locate
 
 @torch.inference_mode()
 def test():
@@ -16,7 +16,7 @@ def test():
     scene,cuts=base_scene(CKPT)
     scene.to(memory_format=torch.channels_last).eval()
     scene.encoder.image.cpu_bf16=True
-    net=RoadAwareTemporalBEV.from_files(scene,CKPT,WORK/'feedback.pt',SD/'roads.pt')
+    net=RoadAwareMetisBEV.from_files(scene,CKPT,WORK/'feedback.pt',SD/'roads.pt')
     use_keys='--keyframes' in sys.argv
     use_vectors='--vectors' in sys.argv or use_keys
     protect='--protect-links' in sys.argv

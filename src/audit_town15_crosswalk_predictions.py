@@ -232,7 +232,7 @@ def main(args):
     initial = max(range(len(frames)), key=lambda i: (
         bool(frames[i]['reference']), bool(frames[i]['baseline_elements']),
         sum(bool(p['camera_paths']) and not p['inside_review'] for p in frames[i]['road_elements'])))
-    replay = {'model': 'TemporalBEV', 'map_epoch': candidate_record['epoch'], 'initial': initial,
+    replay = {'model': 'MetisBEV', 'map_epoch': candidate_record['epoch'], 'initial': initial,
               'split_label': 'Town15 训练集', 'crosswalk_protocol': paired,
               'bev_bounds': [X_RANGE[0] - 1, X_RANGE[1] + 1, Y_RANGE[0] - 1, Y_RANGE[1] + 1],
               'classes': {KIND: '人行横道'}, 'front_examples': {KIND: initial}, 'frames': frames}

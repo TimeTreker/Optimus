@@ -1,4 +1,4 @@
-"""Fine-tune Town15 temporal BEV with both geometry and observed free space."""
+"""Fine-tune Town15 MetisBEV with both geometry and observed free space."""
 
 import argparse
 from hashlib import file_digest

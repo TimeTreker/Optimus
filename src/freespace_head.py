@@ -1,4 +1,4 @@
-"""Dense ego-frame road and observed free-space predictions from TemporalBEV."""
+"""Dense ego-frame road and observed free-space predictions from MetisBEV."""
 
 import torch
 from torch import nn

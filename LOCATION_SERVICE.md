@@ -1,5 +1,7 @@
 # Town15 传统几何定位服务
 
+> 本页的定位修正只供导航使用。[目标时序](METIS_MAP.md#单帧时序)还将预测位姿用于 SD 先验裁剪，并从 MetisMap 的独立证据视图取得匹配输入。校正供后续周期使用。
+
 当前版本见[局部建图与五秒遮挡测试](LOCATION_V2.md)。下文保留首版实现和测量基线。
 
 [定位回放](http://127.0.0.1:32778/town15-align5k/#replay) · [拓扑遮挡](http://127.0.0.1:32778/town15-align5k/?occlusion=1#replay) · [单核耗时](/mnt/DATA/optimus-town15/town15-align5k-WugDHq/benchmark.json) · [逐场景评估](/mnt/DATA/optimus-town15/town15-align5k-WugDHq/location.json)
@@ -8,7 +10,7 @@
 
 ```mermaid
 flowchart LR
-    A["四相机、LiDAR"] --> B["TemporalBEV 独立观测"]
+    A["四相机、LiDAR"] --> B["MetisBEV 独立观测"]
     B --> M["局部拓扑记忆<br/>有向车道、连接、可见区域、来源、年龄"]
     I["IMU 方位、短时里程计"] --> M
     M -->|"遮挡期间保留的拓扑先验"| B
@@ -38,10 +40,10 @@ curl -fsS http://127.0.0.1:32815/health
 docker compose -f compose.location.yaml stop location
 ```
 
-在独立导航工作线程中使用 [适配器](src/aligned_temporal_bev.py)。相机和 LiDAR 输入经过原有感知和记忆后，只传送局部车道、连接和压缩的可见区域。传输协议及返回值见 [原始传感器接口测试](src/stream_location.py)。
+在独立导航工作线程中使用 [适配器](src/aligned_metis_bev.py)。相机和 LiDAR 输入经过原有感知和记忆后，只传送局部车道、连接和压缩的可见区域。传输协议及返回值见 [原始传感器接口测试](src/stream_location.py)。
 
 ```python
-from aligned_temporal_bev import packet, locate
+from aligned_metis_bev import packet, locate
 
 # 每车一次
 memory = net.new_stream(occlusion_aware=True)

@@ -140,7 +140,7 @@ class TrafficVectorHead(nn.Module):
             nn.Conv2d(24, 24, 3, padding=4, dilation=4), nn.GroupNorm(4, 24), nn.SiLU())
         self.merge = conv(40, 24)
         if (scene_context or scene_pyramid) and not shared_bev:
-            raise ValueError('Scene features require the shared TemporalBEV feature')
+            raise ValueError('Scene features require the shared MetisBEV feature')
         self.scene_context = None
         if scene_context:
             self.scene_context = nn.Sequential(nn.AdaptiveAvgPool2d(4), nn.Flatten(), nn.Linear(48*4*4, 256),
@@ -206,7 +206,7 @@ class TrafficVectorHead(nn.Module):
         local = self.local(native)
         if self.bev_adapter is not None:
             if bev is None:
-                raise ValueError('This traffic head requires the shared TemporalBEV feature')
+                raise ValueError('This traffic head requires the shared MetisBEV feature')
             local = local + F.interpolate(self.bev_adapter(bev), size=SIZE, mode='bilinear', align_corners=False)
         context = F.interpolate(self.context(local), size=SIZE, mode='bilinear', align_corners=False)
         features = self.merge(torch.cat((local, context), dim=1))

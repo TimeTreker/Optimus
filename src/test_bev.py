@@ -13,7 +13,7 @@ import carla
 import numpy as np
 import torch
 
-from bev_policy import (BEV_SIZE, CAMERAS, IMAGE_SIZE, SECONDS, X_RANGE, Y_RANGE, TemporalBEV, camera_pixels,
+from bev_policy import (BEV_SIZE, CAMERAS, IMAGE_SIZE, SECONDS, X_RANGE, Y_RANGE, MetisBEV, camera_pixels,
                         camera_size, lidar_grid, matches_sensor_rig, relative_pose, route_state)
 from bev_preview import Preview
 from bev_replay_capture import ReplayCapture
@@ -147,7 +147,7 @@ def test(args):
         print(f"OSM navigation: {route['id']} routed over {len(nodes)} nodes", flush=True)
     use_camera = checkpoint['use_camera']
     topology = checkpoint.get('topology')
-    model = TemporalBEV(checkpoint['calibration'], use_camera, structured=checkpoint.get('structured', False),
+    model = MetisBEV(checkpoint['calibration'], use_camera, structured=checkpoint.get('structured', False),
                         topology=topology is not None, image_encoder=checkpoint.get('image_encoder'),
                         camera_lift=checkpoint.get('camera_lift'), temporal_fusion=checkpoint.get('temporal_fusion'),
                         calibration_hint=checkpoint.get('calibration_hint',False),
@@ -416,7 +416,7 @@ def test(args):
             status = 'collision'
         remaining = horizontal(state.get_transform().location, goal)
         report = {'result': status, 'map': wmap.name, 'route': route['id'], 'seen_in_training': False,
-                  'policy': 'TemporalBEV', 'expert_used': False, 'camera': use_camera, 'checkpoint_epoch': checkpoint['epoch'],
+                  'policy': 'MetisBEV', 'expert_used': False, 'camera': use_camera, 'checkpoint_epoch': checkpoint['epoch'],
                   'decoder_overfit_epoch': checkpoint.get('decoder_overfit_epoch'),
                   'scene_conditioned_speed': checkpoint.get('scene_conditioned_speed', False), 'start_frame': start_frame,
                   'navigation_map': navigation,

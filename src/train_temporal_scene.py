@@ -1,4 +1,4 @@
-"""Joint training of a perception-only TemporalBEV checkpoint on Town15."""
+"""Joint training of a perception-only MetisBEV checkpoint on Town15."""
 import json
 import time
 from pathlib import Path

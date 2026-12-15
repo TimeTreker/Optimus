@@ -14,7 +14,7 @@ def load_model(path):
     model=AlignmentNet().eval()
     model.load_state_dict(torch.load(path,map_location='cpu',weights_only=True)['model'])
     return model
-from sd_temporal_bev import fixed,decode
+from sd_metis_bev import fixed,decode
 
 SHOW=('clean','m3','m5','reverse','lateral','stale','broken')
 def init():

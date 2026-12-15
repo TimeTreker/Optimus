@@ -11,7 +11,7 @@ import torch
 from torch.nn import functional as F
 from torch.utils.data import DataLoader, TensorDataset
 
-from bev_policy import BEV_SIZE, X_RANGE, Y_RANGE, TemporalBEV, camera_size, matches_sensor_rig, plane, relative_pose
+from bev_policy import BEV_SIZE, X_RANGE, Y_RANGE, MetisBEV, camera_size, matches_sensor_rig, plane, relative_pose
 from camera_calibration_hint import reflect_camera_parameters
 from bev_topology import EDGE_OFFSETS, mirror_labels
 from campus_route import connect, locate
@@ -162,13 +162,13 @@ def main():
     torch.set_num_threads(args.threads)
     torch.set_num_interop_threads(1)
     base = torch.load(args.checkpoint, map_location='cpu', weights_only=True)
-    model = TemporalBEV(base['calibration'], structured=base['structured'], topology=True,
+    model = MetisBEV(base['calibration'], structured=base['structured'], topology=True,
                         image_encoder=base.get('image_encoder'), camera_lift=base.get('camera_lift'),
                         temporal_fusion=base.get('temporal_fusion'), calibration_hint=base.get('calibration_hint',False),
                         high_res_detail=base.get('high_res_detail',False))
     missing, unexpected = model.load_state_dict(base['state_dict'], strict=False)
     if unexpected or any(not key.startswith('topology_head.') for key in missing):
-        raise ValueError('The driving checkpoint does not match TemporalBEV')
+        raise ValueError('The driving checkpoint does not match MetisBEV')
     model.requires_grad_(False).eval()
     head = model.topology_head.requires_grad_(True)
     _, world = connect()

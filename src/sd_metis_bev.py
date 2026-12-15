@@ -1,9 +1,9 @@
-"""TemporalBEV scene + previous history readout + bounded local road correction."""
+"""MetisBEV scene + previous history readout + bounded local road correction."""
 import numpy as np
 import torch
 from torch import nn
 from sd_local_map import RoadMap,SDMemory,road_features,WIDTH
-from temporal_map_feedback import TemporalBEVWithMap,candidates,decode_observation,emit,D,H
+from temporal_map_feedback import MetisBEVWithMap,candidates,decode_observation,emit,D,H
 from local_map_memory import LocalMap,fuse_lanes
 
 class RoadResidual(nn.Module):
@@ -29,7 +29,7 @@ def fixed(head,x):
 def decode(entries,p,y,order):
     return emit(entries,y[:,0].sigmoid().cpu().numpy(),p+y[:,1:].view(-1,8,2).cpu().numpy(),order)
 
-class RoadAwareTemporalBEV(nn.Module):
+class RoadAwareMetisBEV(nn.Module):
     """The decoder reads a metric RoadMap. Only the memory service can see SD inputs."""
     def __init__(self,base,residual):
         super().__init__()
@@ -42,7 +42,7 @@ class RoadAwareTemporalBEV(nn.Module):
         with open(history_path,'rb') as f:
             if hashlib.file_digest(f,'sha256').hexdigest()!=state['history_sha']:
                 raise ValueError('Wrong history decoder')
-        base=TemporalBEVWithMap.from_files(scene,scene_path,history_path)
+        base=MetisBEVWithMap.from_files(scene,scene_path,history_path)
         residual=RoadResidual()
         residual.load_state_dict(state['model'])
         return cls(base,residual).eval()

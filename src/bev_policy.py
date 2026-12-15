@@ -117,7 +117,7 @@ def conv(in_channels, out_channels, stride=1):
                          nn.GroupNorm(4, out_channels), nn.SiLU())
 
 
-class TemporalBEV(nn.Module):
+class MetisBEV(nn.Module):
     def __init__(self, calibration, use_camera=True, structured=False, topology=False, semantic_vectors=False,
                  semantic_ground_detail=False, image_encoder=None, camera_lift=None, temporal_fusion=None,
                  calibration_hint=False, high_res_detail=False, scene_conditioned_speed=False):
@@ -291,12 +291,12 @@ class TemporalBEV(nn.Module):
 
     def forward(self, rgb, lidar, motion, state, *, diagnostics=False, use_odometry_prior=False,
                 camera_calibration=None):
-        temporal_bev = self.encode_bev(rgb, lidar, motion, use_odometry_prior=use_odometry_prior,
+        metis_bev = self.encode_bev(rgb, lidar, motion, use_odometry_prior=use_odometry_prior,
                                       camera_calibration=camera_calibration)
-        return self.decode_drive(temporal_bev,lidar,state,diagnostics=diagnostics)
+        return self.decode_drive(metis_bev,lidar,state,diagnostics=diagnostics)
 
-    def drive_features(self, temporal_bev, lidar, state):
-        scene = self.temporal(temporal_bev)
+    def drive_features(self, metis_bev, lidar, state):
+        scene = self.temporal(metis_bev)
         speed_inputs = None
         if self.structured:
             points = lidar[:, 1, 1:3].amax(1)[:, None] * self.corridor
@@ -322,17 +322,17 @@ class TemporalBEV(nn.Module):
                                 raw[..., 2].sigmoid() * 5.0), dim=-1)
         return actions, path
 
-    def decode_drive(self, temporal_bev, lidar, state, *, diagnostics=False):
-        scene, speed_inputs = self.drive_features(temporal_bev, lidar, state)
+    def decode_drive(self, metis_bev, lidar, state, *, diagnostics=False):
+        scene, speed_inputs = self.drive_features(metis_bev, lidar, state)
         actions, path = self.decode_drive_features(scene, speed_inputs, state)
         if diagnostics:
-            topology = self.topology_head(temporal_bev).sigmoid() if self.topology_head is not None else None
+            topology = self.topology_head(metis_bev).sigmoid() if self.topology_head is not None else None
             return actions, path, topology
         return actions, path
 
     def predict_semantic_vectors(self, rgb, lidar, motion, *, camera_calibration=None):
         if self.vector_head is None:
-            raise ValueError('This TemporalBEV instance has no semantic vector head')
+            raise ValueError('This MetisBEV instance has no semantic vector head')
         return self.vector_head(self.vector_features(
             self.encode_bev(rgb,lidar,motion,camera_calibration=camera_calibration),rgb,lidar))
 

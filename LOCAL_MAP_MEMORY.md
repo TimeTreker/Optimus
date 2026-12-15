@@ -1,5 +1,7 @@
 # Town15 局部地图记忆
 
+> 本页记录仅使用传感器历史的实验。目标设计见 [MetisMap 实时局部建图](METIS_MAP.md)，其中历史快照还保留 SD 来源与融合假设。
+
 本页保留仅使用感知历史的基线。新增的道路级先验、冲突抑制、冷启动和消融实验见[导航与感知记忆融合](SD_MEMORY.md)。
 
 [5,000 帧逐帧对照](http://127.0.0.1:32778/town15-memory5k/) · [上一轮训练基线](http://127.0.0.1:32778/town15-fusion5k/)
@@ -11,7 +13,7 @@
 ```mermaid
 flowchart LR
     M[上次写回的局部地图] -->|车速与 IMU 粗对齐| P[本帧读入地图]
-    S[相机 / LiDAR / 短时里程计] --> T[DINOv3 与 TemporalBEV]
+    S[相机 / LiDAR / 短时里程计] --> T[DINOv3 与 MetisBEV]
     T --> O[独立观测地图]
     T --> D[可训练地图解码器]
     P --> D
@@ -36,8 +38,8 @@ flowchart LR
 原始模型与新增层分别存储。原始模型的图像编码器、融合层及原有输出头均冻结。先使用项目原有的 SceneModel 结构实例化 scene。下例是容器中的接口，step 为从上帧到本帧的间隔、前向位移、右向位移和转角，首帧传入四个零。
 
 ```python
-from temporal_map_feedback import TemporalBEVWithMap
-net = TemporalBEVWithMap.from_files(scene, '/run5/fit/best.pt', '/mem/feedback.pt')
+from temporal_map_feedback import MetisBEVWithMap
+net = MetisBEVWithMap.from_files(scene, '/run5/fit/best.pt', '/mem/feedback.pt')
 memory = net.new_stream()
 result = net.step(memory, step, rgb, lidar, motion, returns, calibration=calibration)
 prior = result['prior_map']

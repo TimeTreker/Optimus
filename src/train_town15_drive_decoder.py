@@ -1,4 +1,4 @@
-"""Fit the actual TemporalBEV driving decoder to the recorded Town15 training split."""
+"""Fit the actual MetisBEV driving decoder to the recorded Town15 training split."""
 
 import argparse
 from hashlib import sha256

@@ -1,4 +1,4 @@
-"""Replay TemporalBEV on recorded sensors with an optional OpenDRIVE comparison."""
+"""Replay MetisBEV on recorded sensors with an optional OpenDRIVE comparison."""
 
 import argparse
 from base64 import b64encode
@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from bev_policy import BEV_SIZE, X_RANGE, Y_RANGE, TemporalBEV, camera_size, matches_sensor_rig
+from bev_policy import BEV_SIZE, X_RANGE, Y_RANGE, MetisBEV, camera_size, matches_sensor_rig
 from bev_topology import decode_topology
 from bev_vector_recordings import VectorRecordings, temporal_inputs
 from bev_vector_targets import OpenDriveVectors, feature_records
@@ -55,7 +55,7 @@ def export(args):
     vector_config = checkpoint.get('semantic_vectors')
     traffic_config = checkpoint.get('traffic_vectors')
     if topology is None and vector_config is None:
-        raise ValueError('A TemporalBEV checkpoint with a topology head is required')
+        raise ValueError('A MetisBEV checkpoint with a topology head is required')
     thresholds = vector_config['thresholds'] if vector_config else None
     stop_filter = None
     stop_filter_info = None
@@ -72,7 +72,7 @@ def export(args):
             thresholds = {**thresholds, 'stop_line': settings['min_score']}
         stop_filter_info = {'mode': mode, 'settings': settings}
     traffic = RecordedTrafficVectors(traffic_config, checkpoint['calibration']) if traffic_config else None
-    model = TemporalBEV(checkpoint['calibration'], checkpoint['use_camera'],
+    model = MetisBEV(checkpoint['calibration'], checkpoint['use_camera'],
                         structured=checkpoint.get('structured', False), topology=topology is not None,
                         semantic_vectors=vector_config is not None,
                         semantic_ground_detail=bool(vector_config and vector_config.get('ground_detail')),
@@ -83,7 +83,7 @@ def export(args):
                         scene_conditioned_speed=checkpoint.get('scene_conditioned_speed', False))
     missing, unexpected = model.load_state_dict(checkpoint['state_dict'], strict=vector_config is None)
     if unexpected or any(not key.startswith('vector_head.') for key in missing):
-        raise ValueError('Mismatched TemporalBEV checkpoint')
+        raise ValueError('Mismatched MetisBEV checkpoint')
     if vector_config is not None:
         model.vector_head.load_state_dict(vector_config['state_dict'])
     model.eval()
@@ -148,7 +148,7 @@ def export(args):
                         frame['reference'] = map_reference(context, rows, index)
                 frames.append(frame)
     manifest = json.loads((args.recording / 'manifest.json').read_text())
-    return {'schema': ('temporalbev-semantic-vector-replay/v1' if vector_config else 'temporalbev-vector-replay/v1'),
+    return {'schema': ('metisbev-semantic-vector-replay/v1' if vector_config else 'metisbev-vector-replay/v1'),
             'route': manifest['route']['id'],
             'sample_hz': manifest['sample_hz'], 'comparison_frame': args.frame,
             'checkpoint_topology_epoch': topology['epoch'] if topology else None,
