@@ -19,10 +19,10 @@
 
 | 路径 | 已有实现 | 尚待集成 |
 |---|---|---|
-| 传感器到 BEV | [空间融合](src/learned_camera_lift.py)与[历史匹配](src/learned_temporal_fusion.py)提供双帧共享特征，部分检查点启用里程计候选 | 三类地图在编码阶段参与时序融合，按区域和质量抑制失效先验 |
+| 传感器到 BEV | [空间融合](src/learned_camera_lift.py)与[历史匹配](src/learned_temporal_fusion.py)提供双帧共享特征，部分检查点启用里程计候选。新增 [MapFusion](src/metis_model.py) 在双帧对齐后、场景解码前按位置融合三类地图 | 检验更早注入地图和区域级置信度校准 |
 | 场景与驾驶 | [SceneModel](src/temporal_scene.py)保留传感器编码器，移除驾驶头。早期 [MetisBEV 类](src/bev_policy.py)另含驾驶解码器 | 同一入口在一次前向中提供地图、连续场景特征与轨迹。单独标明可反传分支和截断的跨帧状态 |
-| 地图记忆 | [SD 道路修正](src/sd_metis_bev.py)作用于交通元素候选。[V11](src/refit_topology_v11.py)在已解码车道上修正几何 | MetisMap 同时保存融合结果和独立证据，向下一次编码及本次轨迹解码提供统一快照 |
-| 定位与导航 | [几何定位](src/location_service.py)用 GNSS 与局部拓扑匹配，修正结果供导航适配器读取 | 提供带不确定度的预测位姿，支持后续 SD 裁剪。定位只读取当前有独立支持的观测分量 |
+| 地图记忆 | [SD 道路修正](src/sd_metis_bev.py)作用于交通元素候选。[V11](src/refit_topology_v11.py)在已解码车道上修正几何。[MetisMap](src/metis_map.py) 将上一帧融合车道和有向连接反馈给下一次编码，保留独立观测 | 轨迹头读取统一快照，跨帧维护交通控制关系和状态时效 |
+| 定位与导航 | [几何定位](src/location_service.py)用 GNSS 与局部拓扑匹配，修正结果供导航适配器读取。新[定位适配器](src/metis_location.py)先预测 SD 裁剪位置，发布地图后匹配当前独立观测，校正在后续周期生效 | 完整多候选位姿、定位不确定度标定和异步服务调度 |
 
 ### 运行数据边界
 
@@ -61,7 +61,9 @@ Chrono 可作为独立动力学后端，为 CARLA 的自车与传感器提供同
 
 名义相机标定和短时里程计分别影响空间查询与历史匹配。目标保留 LiDAR 与已有的注意力式图像到 BEV 映射。标定、LiDAR 和里程计输入的贡献使用对照实验单独衡量，避免同时改动主干和监督时难以定位退化来源。 [相机编码](src/dinov3_camera.py) · [空间融合](src/learned_camera_lift.py) · [时序匹配](src/learned_temporal_fusion.py)
 
-### 三类地图条件（目标）
+### 三类地图条件
+
+[首个可运行版本](METIS_MAP_V1.md)在时序特征对齐后使用三组带方向和连接的栅格。神经网络在场景头前融合地图，当前场景预测与历史回写分别提供连续和离散读出。以下描述完整目标。
 
 在现有双帧特征通路之外，分别编码带可见掩码的当前局部图 `E_t`、已对齐的历史融合图 `H_t` 和 SD 道路先验 `S_t`。各自保留来源、适用范围和质量，按区域对 BEV 查询和有向车道查询加权。即使某路输入缺失，也保留当前可用传感器特征。历史 BEV 张量与历史语义地图分开维护。
 
@@ -142,6 +144,8 @@ MetisMap 输出的 `M_t` 是当前融合快照。训练时保留连续的车道�
 [实际模块树](data/bev-semantic-sites-v2/town15-scale/operating-e2e/full-town15-fit-rmDauu/freespace-jLz97N/model-modules.txt) · [前向张量记录](data/bev-semantic-sites-v2/town15-scale/operating-e2e/full-town15-fit-rmDauu/freespace-jLz97N/model-forward-shapes.json) · [Town15-07 空闲空间评估](data/bev-semantic-sites-v2/town15-scale/operating-e2e/full-town15-fit-rmDauu/freespace-jLz97N/driving-07.json)
 
 ## 8. 实验沿革（截至 2026-12-15）
+
+[MetisMap V1](METIS_MAP_V1.md)在原 5,000 帧上训练三路门控残差层，验证回写、独立定位视图与真实传感器调用。自动判定可见性时三路融合未超过冻结场景基线，暂不替换默认模型。
 
 [V11 大规模逐点修正](TEMPORAL_TOPOLOGY_V11.md)在冻结时序场景解码器之后训练 16,569 个参数。88 维几何、投影、支持与连接特征输出 12 个二维位移和原始车道的一米匹配分数。只在历史支持点修正，保持原有有向边。321,035 个独立时刻训练 18 轮。与 V10 组合的恢复初期版仅在重获观测后短时介入。原 5,000 帧自动遮挡回放中该开关从未触发。[训练与回放](http://127.0.0.1:32768/)
 

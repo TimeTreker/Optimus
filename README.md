@@ -1,6 +1,6 @@
 # Optimus · Town15 自动配送车
 
-[系统与模型设计](MODEL_DESIGN.md) · [MetisMap 实时建图](METIS_MAP.md) · [项目交接](STATUS.md) · [V11 训练与复核](TEMPORAL_TOPOLOGY_V11.md)
+[系统与模型设计](MODEL_DESIGN.md) · [MetisMap 实时建图](METIS_MAP.md) · [代码、训练和回放](METIS_MAP_V1.md) · [项目交接](STATUS.md) · [V11 训练与复核](TEMPORAL_TOPOLOGY_V11.md)
 
 ## 目标架构与实施顺序
 
@@ -14,7 +14,7 @@
 
 **MetisMap** 是 METIS 内部的实时语义与拓扑建图组件。它将三类地图信息与共享表示融合成新快照。本帧轨迹解码器读取该快照，下一帧 MetisBEV 再读取它的对齐结果。单个地图对象分别保存传感器证据、SD 来源和融合估计。定位服务只提取独立证据，校正从后续周期生效。
 
-> **实现进度**　上图描述目标设计。现有[场景模型](TOWN15_SCENE.md)、[SD 先验解码](SD_MEMORY.md)、[时序车道修正](TEMPORAL_TOPOLOGY_V11.md)、[几何定位](LOCATION_V2.md)和早期驾驶原型各有独立入口。三类地图同时进入 MetisBEV、完整 MetisMap 回写及轨迹头读取新快照尚待集成。V11 的 18 轮训练只更新车道修正头。
+> **实现进度**　上图描述目标设计。现有[场景模型](TOWN15_SCENE.md)、[SD 先验解码](SD_MEMORY.md)、[时序车道修正](TEMPORAL_TOPOLOGY_V11.md)、[几何定位](LOCATION_V2.md)和早期驾驶原型各有独立入口。[MetisMap V1](METIS_MAP_V1.md) 已实现三路地图融合、带来源的跨帧读写、独立定位证据与分阶段校正。该入口只运行建图。轨迹头读取新快照、完整语义关联及全系统集成仍待完成。V11 的 18 轮训练只更新车道修正头。
 
 ### 模块与职责
 
