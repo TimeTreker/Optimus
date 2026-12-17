@@ -1,5 +1,7 @@
 # Optimus · Town15 自动配送车
 
+[ACS-BEV 技术方案 V1.1](docs/acs-bev-v1.1.md) · [Optimus 接入设计与实验对照](ACS_BEV_DESIGN.md) · [架构图](docs/acs-bev-architecture.svg)
+
 [系统与模型设计](MODEL_DESIGN.md) · [MetisMap 实时建图](METIS_MAP.md) · [代码、训练和回放](METIS_MAP_V1.md) · [项目交接](STATUS.md) · [V11 训练与复核](TEMPORAL_TOPOLOGY_V11.md)
 
 ## 目标架构与实施顺序

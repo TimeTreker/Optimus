@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimus · ACS-BEV 设计评审</title>
+<style>
+:root{color-scheme:dark;--teal:#54decb;--blue:#81c2ff;--sub:#a8c0d7;--edge:#27405a}
+*{box-sizing:border-box}body{margin:0;background:#06111d;color:#e5f1fc;font:16px/1.75 system-ui,"Noto Sans CJK SC",sans-serif}
+header{z-index:4;position:sticky;top:0;background:#0b1928f7;border-bottom:1px solid var(--edge)}
+nav{max-width:1480px;margin:auto;display:flex;align-items:center;gap:12px;padding:0 18px;flex-wrap:wrap}
+strong{font-size:17px;letter-spacing:1.4px;color:var(--teal);margin-right:18px}
+button,a{font:inherit;font-size:14px;line-height:1.5;color:#bdd4e9;background:transparent;border:1px solid var(--edge);border-radius:7px;padding:7px 12px;cursor:pointer;text-decoration:none}
+button:hover,a:hover,button[aria-pressed=true]{color:var(--teal);background:#14343b}nav button{border:0;padding:16px 9px;border-radius:0;border-bottom:2px solid transparent}
+nav button[aria-pressed=true]{border-color:var(--teal)}.push{margin-left:auto}small{color:var(--sub)}
+main{margin:auto;max-width:1480px;padding:16px 18px 48px}
+#pose-flow{display:block;width:100%;height:auto;min-width:1080px}#location .wrap{border:1px solid var(--edge);border-radius:16px}#location p{margin:14px auto 0;font-size:16px}#location b{color:var(--teal)}
+#diagram{overflow:auto;border:1px solid var(--edge);border-radius:16px;background:#081421;text-align:center}
+#diagram svg{width:100%;height:auto;display:block;margin:auto}#diagram.bigview svg{min-width:1600px}
+#tools{display:flex;gap:10px;align-items:center;margin:0 0 12px}
+#details,#time{max-width:1040px;margin:0 auto}
+h1,h2,h3{line-height:1.45}h1{font-size:28px}h2{font-size:23px;margin-top:34px;color:var(--teal)}h3{font-size:18px;color:var(--blue)}
+p,td{color:#c5d7e8}b{color:#f1f8ff} .wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:15px}td,th{padding:12px 15px;border-bottom:1px solid var(--edge);vertical-align:top;text-align:left}th{background:#112438;white-space:nowrap}td:first-child{min-width:130px;color:#8dc8fe}
+.box{padding:25px;border:1px solid var(--edge);background:#0d1f30;border-radius:16px;margin:22px 0}
+#when{font-size:29px;color:var(--teal);font-variant-numeric:tabular-nums}input{width:100%;accent-color:var(--teal)}
+.track{height:40px;background:#081521;position:relative;border-radius:6px;margin:10px 0 24px}
+.band{position:absolute;top:10px;height:20px;border-radius:4px}
+.cursor{position:absolute;width:2px;height:55px;background:#fff;top:-7px}
+.scale,.row{display:flex;justify-content:space-between;align-items:center;gap:9px;flex-wrap:wrap}.muted,.scale{font-size:14px;color:var(--sub)}
+.ready{color:var(--teal)}.pending{color:#ffca75}#verdict{padding:14px 18px;background:#102e37;border-left:3px solid var(--teal)}
+@media(max-width:760px){nav{gap:2px;padding:0 9px}strong{font-size:13px;margin-right:6px}nav button{font-size:13px;padding:12px 6px}nav small,#tools small{display:none}main{padding:10px}.box{padding:12px}#diagram svg{min-width:950px}#details{font-size:15px}}
+</style>
+<header><nav><strong>OPTIMUS</strong><button data-pane="overview">架构总图</button><button data-pane="location">融合定位</button><button data-pane="time">时序演示</button><button data-pane="details">设计与验收</button><small class="push">ACS-BEV　/　设计评审稿</small></nav></header>
+<main>
+<section id="overview"><div id="tools"><small>绿色虚线标出模型边界。粉色虚线为定位反馈。拓扑和 SD 已离线接入，完整在线反馈待验证。</small><button id="zoom" class="push">放大查看</button><a href="acs-bev-architecture.svg" target="_blank">打开矢量图 ↗</a></div><div id="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1278" width="1600" height="1278" role="img" aria-labelledby="title description">
+<title id="title">Optimus 目标架构 · ACS-BEV 端到端模型与独立服务</title>
+<desc id="description">相机与 LiDAR 观测分别编码，带时间戳进入异步更新器。定位服务联合 IMU、轮速、GNSS、图像、历史 BEV 实测层及拓扑头与 SD 路网的匹配结果进行校正，校正从下一周期生效。对齐的历史 BEV 查询各个来源，更新同一张记忆。规划只读取已发布的快照，并结合车况与独立导航意图输出六个定时轨迹点。独立校验、控制和 CARLA 反馈形成仿真闭环。此图供设计评审。</desc>
+<defs>
+<style>
+text{font-family:"Noto Sans CJK SC","Microsoft YaHei","PingFang SC",sans-serif;fill:#e7f3ff;font-size:22px;font-weight:600}
+.sub{font-size:17.8px;font-weight:400;fill:#aac3d8}
+.min{font-size:16px;font-weight:500;fill:#aac3d8;letter-spacing:.5px}
+.cap{font-size:16px;font-weight:700;letter-spacing:2px}
+.big{font-size:38px;font-weight:700}
+.path{stroke-width:2.7;stroke-linejoin:round;stroke-linecap:round;fill:none}
+</style>
+<pattern id="dots" width="25" height="25" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".85" fill="#24425a"/></pattern>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#53dac5" d="M0 0 L10 5 0 10 2.3 5Z"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#79bcfd" d="M0 0 L10 5 0 10 2.3 5Z"/></marker>
+<marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#c2a6ff" d="M0 0 L10 5 0 10 2.3 5Z"/></marker>
+<marker id="d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#f5bf69" d="M0 0 L10 5 0 10 2.3 5Z"/></marker>
+<marker id="e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#7594b0" d="M0 0 L10 5 0 10 2.3 5Z"/></marker>
+<marker id="loc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#ff9ebe" d="M0 0 L10 5 0 10 2.3 5Z"/></marker>
+</defs>
+<rect width="1600" height="1278" rx="22" fill="#081421"/>
+<rect x="2" y="131" width="1596" height="1138" fill="url(#dots)" opacity=".53"/>
+<text x="40" y="38" class="cap" style="fill:#53dac5" text-anchor="start">OPTIMUS     /     TOWN15     /     设计评审      01</text>
+<text x="38" y="91" class="big" text-anchor="start">ACS-BEV  ·  端到端驾驶架构</text>
+<text x="1560" y="43" class="sub" style="fill:#f5bf69" text-anchor="end">目标方案  V1.1     /     尚未完成整体验证</text>
+<path d="M681 84h37" stroke="#ff9ebe" stroke-width="2.7" stroke-dasharray="6 5" marker-end="url(#loc)"/><text x="730" y="90" class="min" style="fill:#ff9ebe">定位反馈 · 部分接入</text>
+<circle cx="925" cy="84" r="5" fill="#53dac5"/><text x="938" y="90" class="min" text-anchor="start">观测与记忆</text>
+<circle cx="1090" cy="84" r="5" fill="#79bcfd"/><text x="1103" y="90" class="min" text-anchor="start">独立服务</text>
+<circle cx="1240" cy="84" r="5" fill="#c2a6ff"/><text x="1253" y="90" class="min" text-anchor="start">规划与执行</text>
+<circle cx="1409" cy="84" r="5" fill="#f5bf69"/><text x="1422" y="90" class="min" text-anchor="start">仅训练 / 评估</text>
+<path d="M34 119H1566" stroke="#28425a"/><rect x="322" y="145" width="955" height="914" rx="22" fill="#0a1b2af5" stroke="#48cbbd" stroke-width="1.6"  stroke-dasharray="9 8"/>
+<text x="357" y="183" style="fill:#53dac5" text-anchor="start">METIS   /   ACS-BEV 端到端模型</text>
+<text x="1237" y="182" class="sub" text-anchor="end">共享视觉权重    ·    一张持久记忆    ·    单个规划查询</text>
+<text x="39" y="181" class="cap" style="fill:#79bcfd" text-anchor="start">采集与定位</text>
+<text x="1314" y="181" class="cap" style="fill:#f5bf69" text-anchor="start">离线监督</text>
+<rect x="38" y="210" width="246" height="110" rx="15" fill="#112841" stroke="#79bcfd85" stroke-width="1.6" />
+<text x="57" y="245" style="fill:#79bcfd" text-anchor="start">四路 RGB 相机</text>
+<text x="57" y="275" class="sub" text-anchor="start">前、左、右、后 · 20 Hz</text>
+<text x="57" y="302" class="sub" text-anchor="start">896 × 512  ·  100°</text>
+<rect x="38" y="350" width="246" height="110" rx="15" fill="#112841" stroke="#79bcfd85" stroke-width="1.6" />
+<text x="57" y="385" style="fill:#79bcfd" text-anchor="start">LiDAR</text>
+<text x="57" y="415" class="sub" text-anchor="start">360° 整圈  ·  80 m</text>
+<text x="57" y="442" class="sub" text-anchor="start">20 Hz 采集 → 10 Hz 输入</text>
+<rect x="357" y="210" width="430" height="110" rx="15" fill="#0f3036" stroke="#53dac585" stroke-width="1.6" />
+<text x="376" y="245" style="fill:#53dac5" text-anchor="start">01   共享 DINOv3  ViT-S/16</text>
+<text x="376" y="275" class="sub" text-anchor="start">每路 32 × 56 个图像块  ·  384 维</text>
+<text x="376" y="302" class="sub" text-anchor="start">适配至 128 维  ·  四路独立 K / V</text>
+<rect x="357" y="350" width="430" height="110" rx="15" fill="#0f3036" stroke="#53dac585" stroke-width="1.6" />
+<text x="376" y="385" style="fill:#53dac5" text-anchor="start">02   点柱编码器</text>
+<text x="376" y="415" class="sub" text-anchor="start">保留逐点特征用于蒸馏</text>
+<text x="376" y="442" class="sub" text-anchor="start">点柱聚合  ·  高度、强度与几何支持</text>
+<rect x="843" y="210" width="398" height="250" rx="15" fill="#0f3036" stroke="#33736e" stroke-width="1.6" />
+<text x="864" y="246" style="fill:#53dac5" text-anchor="start">03   带时间戳的观测队列</text>
+<text x="865" y="281" class="sub" text-anchor="start">逐来源记录采集、接收与编码就绪</text>
+<text x="865" y="323" class="min" text-anchor="start">相机</text>
+<path d="M937 318H1205" stroke="#285259" stroke-width="4" stroke-linecap="round"/><path d="M937 318h138" stroke="#53dac5" stroke-width="5" stroke-linecap="round"/><circle cx="1075" cy="318" r="6" fill="#53dac5"/><text x="1087" y="324" class="min" text-anchor="start">就绪</text>
+<text x="865" y="363" class="min" text-anchor="start">LiDAR</text>
+<path d="M937 358H1205" stroke="#285259" stroke-width="4" stroke-linecap="round"/><path d="M937 358h68" stroke="#79bcfd" stroke-width="5" stroke-linecap="round"/><circle cx="1005" cy="358" r="6" fill="#79bcfd"/><text x="1017" y="364" class="min" text-anchor="start">就绪</text>
+<text x="865" y="402" class="sub" text-anchor="start">有界队列  ·  去重与超龄检查</text>
+<text x="865" y="432" class="sub" text-anchor="start">首轮聚合窗口 5 ms  ·  不等待全传感器</text>
+<rect x="1315" y="210" width="247" height="250" rx="15" fill="#31291e" stroke="#f5bf6985" stroke-width="1.6" />
+<text x="1334" y="245" style="fill:#f5bf69" text-anchor="start">仅在训练时参与</text>
+<text x="1334" y="275" class="sub" text-anchor="start">冻结视觉教师</text>
+<text x="1334" y="302" class="sub" text-anchor="start">点级图像蒸馏</text>
+<text x="1334" y="329" class="sub" text-anchor="start">跨视角留一监督</text>
+<text x="1334" y="356" class="sub" text-anchor="start">跨帧静态一致性</text>
+<text x="1334" y="383" class="sub" text-anchor="start">缺失观测恢复</text>
+<text x="1334" y="410" class="sub" text-anchor="start">专家轨迹标签</text>
+<rect x="38" y="515" width="246" height="160" rx="15" fill="#112841" stroke="#79bcfd85" stroke-width="1.6" />
+<text x="57" y="545" style="fill:#79bcfd">定位服务 · 联合估计</text>
+<text x="57" y="572" class="sub">IMU、轮速预测 · GNSS</text>
+<text x="57" y="599" class="sub" style="fill:#ff9ebe">图像与关键帧匹配</text>
+<text x="57" y="626" class="sub" style="fill:#ff9ebe">实测 BEV 与历史子图匹配</text>
+<text x="57" y="654" class="sub" style="fill:#79bcfd">拓扑与 SD 路网匹配</text>
+<rect x="357" y="515" width="430" height="160" rx="15" fill="#0f3036" stroke="#53dac585" stroke-width="1.6" />
+<text x="376" y="550" style="fill:#53dac5" text-anchor="start">04   对齐历史记忆  ·  构造 Q</text>
+<text x="376" y="580" class="sub" text-anchor="start">按已发布位姿对齐  ·  不等当帧校正</text>
+<text x="376" y="607" class="sub" text-anchor="start">每个网格独立记录五路采集时间</text>
+<text x="376" y="634" class="sub" text-anchor="start">无证据或已过期的区域标为未知</text>
+<rect x="843" y="515" width="398" height="160" rx="15" fill="#0f3036" stroke="#53dac585" stroke-width="1.6" />
+<text x="862" y="550" style="fill:#53dac5" text-anchor="start">05   稀疏跨注意力与门控写入</text>
+<text x="862" y="580" class="sub" text-anchor="start">按标定和采集位姿检索局部 K / V</text>
+<text x="862" y="607" class="sub" text-anchor="start">同一批次都从上一版本读取</text>
+<text x="862" y="634" class="sub" text-anchor="start">先按来源聚合，再一次性发布</text>
+<rect x="1315" y="515" width="247" height="113" rx="15" fill="#112841" stroke="#79bcfd85" stroke-width="1.6" />
+<text x="1334" y="550" style="fill:#79bcfd" text-anchor="start">SD 地图服务</text>
+<text x="1334" y="580" class="sub" text-anchor="start">定位与导航共享路网</text>
+<text x="1334" y="607" class="sub" text-anchor="start">道路、连接与规则</text>
+<rect x="1315" y="740" width="247" height="113" rx="15" fill="#112841" stroke="#79bcfd85" stroke-width="1.6" />
+<text x="1334" y="775" style="fill:#79bcfd" text-anchor="start">导航服务</text>
+<text x="1334" y="805" class="sub" text-anchor="start">路线选择与进度</text>
+<text x="1334" y="832" class="sub" text-anchor="start">稀疏路点或转向命令</text>
+<rect x="38" y="775" width="246" height="90" rx="15" fill="#112841" stroke="#79bcfd85" stroke-width="1.6" />
+<text x="57" y="810" style="fill:#79bcfd" text-anchor="start">车载状态</text>
+<text x="57" y="840" class="sub" text-anchor="start">轮速  ·  角速度  ·  IMU</text>
+<rect x="357" y="766" width="282" height="108" rx="15" fill="#211d32" stroke="#ff9ebe8c" stroke-width="1.6"/>
+<text x="376" y="798" style="fill:#ff9ebe">BEV 车道与拓扑头</text>
+<text x="376" y="824" class="sub">实测分支、方向与有向连接</text>
+<path d="M358 835H638" stroke="#544055"/>
+<text x="376" y="860" class="min">其他输出 · 感知、占用、自由空间</text>
+<rect x="843" y="766" width="398" height="108" rx="15" fill="#0f3036" stroke="#53dac585" stroke-width="1.6" />
+<text x="862" y="801" style="fill:#53dac5" text-anchor="start">06   只读 BEV 快照  ·  版本 k</text>
+<text x="862" y="831" class="sub" text-anchor="start">80 × 40 m   ·   每格 0.4 m</text>
+<text x="862" y="858" class="sub" text-anchor="start">200 × 100 × 128   +   时效与有效性</text>
+<rect x="357" y="917" width="430" height="111" rx="15" fill="#231f3e" stroke="#c2a6ff85" stroke-width="1.6" />
+<text x="376" y="952" style="fill:#c2a6ff" text-anchor="start">08   直接输出定时轨迹</text>
+<text x="376" y="982" class="sub" text-anchor="start">3 秒  ·  每 0.5 秒一个位置  ·  6 × 2</text>
+<text x="376" y="1009" class="sub" text-anchor="start">保留原点位姿、快照版本与绝对目标时间</text>
+<rect x="843" y="917" width="398" height="111" rx="15" fill="#231f3e" stroke="#c2a6ff85" stroke-width="1.6" />
+<text x="862" y="952" style="fill:#c2a6ff" text-anchor="start">07   规划查询  ·  10 Hz</text>
+<text x="862" y="982" class="sub" text-anchor="start">车况与导航意图构成一个查询</text>
+<text x="862" y="1009" class="sub" text-anchor="start">读取已发布快照的 20,000 个网格</text>
+<rect x="1315" y="917" width="247" height="111" rx="15" fill="#112841" stroke="#79bcfd85" stroke-width="1.6" />
+<text x="1334" y="952" style="fill:#79bcfd" text-anchor="start">任务意图</text>
+<text x="1334" y="982" class="sub" text-anchor="start">固定路线的当前目标</text>
+<text x="1334" y="1009" class="sub" text-anchor="start">只送入规划查询</text>
+<text x="38" y="989" class="cap" style="fill:#c2a6ff" text-anchor="start">仿真执行</text>
+<text x="38" y="1023" class="min" text-anchor="start">模型外部  ·  独立记录</text>
+<rect x="357" y="1102" width="430" height="111" rx="15" fill="#231f3e" stroke="#c2a6ff85" stroke-width="1.6" />
+<text x="376" y="1137" style="fill:#c2a6ff" text-anchor="start">09   轨迹校验与跟踪控制</text>
+<text x="376" y="1167" class="sub" text-anchor="start">检查可用性、时效、边界与运动约束</text>
+<text x="376" y="1194" class="sub" text-anchor="start">按剩余目标时刻执行  ·  拒绝时仿真降级</text>
+<rect x="843" y="1102" width="398" height="111" rx="15" fill="#231f3e" stroke="#c2a6ff85" stroke-width="1.6" />
+<text x="862" y="1137" style="fill:#c2a6ff" text-anchor="start">10   CARLA 1.0  ·  Town15</text>
+<text x="862" y="1167" class="sub" text-anchor="start">同步步进 50 ms  ·  独立采集时钟</text>
+<text x="862" y="1194" class="sub" text-anchor="start">执行指令并产生下一批观测</text>
+<rect x="1315" y="1102" width="247" height="111" rx="15" fill="#31291e" stroke="#f5bf6985" stroke-width="1.6" />
+<text x="1334" y="1137" style="fill:#f5bf69" text-anchor="start">闭环评估</text>
+<text x="1334" y="1167" class="sub" text-anchor="start">原始轨迹与实际执行</text>
+<text x="1334" y="1194" class="sub" text-anchor="start">干预、完成率、碰撞</text>
+<path class="path" d="M284 265H355" stroke="#79bcfd" marker-end="url(#b)"/>
+<path class="path" d="M284 405H355" stroke="#79bcfd" marker-end="url(#b)"/>
+<path class="path" d="M787 265H841" stroke="#53dac5" marker-end="url(#a)"/>
+<path class="path" d="M787 405H841" stroke="#53dac5" marker-end="url(#a)"/>
+<path class="path" d="M1042 460V513" stroke="#53dac5" marker-end="url(#a)"/>
+<path class="path" d="M284 648H355" stroke="#79bcfd" marker-end="url(#b)"/>
+<path class="path" d="M787 595H841" stroke="#53dac5" marker-end="url(#a)"/>
+<path class="path" d="M1042 675V764" stroke="#53dac5" marker-end="url(#a)"/>
+<path class="path" d="M843 829H641" stroke="#53dac5" marker-end="url(#a)"/>
+<path class="path" d="M843 792H720V677" stroke="#53dac5" marker-end="url(#a)"/>
+<text x="729" y="761" class="min" style="fill:#53dac5" text-anchor="start">下一次更新</text>
+<path class="path" d="M1042 874V915" stroke="#c2a6ff" marker-end="url(#c)"/>
+<path class="path" d="M843 972H789" stroke="#c2a6ff" marker-end="url(#c)"/>
+<path class="path" d="M161 775V677" stroke="#79bcfd" marker-end="url(#b)"/>
+<path class="path" d="M284 819H305V893H921V915" stroke="#79bcfd" marker-end="url(#b)"/>
+<text x="410" y="888" class="min" style="fill:#79bcfd" text-anchor="start">当前运动状态</text>
+<path class="path" d="M1439 628V738" stroke="#79bcfd" marker-end="url(#b)"/>
+<path class="path" d="M1439 853V915" stroke="#79bcfd" marker-end="url(#b)"/>
+<path class="path" d="M1315 972H1243" stroke="#79bcfd" marker-end="url(#b)"/>
+<path class="path" d="M572 1028V1100" stroke="#c2a6ff" marker-end="url(#c)"/>
+<path class="path" d="M787 1157H841" stroke="#c2a6ff" marker-end="url(#c)"/>
+<path class="path" d="M1241 1157H1313" stroke="#f5bf69" stroke-dasharray="7 7" marker-end="url(#d)"/>
+<path class="path" d="M1042 1213V1249H14V265H36" stroke="#79bcfd" marker-end="url(#b)"/>
+<path class="path" d="M14 405H36" stroke="#79bcfd" marker-end="url(#b)"/>
+<path class="path" d="M14 819H36" stroke="#79bcfd" marker-end="url(#b)"/>
+<text x="48" y="1237" class="min" style="fill:#79bcfd" text-anchor="start">仿真反馈  ·  相机、点云和车况回到下一周期</text>
+<text x="1561" y="1255" class="min" text-anchor="end">虚线边界内为模型  ·  数值为目标配置</text>
+<path class="path" d="M163 515V490H1296V792H1313" stroke="#081421" style="stroke-width:10"/>
+<path class="path" d="M163 515V490H1296V792H1313" stroke="#79bcfd" marker-end="url(#b)"/>
+<text x="861" y="482" class="min" style="fill:#79bcfd">位姿用于导航匹配</text>
+<g id="location-feedback" aria-label="定位约束与历史静态子图">
+<path d="M357 296H304V593H286 M843 434H814V475H340V620H286" class="path" style="stroke-width:9" stroke="#081421"/>
+<path id="image-match" d="M357 296H304V593H286" class="path" stroke="#ff9ebe" stroke-dasharray="7 5" marker-end="url(#loc)"><title>各路当前图像与既有静态关键帧匹配，提供视觉运动约束</title></path>
+<path id="bev-match" d="M843 434H814V475H340V620H286" class="path" stroke="#ff9ebe" stroke-dasharray="7 5" marker-end="url(#loc)"><title>本次观测形成的独立 BEV 几何与更新前的可信子图配准，排除历史和 SD 补全</title></path>
+<rect x="449" y="463" width="246" height="23" rx="6" fill="#0b1b2a"/>
+<text x="572" y="481" text-anchor="middle" class="min" style="fill:#ff9ebe">仅本次观测形成的 BEV 几何</text>
+<path d="M843 806H677V736H237V677" class="path" stroke="#081421" style="stroke-width:9"/>
+<path id="topology-location" d="M357 807H339V754H203V677" class="path" stroke="#ff9ebe" stroke-dasharray="7 5" marker-end="url(#loc)"><title>车道拓扑头将传感器支持的车道与连接按道路聚合，交给独立定位服务与 SD 路网匹配</title></path>
+<path id="bev-reference" d="M843 806H677V736H237V677" class="path" stroke="#ff9ebe" stroke-dasharray="7 5" marker-end="url(#loc)"><title>下一周期以本版传感器支持的静态几何为参考，排除 SD 补全</title></path>
+<rect x="399" y="724" width="266" height="24" rx="6" fill="#0b1b2a"/>
+<text x="532" y="742" text-anchor="middle" class="min" style="fill:#ff9ebe">上一版 BEV 记忆 · 静态实测层</text>
+</g>
+<path d="M1315 604H1285V701H84V677" class="path" stroke="#081421" style="stroke-width:9"/>
+<path id="sd-location" d="M1315 604H1285V701H84V677" class="path" stroke="#79bcfd" marker-end="url(#b)"><title>用道路几何与候选分支约束全局位置，独立于任务路线</title></path>
+<rect x="790" y="689" width="220" height="24" rx="6" fill="#0b1b2a"/>
+<text x="900" y="707" text-anchor="middle" class="min" style="fill:#79bcfd">SD 路网 · 全局匹配参考</text>
+</svg>
+</div></section>
+<section id="location" hidden><div class="wrap"><svg id="pose-flow" xmlns="http://www.w3.org/2000/svg" width="1440" height="782" viewBox="0 0 1440 782" role="img" aria-labelledby="pose-title pose-alt">
+<title id="pose-title">定位服务 · 联合估计车辆位姿</title><desc id="pose-alt">独立定位使用惯导、轮速和 GNSS，以当前观测和历史 BEV 约束相对运动，以实测子图匹配 SD 路网。局部位姿用于后续 BEV 对齐，全局位置供导航。</desc>
+<defs><marker id="pose-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path fill="#85c2ff" d="M0 0L10 5 0 10 2 5Z"/></marker><marker id="pose-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path fill="#53dac5" d="M0 0L10 5 0 10 2 5Z"/></marker><marker id="pose-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path fill="#ff9ebe" d="M0 0L10 5 0 10 2 5Z"/></marker></defs>
+<rect width="1440" height="782" rx="20" fill="#081421"/>
+<text x="32" y="49" style="fill:#e8f2ff;font-size:31px;font-weight:700">定位服务  ·  联合估计车辆位姿</text>
+<text x="1078" y="46" style="fill:#ffcf82;font-size:17px;font-weight:500">ACS-BEV    /    目标设计    ·    尚未完整接通</text>
+<path d="M32 74H1408" stroke="#2b4058"/>
+<rect x="414" y="93" width="719" height="592" rx="22" fill="#0b1d2c" stroke="#85c2ff" stroke-width="1.5" stroke-dasharray="8 7"/>
+<text x="32" y="128" style="fill:#aec7dc;font-size:19px;font-weight:650">观测与参考</text><text x="438" y="128" style="fill:#85c2ff;font-size:19px;font-weight:650">独立定位服务</text><text x="1170" y="128" style="fill:#aec7dc;font-size:19px;font-weight:650">位姿发布</text>
+<rect x="32" y="151" width="342" height="108" rx="16" fill="#102740" stroke="#85c2ff78" stroke-width="1.5" /><text x="50" y="183" style="fill:#85c2ff;font-size:22px;font-weight:680">IMU · 轮速</text><text x="50" y="213" style="fill:#aec7dc;font-size:18px;font-weight:400">角速度、加速度与轮速</text><text x="50" y="239" style="fill:#aec7dc;font-size:18px;font-weight:400">从上一可信状态连续推算</text><rect x="438" y="151" width="356" height="108" rx="16" fill="#102740" stroke="#85c2ff78" stroke-width="1.5" /><text x="456" y="183" style="fill:#85c2ff;font-size:22px;font-weight:680">运动预测</text><text x="456" y="213" style="fill:#aec7dc;font-size:18px;font-weight:400">先发布预测位姿供本次对齐</text><text x="456" y="239" style="fill:#aec7dc;font-size:18px;font-weight:400">不等待当前图像和点云</text><path d="M374 205H436" stroke="#85c2ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#pose-b)" /><path d="M794 205H855" stroke="#85c2ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#pose-b)" />
+<rect x="32" y="285" width="342" height="108" rx="16" fill="#281d32" stroke="#ff9ebe78" stroke-width="1.5" /><text x="50" y="317" style="fill:#ff9ebe;font-size:22px;font-weight:680">当前观测 + 历史 BEV 记忆</text><text x="50" y="347" style="fill:#aec7dc;font-size:18px;font-weight:400">相机、LiDAR 与已有关键帧</text><text x="50" y="373" style="fill:#aec7dc;font-size:18px;font-weight:400">取写入前的静态实测子图</text><rect x="438" y="285" width="356" height="108" rx="16" fill="#281d32" stroke="#ff9ebe78" stroke-width="1.5" /><text x="456" y="317" style="fill:#ff9ebe;font-size:22px;font-weight:680">视觉跟踪与 BEV 配准</text><text x="456" y="347" style="fill:#aec7dc;font-size:18px;font-weight:400">当前观测与既有静态结构匹配</text><text x="456" y="373" style="fill:#aec7dc;font-size:18px;font-weight:400">约束相对位移和航向变化</text><path d="M374 339H436" stroke="#ff9ebe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#pose-p)" /><path d="M794 339H855" stroke="#ff9ebe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#pose-p)" />
+<g id="pose-topology"><rect x="32" y="414" width="342" height="52" rx="13" fill="#281d32" stroke="#ff9ebe9a" stroke-width="1.5"/><text x="50" y="447" style="fill:#ff9ebe;font-size:20px;font-weight:680">BEV 拓扑头</text><text x="175" y="447" style="fill:#c5d7e8;font-size:17px;font-weight:400">有实测支持的车道连接</text><path d="M374 440H436" stroke="#ff9ebe" stroke-width="2.6" marker-end="url(#pose-p)"/></g>
+<g id="pose-sd"><rect x="32" y="480" width="342" height="52" rx="13" fill="#102740" stroke="#85c2ff9a" stroke-width="1.5"/><text x="50" y="513" style="fill:#85c2ff;font-size:20px;font-weight:680">SD 地图</text><text x="175" y="513" style="fill:#c5d7e8;font-size:17px;font-weight:400">候选道路与路口分支</text></g><rect x="438" y="419" width="356" height="108" rx="16" fill="#102740" stroke="#85c2ff78" stroke-width="1.5" /><text x="456" y="451" style="fill:#85c2ff;font-size:22px;font-weight:680">实测拓扑与 SD 路网匹配</text><text x="456" y="481" style="fill:#aec7dc;font-size:18px;font-weight:400">按分支方向与连接关系区分道路</text><text x="456" y="507" style="fill:#aec7dc;font-size:18px;font-weight:400">用可辨识的几何约束位置与航向</text><path d="M374 506H436" stroke="#85c2ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#pose-b)" /><path d="M794 473H855" stroke="#85c2ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#pose-b)" />
+<rect x="32" y="553" width="342" height="108" rx="16" fill="#102740" stroke="#85c2ff78" stroke-width="1.5" /><text x="50" y="585" style="fill:#85c2ff;font-size:22px;font-weight:680">GNSS</text><text x="50" y="615" style="fill:#aec7dc;font-size:18px;font-weight:400">绝对位置、时间与质量估计</text><text x="50" y="641" style="fill:#aec7dc;font-size:18px;font-weight:400">异常跳变或多径时降低权重</text><rect x="438" y="553" width="356" height="108" rx="16" fill="#102740" stroke="#85c2ff78" stroke-width="1.5" /><text x="456" y="585" style="fill:#85c2ff;font-size:22px;font-weight:680">绝对位置约束</text><text x="456" y="615" style="fill:#aec7dc;font-size:18px;font-weight:400">按采集时间对齐到预测状态</text><text x="456" y="641" style="fill:#aec7dc;font-size:18px;font-weight:400">检验与其他观测是否相容</text><path d="M374 607H436" stroke="#85c2ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#pose-b)" /><path d="M794 607H855" stroke="#85c2ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#pose-b)" />
+<path d="M616 393V417" stroke="#ff9ebe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#pose-p)" />
+<rect x="857" y="151" width="250" height="510" rx="16" fill="#0d2e37" stroke="#53dac578" stroke-width="1.5" />
+<text x="880" y="191" style="fill:#53dac5;font-size:24px;font-weight:700">多源融合</text>
+<text x="880" y="233" style="fill:#e8f2ff;font-size:19px;font-weight:600">按观测时刻更新</text>
+<text x="880" y="266" style="fill:#aec7dc;font-size:18px;font-weight:400">记录时间和来源</text><text x="880" y="293" style="fill:#aec7dc;font-size:18px;font-weight:400">考虑测量不确定度</text>
+<path d="M879 322H1082M879 474H1082" stroke="#336168"/>
+<text x="880" y="361" style="fill:#e8f2ff;font-size:19px;font-weight:600">处理冲突</text><text x="880" y="394" style="fill:#aec7dc;font-size:18px;font-weight:400">同源证据只计一次</text><text x="880" y="421" style="fill:#aec7dc;font-size:18px;font-weight:400">匹配歧义时保留预测</text><text x="880" y="448" style="fill:#aec7dc;font-size:18px;font-weight:400">限制地图误差的影响</text>
+<text x="880" y="515" style="fill:#e8f2ff;font-size:19px;font-weight:600">发布下一版位姿</text><text x="880" y="548" style="fill:#aec7dc;font-size:18px;font-weight:400">传播到下次发布时刻</text><text x="880" y="575" style="fill:#aec7dc;font-size:18px;font-weight:400">同时给出置信度</text><text x="880" y="602" style="fill:#aec7dc;font-size:18px;font-weight:400">与定位状态</text>
+<path d="M1107 274H1168" stroke="#53dac5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#pose-t)" /><path d="M1107 530H1168" stroke="#85c2ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#pose-b)" />
+<rect x="1170" y="182" width="238" height="185" rx="16" fill="#0d2e37" stroke="#53dac578" stroke-width="1.5" /><text x="1188" y="220" style="fill:#53dac5;font-size:22px;font-weight:680">局部连续位姿</text><text x="1188" y="250" style="fill:#aec7dc;font-size:18px;font-weight:400">odom ← ego</text><text x="1188" y="276" style="fill:#aec7dc;font-size:18px;font-weight:400">用于后续 BEV 对齐</text><text x="1188" y="302" style="fill:#aec7dc;font-size:18px;font-weight:400">补偿传感器间的时差</text><text x="1188" y="328" style="fill:#aec7dc;font-size:18px;font-weight:400">保持本地运动连续</text>
+<rect x="1170" y="438" width="238" height="185" rx="16" fill="#102740" stroke="#85c2ff78" stroke-width="1.5" /><text x="1188" y="476" style="fill:#85c2ff;font-size:22px;font-weight:680">全局位姿</text><text x="1188" y="506" style="fill:#aec7dc;font-size:18px;font-weight:400">map ← ego</text><text x="1188" y="532" style="fill:#aec7dc;font-size:18px;font-weight:400">用于导航与道路匹配</text><text x="1188" y="558" style="fill:#aec7dc;font-size:18px;font-weight:400">全局校正单独维护</text><text x="1188" y="584" style="fill:#aec7dc;font-size:18px;font-weight:400">避免局部地图跳变</text>
+<path d="M32 710H1408" stroke="#2b4058"/>
+<text x="32" y="751" style="fill:#ff9ebe;font-size:18px;font-weight:650">反馈时序</text><text x="142" y="751" style="fill:#aec7dc;font-size:18px;font-weight:400">先预测，再用已到达的实测信息校正。后续更新使用新位姿，已发布的 BEV 快照保持不变。</text>
+</svg></div>
+<p><b>路口示例</b>　两条平行路中，只有一条在前方有右侧出口。拓扑头若观测到对应分支和有向连接，就能帮助定位服务区分两条路。出口被遮挡时，保留两种可能。</p>
+<p><b>直路示例</b>　如果只看见两条长直路缘，横向偏移和车头朝向比较容易估计，沿路方向仍可能相差数米。定位服务应保留这部分不确定度，等路口等有辨识度的结构出现，或结合可信 GNSS 再校正。</p>
+<p><b>实现进度</b>　已在独立 CPU 服务中接入冻结模型的车道与有向连接、短时连接记忆、SD 道路图、GNSS、轮速和 IMU。在 9,598 帧开发集原始录制上，运动融合、加车道几何、再加拓扑的平均位置误差依次为 21.13、19.76 和 19.73 厘米。尚未接入原生 ACS-BEV 在线回传、稠密 BEV 配准或图像关键帧跟踪。　<a href="http://127.0.0.1:32801/">定位回放 ↗</a></p></section>
+<section id="time" hidden><h1>规划时刻能读到哪些观测？</h1>
+<p>拖动读取截止时间，观察每路传感器的发布状态。这个示例来自方案第 5.2 节，时间均为模拟值。</p>
+<div class="box"><div class="row"><b>读取截止时间 d</b><output id="when"></output><div><button data-at="77">77 ms</button> <button data-at="100">100 ms</button> <button data-at="120">120 ms</button></div></div>
+<input id="deadline" type="range" min="0" max="130" aria-label="读取截止时间，毫秒" value="100">
+<div class="scale"><span>0</span><span>26</span><span>52</span><span>78</span><span>104</span><span>130 ms</span></div>
+<div id="streams"></div>
+<div class="row muted"><span style="color:#79bcfd">●　接收与编码</span><span style="color:#f5bf69">●　等待及写入</span><span style="color:#53dac5">●　已发布</span><span>│　规划读取</span></div>
+<p id="verdict" aria-live="polite"></p></div>
+<p>观测年龄从采集时刻算起。相机新发布的特征不会刷新 LiDAR 的采集时间。</p>
+<div class="wrap"><table><tr><th>来源</th><th>采集</th><th>接收</th><th>就绪</th><th>写入截止</th><th>发布</th></tr><tr><td>前相机</td><td>20</td><td>25</td><td>95</td><td>100</td><td>108</td></tr><tr><td>LiDAR</td><td>50</td><td>54</td><td>65</td><td>70</td><td>78</td></tr></table></div>
+</section>
+<section id="details" hidden><h1>ACS-BEV 端到端驾驶设计</h1><p>Town15 设计评审稿　·　2026 年 12 月 17 日　·　原生模型尚未开训</p><h2>1　一次驾驶决策如何产生</h2><p>1. 相机和 LiDAR 独立采集。可用位姿由原定位服务给出。每条消息携带采集时间、标定版本、传感器编号和片段编号。</p><p>2. 相机共享一套视觉权重，每个视角单独生成键和值。LiDAR 先编码逐点特征，再在自车系中聚合成点柱。编码完成后，消息进入有界队列。</p><p>3. 写入器把历史记忆对齐到当前可用位姿，以 BEV 网格为查询，按采集时的标定与位姿查找图像块及点柱。它一次提交一张局部记忆的新版本。新版本同时服务下一次写入和当前可读取它的规划周期。</p><p>4. 规划按照独立的 10 Hz 时钟启动。当前车况和导航意图生成一个规划查询，只能读取截止时已经发布的最新完整快照。模型直接输出六个有绝对目标时刻的自车位置。</p><p>5. 轨迹校验器和跟踪控制器在网络外执行。CARLA 推进后，新的传感器观测重新进入模型。同步记录原始预测、校验结论和实际执行结果。</p><h2>2　边界和接口</h2><div class="wrap"><table><tr><th>接口</th><th>提供的信息</th><th>消费方式</th></tr><tr><td>原定位服务 → 记忆写入器</td><td>采集位姿、更新参考位姿、相对运动、时间与可用性</td><td>按时间查询，保留定位不确定度。对齐失败时跳过对应更新并记原因</td></tr><tr><td>图像观测 → 定位服务（拟接入）</td><td>各相机静态特征与历史关键帧的对应关系、时间戳、标定版本、匹配质量</td><td>利用重投影误差约束相对运动。无需四路相机同时看见同一点</td></tr><tr><td>独立 BEV 观测 → 定位服务（拟接入）</td><td>由本次相机和 LiDAR 有效观测支持的静态几何、可见范围、来源及不确定度</td><td>与写入前的可信局部子图配准。只校正有充分约束的位置和航向分量</td></tr><tr><td>BEV 车道与拓扑头 → 定位服务（已离线接入）</td><td>局部有向车道、分合流及连接，附时间、实测来源、能见范围和质量</td><td>按 SD 地图粒度聚合出道路级拓扑。先用连接关系区分候选道路，再用匹配几何约束位姿</td></tr><tr><td>BEV 记忆 → 定位服务（目标）</td><td>上一版可信静态子图和来源掩码、年龄、协方差或质量估计</td><td>提供局部配准参考，并以可追溯的实测结构参与 SD 路网匹配。每次独立观测只计一次</td></tr><tr><td>SD 地图 → 定位服务</td><td>附近候选道路几何、走向、拓扑与版本</td><td>约束全局位置。独立于导航选定的路线。相似平行路和分支歧义时保留预测，不强制吸附</td></tr><tr><td>原 SD 地图 → 原导航服务</td><td>道路拓扑、方向和约束</td><td>保持路网文件、定位匹配和路由接口。导航将任务意图提供给规划</td></tr><tr><td>原导航服务 → 规划查询</td><td>固定路线命令或 GNSS 稀疏目标及其有效性</td><td>转到当前自车系。禁止从实际未来行驶轨迹反推目标</td></tr><tr><td>车辆状态 → 规划查询</td><td>速度、角速度等当前可用量</td><td>对齐至规划读取时刻，记录样本年龄</td></tr><tr><td>记忆写入器 → 规划</td><td>特征、来源有效性、观测年龄、几何支持、参考位姿、版本和发布时间</td><td>只读快照，读时临时对齐。读者不能修改记忆或触发第二次感知</td></tr><tr><td>模型 → 校验与控制</td><td>读取时刻、原点位姿、六个位置和绝对目标时刻、版本、完成时刻、可用标记</td><td>验证剩余时域后再跟踪。原始输出和控制命令分别存档</td></tr><tr><td>训练与回放</td><td>时间线、可见性、相机、点云、预测、标注、各阶段日志</td><td>真实观测、历史补偿、SD 和监督分层显示。回放标注与推理输入隔离</td></tr></table></div><p><b>定位预测与校正。</b> 独立定位服务从上一可信状态结合 IMU 和轮速预测，先提供对齐本批传感器所需的位姿。视觉跟踪、当前相机与 LiDAR 实测几何相对历史 BEV 的配准、局部子图与 SD 路网匹配，以及 GNSS 绝对位置共同约束车辆位姿。按采集时刻和观测质量更新，再传播到下一次发布。已发布的快照保持不变。</p><p><b>拓扑校正。</b> 定位服务并行读取 BEV 车道与拓扑头和 SD 地图。将可追溯到观测的车道、分合流与有向连接聚合到道路级，用分支方向、路口次序和连通性区分候选，再按实际可辨识的几何残差校正位姿。道路中心线与车道中心线可能有横向偏移，不将二者直接重合。遮挡或视野外缺失的分支按未知处理。拓扑头异步发布，规划无需等它完成。</p><p><b>局部与全局。</b> 连续的 odom ← ego 表示车辆在局部坐标系中的位姿，用于相对运动和后续 BEV 对齐。全局位姿由 map ← odom 与 odom ← ego 组合得到，供导航和道路匹配使用。全局锚点的修正单独维护，避免 GNSS 跳变或 SD 路段切换直接挪动局部记忆。</p><p><b>证据边界。</b> 用当前静态实测与写入前的历史子图配准。与 SD 比较时仅使用可追溯的传感器实测结构，排除动态对象、SD 补全和纯预测。图像、BEV 和跨周期子图若共用原始观测，不能当作独立新证据重复计权。长直路缺少纵向特征时限制沿路修正，平行道路难以区分时不强制选路。</p><p><b>当前实现。</b> 已在独立 CPU 服务中接入冻结模型的车道与有向连接、短时连接记忆、SD 道路图、GNSS、轮速和 IMU。在 9,598 帧开发集原始录制上，运动融合、加车道几何、再加拓扑的平均位置误差依次为 21.13、19.76 和 19.73 厘米。尚未接入原生 ACS-BEV 在线回传、稠密 BEV 配准或图像关键帧跟踪。</p><p><b>地图记忆。</b> 一张随车移动的 BEV 是网络唯一的递归空间状态。原 MetisMap 的可解释车道、连接和来源视图可作为旁路读出。辅助读出可包含道路边界、车道、方向与连接、独立虚拟分隔线、当前占用、自由空间和未知区。它们用于回放、诊断与可选辅助监督，规划无需等待离散地图生成。初版不开启旧四秒占用栈作为必经输入。若需要未来占用诊断，按新三秒时域另做六个时间切片并独立验收。</p><h2>3　目标配置和真实数据</h2><div class="wrap"><table><tr><th>项目</th><th>原生目标</th><th>已有 Town15 录制与原型</th></tr><tr><td>RGB</td><td>前、左、右、后，朝向间隔 90°。每路宽 896 × 高 512，水平视场 100°，20 Hz</td><td>宽 480 × 高 270，105°，同步约 10 Hz</td></tr><tr><td>LiDAR</td><td>360°，首轮量程 80 m。20 Hz 旋转、每步采整圈，固定帧号奇偶降采样到 10 Hz</td><td>32 线，配置量程 55 m。逐帧检查角覆盖和采集间隔</td></tr><tr><td>视觉</td><td>DINOv3 ViT-S/16，每路 32 × 56 个 384 维空间块</td><td>已有预训练文件。先前蒸馏实验以 384 × 216 加底边填充为输入</td></tr><tr><td>记忆</td><td>前 60 m、后 20 m、左右各 20 m，0.4 m 等距网格。特征张量为 N × 128 × 200 × 100</td><td>旧递归网格在 36 × 32 m 内为 32 × 32，另有 256 × 256 细节和 87 × 64 m 外围候选</td></tr><tr><td>决策</td><td>仿真 20 Hz，规划 10 Hz，每 0.5 s 一个位置，预测 3 s</td><td>既有感知建图分支没有训练这条直接规划链路</td></tr></table></div><p>新记忆从点云和原始相机特征直接写入 20,000 个格子。旧网格插值不能用作原生高分辨率实验结果。单份 FP16 特征约 5.12 MB，五路 int64 时间戳与有效位另占约 0.90 MB。双缓冲约 12.04 MB，未含模型、激活、反向梯度和历史快照。</p><p>旧数据可做几何、监督和受控延迟实验。相机按真实内参和图像变换投影。上采样不增加原始观测，不复制出 20 Hz，禁止把 55 m 以外的点云缺失当成空闲。前 55 至 60 m 要单列图像证据、覆盖率及有标签范围。新采集必须在 Docker 内验证 20 Hz、实际视场、量程和角覆盖。</p><p><b>坐标契约。</b> 内部 x 向前、y 向左、z 向上。CARLA 的右正横轴在适配层转换一次，位姿、偏航、角速度、标定、训练标签和控制回传同步转换。网格使用半开区间 x ∈ [−20,60)、y ∈ [−20,20)。索引从零开始，中心为 (−20 + 0.4(i + 0.5), −20 + 0.4(j + 0.5))。自车位于格线交点，按取整落在 (50,50)，格中心 (0.2,0.2) m。显示坐标翻转不改变训练张量。越界置无效。</p><h2>4　从观测更新记忆</h2><h3>4.1　各路特征与查询方向</h3><p>相机只取 DINOv3 的空间块，剔除 CLS 和四个 register tokens。每路 1,792 个图像块，四路共 7,168 个。共享视觉主干后用 LayerNorm 和线性层映射到 128 维，加视角标识和位置编码。四路各自产生 K/V，可合批计算。没有视场重叠时，仍能将不同观测投到相同的局部坐标系。</p><p>LiDAR 用逐点网络保留 xyz、高度、强度、点柱内偏移与支持度。聚合前的特征接受蒸馏，聚合后的点柱独立更新记忆。标定给出投影中心，在可见的高度锚点与邻域里稀疏采样，限制正深度、视场、遮挡及外推时间。首轮使用录制标定。学习采样偏移不等同于已经恢复真实外参。</p><div class="wrap"><table><tr><th>操作</th><th>查询 Q</th><th>键与值 K/V</th></tr><tr><td>写入记忆</td><td>已对齐的历史 BEV、格子位置、传感器 ID、采集时差及来源年龄</td><td>当前已就绪相机的局部图像块、LiDAR 局部点柱</td></tr><tr><td>读取规划</td><td>可学习查询 + 自车运动编码 + 导航目标编码</td><td>同一已发布快照的特征、观测年龄及有效位。位置编码加入键</td></tr></table></div><p>这里采用方案第 5.3 至 5.5 节的查询方向。曾讨论的“相机作 Q、历史作 K/V”可作为单独消融。首版移除旧的四相机全局摘要交互以及 SD 到观测写入的路径。</p><h3>4.2　事件队列与只读快照</h3><p>每条事件用 (episode, sensor, frame) 去重。统一使用整数微秒，另记墙钟耗时。必须满足</p><p>采集 cap ≤ 接收 rx ≤ 编码就绪 ready ≤ 写入截止 u ≤ 完整发布 pub ≤ 读取截止 d</p><p>• 首个事件就绪后聚合最多 5 ms，并对照 0、10 ms。写入忙时保留排队耗时。对重复、超龄、缺位姿、溢出和跨片段丢弃分别计数。</p><p>• 单写入器只从一个旧版本形成候选。先在每个来源内归一化，再跨来源融合。已过期证据先清除。有历史时以可学习门控在旧状态和候选之间插值。无历史但有证据时直接初始化。没有可靠证据时保持有效历史或未知。</p><p>• 每格记录五路独立的最近有效采集时间 S、有效位 V 和几何支持。来源年龄等于 d − S。每个来源只允许更晚采集且可信的证据刷新自己的时间。为防止迟到观测覆盖更新证据，在每个格子单独比较。对动态冲突降权或拒绝。</p><p>• 发布完成后，读者固定版本 k。下一次写入不能复用仍在读取的缓冲。无新消息时信息仍会变旧。跨片段清零消息队列、位姿缓存、记忆、规划和去重状态。</p><p>• 缺合法快照、缺位姿或可用性不达标时返回不可用，并记录原因。未知区域不能默认视为空闲。</p><p><b>时间示例</b>　单位为毫秒，取自方案第 5.2 节，用于说明时序规则。</p><div class="wrap"><table><tr><th>来源</th><th>采集</th><th>收到</th><th>就绪</th><th>写入截止</th><th>发布</th><th>读取 100 ms</th><th>读取 120 ms</th></tr><tr><td>前相机</td><td>20</td><td>25</td><td>95</td><td>100</td><td>108</td><td>不可读</td><td>可读，年龄 100 ms</td></tr><tr><td>LiDAR</td><td>50</td><td>54</td><td>65</td><td>70</td><td>78</td><td>可读，年龄 50 ms</td><td>可读，年龄 70 ms</td></tr></table></div><h2>5　直接规划、控制与仿真闭环</h2><p>规划查询经多头注意力读取快照，残差与层归一化之后用 MLP 输出形状为 [N,6,2] 的定时位置序列，单位米。所有位置统一相对于读取时刻 d 的自车原点。规划使用有界的过去状态对齐，不使用事后平滑结果。初版为单条轨迹。停车和通行意图混淆时先检查平均轨迹及导航依赖，再决定是否增加候选。</p><p>输出携带绝对时刻 d + {0.5, 1.0, 1.5, 2.0, 2.5, 3.0} s。控制器把剩余点变到当前车体系，按原时刻插值。若推理历时 200 ms，首点只剩 300 ms，不能重新分配整整三秒。校验覆盖非有限值、越界、运动学约束、时效、剩余时域和可用性。未通过时进入仿真预设的降级策略，记录拒绝原因和持续时间。仿真真值只用于离线诊断。保护器输入和阈值须在对照前固定。</p><p>CARLA 在独立 Docker 网络内同步运行，固定步长 0.05 s，单客户端推进时钟，固定地图、路线、天气、版本与种子。分别记录预测、发送指令、实际生效时刻、位置、车身扫掠冲突、干预和碰撞。低速场景优先。时速 72 km/h 的匀速车辆在 3 s 内前进 60 m，已到视野边界，边界评估须计入车头和车身。此方案仅用于仿真研发。</p><h2>6　训练和验收</h2><h3>数据与训练范围</h3><p>Town15 当前可用于感知与表征训练的清单为 1,811 段、444,877 帧，其中 1,452 段规模采集共 321,046 帧，359 段专家采集共 123,831 帧。按路线划分，保留 43 段、9,598 帧开发集和六个隔离点。现有开发集的车道标注不能直接替代轨迹与闭环验收。</p><p>训练前对每条录制单独核验导航、专家来源、干预、碰撞、时戳缺口及完整时域。具有合法专家轨迹与独立任务意图的样本才能参与主轨迹监督。规模采集中的 PID 行驶和专家数据分栏记录。用实际时间戳匹配后续六个时刻，跨片段标签一律无效。训练用有效点的 Huber 损失，正式 ADE、FDE 只统计完整时域且公布被排除比例。后续位姿和未来专家点只进入标签。</p><h3>实施次序</h3><div class="wrap"><table><tr><th>阶段</th><th>要做的事</th><th>通过条件</th></tr><tr><td>P0</td><td>核对采集、坐标、预训练校验和、标定、同步与标签</td><td>左右、平移、旋转、无效输入、超龄和发布截止测试通过</td></tr><tr><td>E0 / E3</td><td>同一导航和车况下比较无环境输入、DINOv3 + LiDAR 单帧规划</td><td>可重放一个独立短路线，原始轨迹与执行结果分别记录</td></tr><tr><td>E4</td><td>加入同步递归，验证运动补偿</td><td>记录遮挡恢复、动态残影与长期漂移</td></tr><tr><td>P1</td><td>冻结视觉教师，逐点蒸馏 CL</td><td>只更新点编码和 384 维投影头，验证有效配对和非退化特征</td></tr><tr><td>P2</td><td>加入跨视角留一 MV</td><td>整段遮蔽同一视角，清除缓存旁路。只用同三维表面共视点，检查适配层与融合器梯度</td></tr><tr><td>P3</td><td>加入静态一致性 Temp 和缺失恢复 Mask</td><td>两帧独立观测支持才计静态损失。无证据时跳过并计数。遮挡、掉帧和迟到事件可复现</td></tr><tr><td>P4 / P5</td><td>先训练轨迹查询，再低学习率联合调整</td><td>轨迹梯度到达记忆和可训练编码层。冻结独立教师，学生按实验解冻</td></tr><tr><td>P6</td><td>冻结权重，统一校验器、控制器和场景进行闭环对照</td><td>路线、干预、时延和失败样例可配对复核</td></tr></table></div><p>按原方案以 AdamW 为起点，头与融合器学习率 1e−4，预训练层联合微调 1e−5。先预热 5 个规划周期，随后 10 个周期截断反传，片段切换清空状态。联合目标以轨迹 Huber 和可单独开启的 CL、MV、Temp、Mask 构成。初始平滑与场景辅助权重为零，后续根据消融决定。最多 88 轮，按轮记录实际处理的帧数、有效标签量、更新数和样本来源。</p><div class="wrap"><table><tr><th>同一输入、同一计算预算</th><th>无跨模态自监督</th><th>有跨模态自监督</th></tr><tr><td>定时写入</td><td>E4</td><td>E6</td></tr><tr><td>异步写入</td><td>E5</td><td>E7</td></tr></table></div><p>同一份延迟清单下比较 E5−E4 与 E7−E6，分别报告同步和异步条件下的自监督收益。区分理想同步、受控延迟回放与实测闭环。以 0、25、50、75 ms 的读取相位、固定延迟和连续缺帧做压力测试。旧实验编号与新架构的完整 E4 至 E7 不能直接合并排名。</p><h3>决定是否采用</h3><p>1. 未来信息泄漏、错误跨片段复用、非法快照和非有限输出均要求零例。改变未发布数据或真值，已发布前缀必须保持不变。</p><p>2. 主指标为 1/2/3 秒轨迹误差、ADE、FDE、路线完成率、无碰撞完成率、碰撞与违规、超时及干预。按实际里程归一化，保留零里程失败，初筛建议每个场景至少使用三个环境种子。用路线级配对置信区间解释结果。</p><p>3. 同时列出车道 F1、半米命中、有向连接召回、误接、遮挡与恢复、静态漂移、残影持续时间、已观测与未知比例、各来源年龄 P50/P95/P99，以及实测推理时延和峰值显存。</p><p>4. 更低的信息年龄或更高的特征相似度只说明中间量变化。是否选 E7，取决于同场景闭环与模态受损结果。首次正式评测前确定容差和计算预算。</p><h2>7　当前实现与目标的差距</h2><p>旧分支已有同步记忆、逐点蒸馏和受控异步原型，仍依赖旧主干和旧空间范围。试验中的 5 ms 聚合、3 ms 写入和 75 ms 读取是注入的时钟参数。原型曾做 CPU 小样反向传播和时间隔离测试，不构成原生架构或驾驶效果验收。</p><p>独立拓扑定位已完成离线对照。原生 128 通道记忆、完整 20 Hz 采集、六点规划训练、轨迹校验、控制器适配与 CARLA 闭环还需按上表实施。保留原服务和老版本权重，任何新训练都使用独立输出目录。</p></section></main>
+<script>
+const $=id=>document.getElementById(id);
+const tabs=[...document.querySelectorAll('[data-pane]')];
+function select(){let id=location.hash.slice(1);if(!tabs.some(t=>t.dataset.pane===id))id='overview';
+ for(const t of tabs){const active=t.dataset.pane===id;t.setAttribute('aria-pressed',String(active));$(t.dataset.pane).hidden=!active}
+ window.scrollTo(0,0)
+}
+tabs.forEach(t=>t.onclick=()=>{location.hash=t.dataset.pane});window.onhashchange=select;select();
+$('zoom').onclick=()=>{$('zoom').textContent=$('diagram').classList.toggle('bigview')?'适应宽度':'放大查看'};
+function update(){
+ const d=Number($('deadline').value);
+ $('when').textContent=d+' ms';let seen=[];
+ const band=(a,b,c)=>'<span class="band" style="background:'+c+';left:'+a/1.3+'%;width:'+(b-a)/1.3+'%"></span>';
+ $('streams').innerHTML=[['前相机',20,25,95,100,108],['LiDAR',50,54,65,70,78]].map(([name,cap,rx,ready,u,pub])=>{
+ const status=d<cap?'尚未采集':d<rx?'传输中':d<ready?'编码中':d<u?'就绪 · 等待写入':d<pub?'写入中 · 未发布':'可读 · 观测年龄 '+(d-cap)+' ms';
+ if(d>=pub)seen.push(name);
+ return '<div class="row"><b>'+name+'</b><span class="'+(d>=pub?'ready':'pending')+'">'+status+'</span></div><div class="track">'+band(cap,ready,'#5594d7')+band(ready,pub,'#e6aa50')+band(pub,130,'#2fc0ac')+'<i class="cursor" style="left:'+d/1.3+'%"></i></div>'
+ }).join('');
+ $('verdict').textContent=seen.length?'此刻可以读取 '+seen.join(' 和 ')+' 的观测。':'此刻还没有合法快照，规划返回不可用。'
+}
+$('deadline').oninput=update;document.querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>{$('deadline').value=b.dataset.at;update()});update();
+</script></html>
