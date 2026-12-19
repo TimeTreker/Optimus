@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1520" height="1000" viewBox="0 0 1520 1000" role="img" aria-labelledby="tit desc">
+<title id="tit">METIS 与 ACS-BEV 的数据路径及升级方案</title>
+<desc id="desc">蓝色是传感器，绿色是现有推理，紫色为独立导航，橙色虚线为待测分支。当前轨迹头只读发布的 BEV，未来标签只参与监督。</desc>
+<style>text{font:18px 'Noto Sans CJK SC','Microsoft YaHei',sans-serif} .bold{font-weight:650}</style>
+<defs><marker id="a0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#79bffd" d="M0 0L10 5 0 10 2 5Z"/></marker><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#58e2c3" d="M0 0L10 5 0 10 2 5Z"/></marker><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#c1a5ff" d="M0 0L10 5 0 10 2 5Z"/></marker><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#ffbf78" d="M0 0L10 5 0 10 2 5Z"/></marker></defs>
+<rect fill="#081320" width="1520" height="1000" rx="22"/><text x="38" y="44" fill="#58e2c3" style="font-size:17px" class="bold">OPTIMUS    /    TOWN15     ·     2026.12.19</text>
+<text x="36" y="96" fill="#ecf5ff" style="font-size:36px" class="bold">METIS    /    ACS-BEV 的记忆与轨迹查询</text>
+<text x="1075" y="48" fill="#58e2c3" style="font-size:18px" class="bold">实线　V1.1 在线数据路径</text>
+<text x="1075" y="83" fill="#ffbf78" style="font-size:18px" class="bold">橙色虚线　V1.2 设计候选，尚未启用</text>
+<rect x="320" y="137" width="870" height="589" rx="15" stroke="#58e2c3" stroke-opacity=".72" stroke-width="1.8" fill="#58e2c3" fill-opacity=".055" stroke-dasharray="8 7"/>
+<text x="346" y="178" fill="#58e2c3" style="font-size:23px" class="bold">METIS   ·   单一端到端模型</text>
+<rect x="32" y="217" width="254" height="118" rx="15" stroke="#79bffd" stroke-opacity=".72" stroke-width="1.8" fill="#79bffd" fill-opacity=".055" />
+<text x="50" y="251" fill="#79bffd" style="font-size:21px" class="bold">四路相机</text>
+<text x="50" y="285" fill="#d1dfed" style="font-size:17px" class="">独立到达 · 共享权重</text>
+<text x="50" y="311" fill="#a3b8cc" style="font-size:16px" class="">各视角保留独立键值</text>
+<rect x="32" y="386" width="254" height="118" rx="15" stroke="#79bffd" stroke-opacity=".72" stroke-width="1.8" fill="#79bffd" fill-opacity=".055" />
+<text x="50" y="420" fill="#79bffd" style="font-size:21px" class="bold">LiDAR</text>
+<text x="50" y="454" fill="#d1dfed" style="font-size:17px" class="">当前回波 · 采集时间</text>
+<text x="50" y="480" fill="#a3b8cc" style="font-size:16px" class="">稀疏深度与可见表面</text>
+<rect x="32" y="557" width="254" height="118" rx="15" stroke="#79bffd" stroke-opacity=".72" stroke-width="1.8" fill="#79bffd" fill-opacity=".055" />
+<text x="50" y="591" fill="#79bffd" style="font-size:21px" class="bold">车辆状态与位姿</text>
+<text x="50" y="625" fill="#d1dfed" style="font-size:17px" class="">速度 · 偏航角速度</text>
+<text x="50" y="651" fill="#a3b8cc" style="font-size:16px" class="">离线运动补偿</text>
+<rect x="356" y="217" width="270" height="118" rx="15" stroke="#79bffd" stroke-opacity=".72" stroke-width="1.8" fill="#79bffd" fill-opacity=".055" />
+<text x="374" y="251" fill="#79bffd" style="font-size:21px" class="bold">DINOv3 ViT-S/16</text>
+<text x="374" y="285" fill="#d1dfed" style="font-size:17px" class="">每路 32 × 56 空间块</text>
+<text x="374" y="311" fill="#a3b8cc" style="font-size:16px" class="">局部投影与全图上下文</text>
+<rect x="356" y="386" width="270" height="118" rx="15" stroke="#79bffd" stroke-opacity=".72" stroke-width="1.8" fill="#79bffd" fill-opacity=".055" />
+<text x="374" y="420" fill="#79bffd" style="font-size:21px" class="bold">逐点编码与点柱</text>
+<text x="374" y="454" fill="#d1dfed" style="font-size:17px" class="">点特征 · 邻域读取</text>
+<text x="374" y="480" fill="#a3b8cc" style="font-size:16px" class="">由实测深度约束写入</text>
+<rect x="356" y="557" width="270" height="118" rx="15" stroke="#58e2c3" stroke-opacity=".72" stroke-width="1.8" fill="#58e2c3" fill-opacity=".055" />
+<text x="374" y="591" fill="#58e2c3" style="font-size:21px" class="bold">历史 BEV 对齐</text>
+<text x="374" y="625" fill="#d1dfed" style="font-size:17px" class="">按采集时刻补偿运动</text>
+<text x="374" y="651" fill="#a3b8cc" style="font-size:16px" class="">逐来源时间戳与失效</text>
+<rect x="681" y="217" width="466" height="118" rx="15" stroke="#58e2c3" stroke-opacity=".72" stroke-width="1.8" fill="#58e2c3" fill-opacity=".055" />
+<text x="699" y="251" fill="#58e2c3" style="font-size:21px" class="bold">异步融合写入器</text>
+<text x="699" y="285" fill="#d1dfed" style="font-size:17px" class="">已对齐 BEV 做 Q，每路图像独立提供 K / V</text>
+<text x="699" y="311" fill="#a3b8cc" style="font-size:16px" class="">全图关联提供上下文，局部实测刷新来源时间</text>
+<rect x="681" y="386" width="466" height="118" rx="15" stroke="#58e2c3" stroke-opacity=".72" stroke-width="1.8" fill="#58e2c3" fill-opacity=".055" />
+<text x="699" y="420" fill="#58e2c3" style="font-size:21px" class="bold">共享 BEV 记忆   ·   80 × 40 m</text>
+<text x="699" y="454" fill="#d1dfed" style="font-size:17px" class="">200 × 100 × 128　｜　单格 0.4 m</text>
+<text x="699" y="480" fill="#a3b8cc" style="font-size:16px" class="">按版本发布，读取截止时间后到达的观测不可用</text>
+<rect x="681" y="557" width="466" height="118" rx="15" stroke="#58e2c3" stroke-opacity=".72" stroke-width="1.8" fill="#58e2c3" fill-opacity=".055" />
+<text x="699" y="591" fill="#58e2c3" style="font-size:21px" class="bold">轨迹查询   ·   只读快照</text>
+<text x="699" y="625" fill="#d1dfed" style="font-size:17px" class="">速度、偏航角速度和当前任务意图生成查询</text>
+<text x="699" y="651" fill="#a3b8cc" style="font-size:16px" class="">输出 0.5 至 3 秒的六个位置</text>
+<rect x="1224" y="217" width="264" height="118" rx="15" stroke="#c1a5ff" stroke-opacity=".72" stroke-width="1.8" fill="#c1a5ff" fill-opacity=".055" />
+<text x="1242" y="251" fill="#c1a5ff" style="font-size:21px" class="bold">独立定位与导航</text>
+<text x="1242" y="285" fill="#d1dfed" style="font-size:17px" class="">GNSS · 罗盘 · SD 路径</text>
+<text x="1242" y="311" fill="#a3b8cc" style="font-size:16px" class="">预设路径或地理锚点</text>
+<rect x="1224" y="386" width="264" height="118" rx="15" stroke="#c1a5ff" stroke-opacity=".72" stroke-width="1.8" fill="#c1a5ff" fill-opacity=".055" />
+<text x="1242" y="420" fill="#c1a5ff" style="font-size:21px" class="bold">任务点坐标统一</text>
+<text x="1242" y="454" fill="#d1dfed" style="font-size:17px" class="">世界点经 OpenDRIVE</text>
+<text x="1242" y="480" fill="#a3b8cc" style="font-size:16px" class="">与 GNSS 同系后转到车体</text>
+<rect x="1224" y="557" width="264" height="118" rx="15" stroke="#c1a5ff" stroke-opacity=".72" stroke-width="1.8" fill="#c1a5ff" fill-opacity=".055" />
+<text x="1242" y="591" fill="#c1a5ff" style="font-size:21px" class="bold">稀疏任务意图</text>
+<text x="1242" y="625" fill="#d1dfed" style="font-size:17px" class="">前向 · 左向 · 距离 · 命令</text>
+<text x="1242" y="651" fill="#a3b8cc" style="font-size:16px" class="">只进入轨迹查询</text>
+<path d="M286 276H356" fill="none" stroke="#79bffd" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a0)" />
+<path d="M286 445H356" fill="none" stroke="#79bffd" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a0)" />
+<path d="M286 616H356" fill="none" stroke="#79bffd" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a0)" />
+<path d="M626 276H681" fill="none" stroke="#79bffd" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a0)" />
+<path d="M626 445H644V316H681" fill="none" stroke="#79bffd" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a0)" />
+<path d="M626 612H664V332H681" fill="none" stroke="#58e2c3" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1)" />
+<path d="M912 335V386" fill="none" stroke="#58e2c3" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1)" />
+<path d="M912 504V557" fill="none" stroke="#58e2c3" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1)" />
+<path d="M1147 445H1169V701H490V675" fill="none" stroke="#58e2c3" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a1)" />
+<text x="728" y="695" fill="#58e2c3" style="font-size:15px" class="">下一次写入</text>
+<path d="M1356 335V386" fill="none" stroke="#c1a5ff" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a2)" />
+<path d="M1356 504V557" fill="none" stroke="#c1a5ff" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a2)" />
+<path d="M1224 616H1147" fill="none" stroke="#c1a5ff" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a2)" />
+<path d="M160 675V742H648V649H681" fill="none" stroke="#79bffd" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#a0)" />
+<text x="142" y="780" fill="#ffbf78" style="font-size:21px" class="bold">拟议对照　/　分项验证后再组合，保持数据、时钟和训练预算一致</text>
+<rect x="32" y="804" width="345" height="118" rx="15" stroke="#ffbf78" stroke-opacity=".72" stroke-width="1.8" fill="#ffbf78" fill-opacity=".055" stroke-dasharray="8 7"/>
+<text x="50" y="838" fill="#ffbf78" style="font-size:21px" class="bold">01   运动学残差</text>
+<text x="50" y="872" fill="#d1dfed" style="font-size:17px" class="">速度历史 · 转率 · 加速度对照</text>
+<text x="50" y="898" fill="#a3b8cc" style="font-size:16px" class="">优先核对 0.5 秒误差与制动</text>
+<rect x="399" y="804" width="345" height="118" rx="15" stroke="#ffbf78" stroke-opacity=".72" stroke-width="1.8" fill="#ffbf78" fill-opacity=".055" stroke-dasharray="8 7"/>
+<text x="417" y="838" fill="#ffbf78" style="font-size:21px" class="bold">02   高分辨率与几何</text>
+<text x="417" y="872" fill="#d1dfed" style="font-size:17px" class="">多层适配 · 细节分支 · 深度监督</text>
+<text x="417" y="898" fill="#a3b8cc" style="font-size:16px" class="">车道几何、边界与虚拟分隔线</text>
+<rect x="766" y="804" width="345" height="118" rx="15" stroke="#ffbf78" stroke-opacity=".72" stroke-width="1.8" fill="#ffbf78" fill-opacity=".055" stroke-dasharray="8 7"/>
+<text x="784" y="838" fill="#ffbf78" style="font-size:21px" class="bold">03   空间与拓扑读出</text>
+<text x="784" y="872" fill="#d1dfed" style="font-size:17px" class="">占用 · 自由空间 · 未知 · 运动</text>
+<text x="784" y="898" fill="#a3b8cc" style="font-size:16px" class="">独立验证有向连接和历史支持</text>
+<rect x="1133" y="804" width="355" height="118" rx="15" stroke="#ffbf78" stroke-opacity=".72" stroke-width="1.8" fill="#ffbf78" fill-opacity=".055" stroke-dasharray="8 7"/>
+<text x="1151" y="838" fill="#ffbf78" style="font-size:21px" class="bold">04   未来辅助监督</text>
+<text x="1151" y="872" fill="#d1dfed" style="font-size:17px" class="">未来占用 · BEV 特征残差</text>
+<text x="1151" y="898" fill="#a3b8cc" style="font-size:16px" class="">只在训练端读取未来目标</text>
+<text x="34" y="968" fill="#a3b8cc" style="font-size:18px" class="">离线对照　｜　冻结第一轮权重，同一 BEV 分别读取旧、新任务点，与匀速直行比较。参考轨迹只参与评分。</text>
+</svg>
