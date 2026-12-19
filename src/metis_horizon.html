@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS · 扩展车道入图</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.65 system-ui,sans-serif;color:#142d46;background:#f2f6fa;margin:0}
+main{max-width:1240px;padding:22px;margin:auto}section{padding:20px 24px;margin:16px 0;border:1px solid #d9e2ed;background:white;border-radius:14px;overflow:auto}
+b{color:#075bbe}a{color:#075bbe;text-decoration:none}a:hover{text-decoration:underline}h1{font-size:26px;margin:12px 0}h2{font-size:19px;margin:0 0 8px}
+nav,.bar{display:flex;gap:16px;align-items:center;flex-wrap:wrap}nav strong{letter-spacing:3px}nav a:first-of-type{margin-left:auto}
+table{width:100%;white-space:nowrap;font-size:14px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:6px 11px;text-align:right;border-bottom:1px solid #e3edf7}th:first-child,td:first-child{text-align:left}
+th{background:#edf3f8;color:#415c7a;font-weight:500}tr:hover{background:#f0f8ff}
+button,select{border:1px solid #c9d7ea;font:inherit;color:#164575;background:white;padding:5px 10px;border-radius:7px;cursor:pointer}
+p{margin:8px 0;color:#47617b}.ok{background:#e0f4ef;color:#056c56}.miss{color:#a45232}#status{color:#046954}
+progress{width:100%;accent-color:#087c76}small{color:#496887}.scroll{overflow:auto;max-height:435px}
+
+:root{color-scheme:light}.images,.loss{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+figure{margin:0}figure img{width:100%;height:auto;display:block;margin:10px auto;border-radius:5px}
+.grid img{width:89%;image-rendering:pixelated}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;grid-column:span 2}
+h3{font-size:15px;margin:0 0 6px}a.primary{display:inline-block;background:#0859b6;color:white;border-radius:7px;padding:7px 15px}
+progress{height:14px}#queue{font-weight:600}#train{font-size:17px}svg{width:100%;max-height:140px}
+[hidden]{display:none!important}@media(max-width:760px){main{padding:10px}section{padding:14px}.images,.loss{display:block}.grid{gap:10px}.grid img{width:100%}h1{font-size:21px}}
+</style>
+<main><nav><strong>METIS</strong>Town15　/　扩展视野 <a href="http://127.0.0.1:32783/">整模训练与回放 ↗</a><a href="http://127.0.0.1:32780/">上一版回放 ↗</a></nav>
+<h1>MetisBEV · 扩展车道与 MetisMap 更新</h1>
+<div class="bar" id="links"><span id="loading">回放生成后会在这里显示</span></div>
+<section><div class="bar"><h2 id="queue">正在读取任务状态</h2><small id="stamp"></small></div>
+<p id="stage6" hidden></p><p id="prepare"></p><progress id="prep" max="1" value="0"></progress>
+<p id="train"></p><progress id="steps" max="1" value="0"></progress>
+<p id="sample"></p><small>CPU Docker　·　每 12 秒刷新　·　不限额选模，最多 60 轮　·　6 个隔离点沿用原排除规则</small>
+<div id="checkpoints" hidden></div>
+<div id="live"></div>
+</section>
+<section id="summary" hidden><div class="bar"><h2 id="metricName"></h2><a id="report">分阶段对照与逐帧回放 ›</a></div>
+<div id="metrics"></div><p id="why"></p></section>
+<section><h2>传感器输入 · 前 55 米，后 32 米，左右各 32 米</h2>
+<div class="images"><figure>前视相机<img src="front.jpg" alt="前视原图"><p>灰度取相机绿色通道，青色和橙色为两层高度的 LiDAR 回波。车身回波已剔除，55 米圆外的相机投影没有激光量程支持。</p></figure>
+<figure>四路相机与 LiDAR · 87 × 64 米
+<svg style="max-height:none;height:auto" viewBox="0 0 256 348"><image href="wide.png" width="256" height="348"/><rect x="64" y="108" width="128" height="144" fill="#1165ff" fill-opacity=".08" stroke="#4ae6ff" stroke-width="1.8"/><rect x="32" y="28" width="192" height="224" fill="none" stroke="#fdbc30" stroke-width="1.3" stroke-dasharray="5 4"/><circle cx="128" cy="220" r="220" fill="none" stroke="white" stroke-dasharray="2 5"/><g transform="translate(128 220.042) scale(.19884 .19717)"><g stroke-linejoin="round" stroke-linecap="round">
+ <path fill="#f9fcff" stroke="#142f45" stroke-width="2.8" d="M-18.6 53V-39Q-18.6-55-11-57.5Q0-59.7 11-57.5Q18.6-55 18.6-39V53Q18.6 58.6 13 58.6H-13Q-18.6 58.6-18.6 53Z"/>
+ <path fill="#b6cde0" d="M-17-37L-12-53Q0-56 12-53L17-37V52H-17Z"/>
+ <path fill="#f8fbff" d="M-13-39L-9-52Q0-54 9-52L13-39Z"/>
+ <path stroke="#152e46" stroke-width="2.5" fill="none" d="M-7-56H7M-17-34L-19-33M17-34L19-33"/>
+ <path stroke="#ffbe30" stroke-width="3.4" d="M-14-51L-11-54M14-51L11-54"/>
+ <path fill="#13334d" d="M-16-40Q0-45 16-40L17-24Q0-28-17-24Z M-17-21L-14-22V-8L-17-6Z M17-21L14-22V-8L17-6Z"/>
+ <path fill="#486e89" d="M-14-38Q-5-40 5-40L-5-28H-14Z"/>
+ <rect x="-13" y="-24" width="26" height="76" rx="4" fill="#fff"/>
+ <path stroke="#759ab0" stroke-width="1.5" d="M-11-10H11M-9-4V43M9-4V43M-4 12V43M4 12V43"/>
+ <path stroke="#296289" stroke-width="2" d="M-15 0V45M15 0V45"/>
+ <path stroke="#16364e" stroke-width="2.8" d="M-15 52H15M0 52V57"/>
+ <path stroke="#f03739" stroke-width="4.4" d="M-15 51V55M15 51V55"/>
+</g></g><circle fill="white" stroke="#142f45" stroke-width=".6" cx="128" cy="220" r=".95"/></svg></figure>
+<figure>青色为核心区，黄虚线为上轮范围
+<p>保持核心区的 256 × 256 原生高分辨率输入、DINOv3 融合和上轮修正权重。全域不限额版在开发集选模。训练对全部 44 × 32 × 12 个位置与方向打分，不按区域截取前几名。车道实例、连接、半米命中、选模均按前 28、后 8、左右各 16 米计分。</p>
+<p>新增 348 × 256 栅格，单格 25 厘米。候选分支按 2 米单元产生有向连接和独立车道片段，连续坐标通过回归得到。远区损失系数为核心的 0.1，内外区各自归一化。</p>
+<p id="counts"></p></figure></div></section>
+<section><h2>小样本 · 1,871 帧 × 2 轮</h2>
+<div id="pilot"></div><p>首个含有向接点的训练批次，各模块梯度范数如下。全量训练独立初始化。</p><div id="grad"></div></section></main>
+<script>
+const $=id=>document.getElementById(id),num=x=>x.toLocaleString('en-US'),pct=x=>(100*x).toFixed(2)+'%';
+async function get(k){try{const r=await fetch(k+'.json',{cache:'no-store'});if(r.ok)return await r.json()}catch(_){}}
+const table=(h,rows)=>'<div class="scroll"><table><thead><tr>'+h.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+const arms={focus:'上一版 · 仅输出核心区',live:'单帧候选',inside:'仅核心记忆',full:'全域定额对照',entry:'定额加边缘补线',spatial:'全域不限额'};
+function render(t){
+ const c=t.curves.slice();if(t.current)c.push({epoch:t.epoch+' · 进行中',loss:t.current});
+ const combine=v=>v[0]+v[1]+.45*v[2],loss=c.map(r=>[combine(r.loss),combine(r.loss.slice(3))]);
+ const graphs=['核心损失','远区损失（加权前）','总损失'].map((k,i)=>{
+  const v=loss.map(a=>i<2?a[i]:a[0]+.1*a[1]),lo=Math.min(...v),hi=Math.max(...v);
+  const points=v.map((n,j)=>[52+230*j/Math.max(1,v.length-1),92-75*(n-lo)/Math.max(.00001,hi-lo)]);
+  return '<figure><h3>'+k+'</h3><svg viewBox="0 0 300 110"><path d="M48 10V96H295" fill="none" stroke="#cddbea"/><text x="0" y="16" font-size="11">'+hi.toFixed(4)+'</text><text x="0" y="96" font-size="11">'+lo.toFixed(4)+'</text><g fill="'+['#125db7','#a75b16','#057e79'][i]+'"><polyline stroke="'+['#125db7','#a75b16','#057e79'][i]+'" fill="none" stroke-width="2" points="'+points.join(' ')+'"/>'+points.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="3"/>').join('')+'</g></svg></figure>'
+ }).join('');
+ return '<p>'+num(t.params)+' 个可训练参数，表格按帧数汇总。片段项系数 0.45。</p>'+(c.length>1?'<div class="loss">'+graphs+'</div>':'')+table(['轮次','核心检测','核心连接对','核心片段','远区检测','远区连接对','远区片段','加权远区占比'],c.map((r,i)=>[r.epoch,...r.loss.map(x=>x.toFixed(4)),pct(.1*loss[i][1]/(loss[i][0]+.1*loss[i][1]))]).reverse())
+}
+async function refresh(){
+ const [early,a,first,c,t,short,trial,ext,more,stats,final]=await Promise.all(['queue','prepare','train','sample','trial','complete','trial-ready','long','train-more','long-dev','long-ready'].map(get));
+ const q=ext||early,b=more||first,done=final||short;
+ $('stage6').hidden=!ext||!early;
+ $('stage6').textContent='前六轮对照　'+(early?.text||'');
+ if(stats){
+  $('checkpoints').hidden=false;
+  $('checkpoints').innerHTML='<h3>开发集 · 截至第 '+stats.epoch+' 轮，选中第 '+stats.best+' 轮</h3>'+
+   '<p>每 6 轮核对一次。满一秒占 60%，连续观测占 40%。从第 24 轮起，连续 3 次综合得分提高不超过 0.0001 即提前结束。当前连续 '+stats.stale+' 次。</p>'+
+   table(['轮次','连续车道 F1','半米命中','连接召回','已知误接','换号','满一秒召回','零命中窗','得分'],stats.rows.map(v=>[(v.epoch===stats.best?'✓ ':'')+v.epoch,pct(v.f1),num(v.half),pct(v.auto),num(v.fp),num(v.switches),pct(v.timed),v.miss,v.score.toFixed(6)]))
+ }
+ if(q){$('queue').textContent=q.text;$('queue').style.color=q.failed?'#a22':'#046954'}
+ for(const [id,r] of [['prepare',a],['train',b],['sample',c]])if(r)$(id).textContent=r.text;
+ if(a){$('prep').value=a.frames/a.total;$('counts').textContent='已生成远区监督 · '+num(a.counts[6])+' 个接点，'+num(a.counts[7])+' 段车道。'}
+ if(b){$('steps').value=(b.epoch-1+b.processed/b.frames)/b.epochs;$('live').innerHTML=render(b)}
+ $('stamp').textContent='最近进度 '+new Date(1000*Math.max(...[q,a,b,c].filter(Boolean).map(o=>o.updated))).toLocaleString();
+ if(t){$('pilot').innerHTML=render(t);$('grad').innerHTML=table(['投影特征','上下文','检测','方向','矢量解码'],[t.grad.map(x=>x.toFixed(5))])}
+ if(done||trial){
+ const path=final?'long/':done?'full/':'trial/',r=done||trial;
+ $('links').innerHTML='<a class="primary" href="'+path+'">'+(final?'打开续训回放':done?'打开前六轮回放':'打开小样本回放')+' →</a><a href="'+path+'?view=memory">地图记忆</a><a href="'+path+'?view=layers">来源叠加</a><a href="'+path+'?view=atlas">道路全图</a><a href="'+path+'?view=layers&tracks=roads&scope=core">道路与车道</a><a href="maps/Town15.xodr" download>下载 OpenDRIVE</a><a href="'+path+'?view=report">查看分阶段指标</a>'+(final&&short?'<a href="full/">前六轮对照</a>':'')+(done&&trial?'<a href="trial/">小样本回放</a>':'');
+
+ $('summary').hidden=false;$('metricName').textContent=(final?'续训':done?'前六轮':'小样本')+'路径组 · '+num(r.auto.focus.frames)+' 帧连续观测';$('report').href=path+'?view=report';
+ $('metrics').innerHTML=table(['模型','车道 F1','0.5 米命中','连接召回','已知误接','换号'],Object.keys(arms).filter(k=>r.auto[k]).map(k=>{let v=r.auto[k];return [arms[k],pct(v.f1),num(v.half),pct(v.successor_recall),v.fp_known,v.switches]}));
+ $('why').textContent=done?'路径组在本轮留出，曾参与上游拟合。':'仅检查数据链路与回放。全量权重单独训练，小样本结果不用于判断哪组更优。'
+ }}
+refresh();setInterval(refresh,12000)
+</script></html>

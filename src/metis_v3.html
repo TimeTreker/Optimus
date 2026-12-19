@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS · V3 训练与局部地图复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#172c40;font:14px/1.5 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+:root{--blue:#005acb;--mute:#54697e;--rule:#dce4eb;--green:#027560;--loss:#be3920}
+header{background:white;border-bottom:1px solid var(--rule)}header>div,main{max-width:1660px;padding:0 2.6vw;margin:auto}
+header>div,.row,nav,.controls,.legend,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header>div{min-height:64px;gap:24px}h1,h2,h3,p{margin:0}h1{font-size:17px;font-weight:600;color:var(--mute)}
+b.logo{color:#0a2541;font-size:21px;letter-spacing:2px;margin-right:12px}small,.muted{font-size:12px;color:var(--mute)}
+button,select{border:1px solid #cdd7e1;border-radius:7px;padding:7px 12px;background:#fff;color:#243e58;cursor:pointer;font:inherit}
+button:hover,select:hover{border-color:#4477bf;background:#f2f7fc}button:disabled{opacity:.5;cursor:default}button:focus-visible,select:focus-visible{outline:3px solid #8bc5ff}
+nav button{border:0;border-radius:0;padding:19px 8px;border-bottom:3px solid transparent}
+nav button.active{color:var(--blue);border-color:currentColor;font-weight:bold}
+.right{margin-left:auto}.panel,.board,.metrics{border:1px solid var(--rule);background:white;border-radius:12px;overflow:hidden}
+main{padding-bottom:40px}.row{margin:16px 0 12px}h2{font-size:18px}h3{font-size:15px}
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);padding:14px 0;margin-bottom:16px}
+.metrics>div{padding:0 19px;border-right:1px solid var(--rule)}.metrics>div:last-child{border:none}
+.value{font-size:23px;font-weight:650;letter-spacing:-.6px;margin-right:9px}.up,.down,.flat{font-size:13px;white-space:nowrap;font-weight:600}
+.up{color:var(--green)}.down{color:var(--loss)}.flat{color:var(--mute)}
+.controls{padding-bottom:11px;gap:8px}.controls button{padding:6px 10px}.controls select{padding:7px 9px}
+#gain{color:var(--green)}#loss{color:var(--loss)}.legend{font-size:12px;gap:15px;padding:10px 13px;border-top:1px solid var(--rule)}
+.legend label,.legend span{display:flex;align-items:center;gap:5px;cursor:pointer}.legend i{display:inline-block;width:19px;border-top:3px solid var(--c)}
+input{accent-color:var(--blue);cursor:pointer;margin:0}#grid{display:grid;grid-template-columns:1.02fr 1fr 1fr}
+.pane{padding:12px 14px 0;border-left:1px solid var(--rule);min-width:0}.pane:first-child{border:0}
+.pane h3{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;gap:5px}
+.pane h3 small{font-weight:450}#camera{width:100%;display:block;border-radius:6px;max-height:285px;object-fit:contain;background:#172c40}
+.map{width:100%;max-height:min(51vh,565px);display:block;background:#f8fbfd;border-radius:6px}
+.note{font-size:12px;color:var(--mute);padding:8px 0 10px;line-height:1.7}.side{font-size:12px;color:var(--mute);padding:6px 0 10px}
+#frameTable{width:100%;margin-top:4px}th,td{text-align:right;padding:6px 7px;border-bottom:1px solid #e8edf2;font-weight:450;white-space:nowrap}
+th{color:var(--mute);font-size:12px}td:first-child,th:first-child{text-align:left}table{border-collapse:collapse;width:100%;font-size:13px}
+#frameTable tr:last-child td{border:none}.actions{padding:12px 15px;border-top:1px solid var(--rule);flex-wrap:nowrap}.actions input{flex:1;min-width:50px}
+#play{background:#0b3560;border-color:#0b3560;color:white;min-width:74px}.tag{font-weight:600;font-size:12px;color:#19605a;background:#e5f4f0;border-radius:5px;padding:4px 9px}
+#status{margin:9px 0}.pad{padding:18px 22px;margin-top:16px}.pad p{font-size:13px;color:var(--mute);margin:9px 0}
+.chart{width:100%;max-height:280px;display:block}.scroll{overflow:auto}a{color:var(--blue)}
+#frame{white-space:nowrap}.chartwrap{display:grid;grid-template-columns:1fr 1fr;gap:22px}.chartwrap h3{margin-bottom:6px}
+#phase{max-width:210px}#index{max-width:220px}#loading{color:var(--loss)}#curveTable td{padding:6px 15px}
+[hidden]{display:none!important}@media(max-width:1060px){.metrics{grid-template-columns:repeat(3,1fr);row-gap:10px}.metrics>div{padding:0 12px}
+#grid{grid-template-columns:1fr 1fr}.cameraPane{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px}.cameraPane h3,.cameraPane p{grid-column:1/-1;margin:0}
+#camera{max-height:220px}.map{max-height:none}.chartwrap{display:block}header>div{gap:10px}.right{margin-left:0}}
+@media(max-width:680px){header>div{padding:8px 3%}nav button{padding:7px}h1{width:100%}.metrics{grid-template-columns:1fr 1fr}.value{font-size:19px}
+.cameraPane{display:block}.pane{padding:8px 4px 0}.pane h3{font-size:13px;display:block}.pane h3 small{display:block}.legend{gap:9px}.actions{gap:5px;flex-wrap:wrap;padding:8px}.actions button{padding:6px 9px}
+#scrub{order:-1;flex-basis:100%}.row{gap:7px}.controls button,.controls select{font-size:12px}button,select{padding:6px 9px}.pad{padding:12px}}
+@media(min-width:1061px) and (max-height:920px){
+ header>div{min-height:45px}nav button{padding:12px 8px}.row{margin:10px 0}.metrics{padding:9px 0;margin-bottom:10px}
+ .controls{padding-bottom:8px}.pane{padding-top:8px}.map{max-height:47vh}.legend{padding:8px 13px}.actions{padding:8px 13px}
+ #frameTable th,#frameTable td{padding:4px 6px}.note{padding:5px 0 7px}.side{padding:4px 0 7px}#camera{max-height:25vh}
+}
+</style>
+<header><div>
+<h1><b class="logo">METIS</b>Town15 · 局部建图</h1>
+<nav><button id="review" class="active">同帧回放</button><button id="report">训练与评测</button></nav>
+<span class="right tag">V3　累计 18 轮</span><span class="muted">只读实验　/　CPU</span>
+</div></header>
+<main>
+<p id="loading">正在加载计数与回放…</p>
+<div class="row"><select id="set" aria-label="数据集"><option value="held">路径留出复核　9,857 帧</option><option value="old">原训练集回放　5,000 帧</option></select>
+<select id="arm" aria-label="模型"><option value="full">V3 · 续训版</option><option value="window">V3 · 历史裁切</option><option value="priorWindow">V2 · 历史裁切</option><option value="dedup">V3 · 去重对照</option></select>
+<span id="summary" class="muted"></span><span class="muted right">连续观测全段　·　相对V2 变化　·　pp 为百分点</span></div>
+<div class="metrics" id="metrics"></div>
+<section id="viewer">
+<div class="controls">
+<select id="index" aria-label="路段"></select>
+<select id="phase" aria-label="输入场景"><option value="auto">连续观测</option><option value="30">遮挡试验 1</option><option value="60">遮挡试验 2</option></select>
+<button id="second">满 1 秒</button><button id="recover">恢复起点</button>
+<select id="focus" class="right" aria-label="筛选依据"><option value="1">半米命中</option><option value="0">1 米命中</option><option value="2">正确连接</option><option value="4">重复候选</option></select>
+<button id="gain">改善 ›</button><button id="loss">退步 ›</button><button id="sample">定位到 8122 帧</button>
+</div>
+<div class="board">
+<div id="grid">
+<div class="pane cameraPane"><h3>前视相机 <small id="frame"></small></h3>
+<img id="camera" alt="同步前视相机原图">
+<table id="frameTable"></table>
+<p class="note" id="section"></p></div>
+<div class="pane"><h3 id="leftTitle"></h3><svg id="left" viewBox="0 0 640 720" class="map"></svg><p id="leftText" class="side"></p></div>
+<div class="pane"><h3 id="rightTitle"></h3><svg id="right" viewBox="0 0 640 720" class="map"></svg><p id="rightText" class="side"></p></div>
+</div>
+<div class="legend">
+<span style="--c:#c64f14"><i></i>V2 中心线</span><span style="--c:#005fc7"><i></i>所选中心线</span>
+<label style="--c:#65728a"><input id="ref" type="checkbox" checked><i style="border-top-style:dashed"></i>参考中心线</label>
+<label style="--c:#00876b"><input id="border" type="checkbox" checked><i></i>参考车道边界</label>
+<label style="--c:#933ab4"><input id="edge" type="checkbox" checked><i></i>有向连接</label>
+<label style="--c:#b67702"><input id="sd" type="checkbox"><i></i>V1 道路先验</label>
+<label style="--c:#0089a7"><input id="side" type="checkbox"><i></i>V1 预测边界</label>
+<label><input id="id" type="checkbox">轨迹编号</label>
+</div>
+<div class="actions"><button id="prev" aria-label="上一帧">‹</button><button id="play">▶ 播放</button><button id="next" aria-label="下一帧">›</button>
+<input type="range" min="0" value="0" max="100" id="scrub" aria-label="帧进度"><span id="number"></span>
+<select id="speed" aria-label="速度"><option value="500">2 帧/秒</option><option value="200" selected>5 帧/秒</option><option value="100">10 帧/秒</option></select>
+</div></div><p id="status" class="muted"></p>
+</section>
+<section id="training" hidden>
+<div class="panel pad"><div class="chartwrap"><div><h3 id="lossTitle"></h3><div id="lossChart"></div></div><div><h3>验证集分项损失</h3><div id="partChart"></div></div></div></div>
+<div class="panel pad"><h3>选模与数据范围</h3>
+<p id="stageInfo"></p><p id="method"></p>
+<div class="scroll"><table id="curveTable"></table></div></div>
+<div class="panel pad" id="devPanel"><h3>选模集逐轮对照 · 9,598 帧</h3>
+<p>第 8 轮是开始续训前复现的 V2。下表在固定的 43 段选模录制上逐轮统计。权重仍按验证总损失选择，顶部指标来自所选版本的复核回放。</p>
+<div class="scroll"><table id="devTable"></table></div></div>
+</section>
+<div class="panel pad"><h3>按遮挡阶段对照</h3>
+<p>每行显示 V2 → 当前所选版本。裁切对照仅在全遮挡时处理越出窗口的历史线段。遮挡 20 帧，历史最长保留 1.5 秒。恢复的前 4 帧仅使用当时的传感器输入启动时序编码。半米与 1 米命中均按有向车道的 12 个有序点计算。</p>
+<div class="scroll"><table id="groupTable"></table></div></div>
+<div class="panel pad"><h3>全遮挡满 1 秒 · 训练与裁切分开比较</h3><div class="scroll"><table id="oneSecond"></table></div></div>
+<div class="panel pad"><h3>模型对照 · 连续观测</h3><div class="scroll"><table id="variants"></table></div>
+<p>续训版修正中心线，保留原候选和连接。连接命中变化源于车道匹配变化。裁切不外推未观测的线段。重复候选按距离最近且在 1 米内的同一参考车道多出的预测数统计。换号只统计相邻帧均命中的可关联车道。连接精确率仅覆盖两端均命中且关系已知的连接。</p>
+<p id="limits"></p><p id="intervals"></p></div>
+</main>
+<script>
+const $=id=>document.getElementById(id), fmt=n=>n==null?'—':n.toLocaleString('en-US'), pct=n=>n==null?'—':(n*100).toFixed(2)+'%';
+const groups={auto:'连续观测',blackout:'全遮挡',one_second:'满 1 秒',recovery:'恢复 16 帧',first6:'恢复 1–6 帧',last10:'恢复 7–16 帧'};
+const variants={full:'V3 续训版',window:'V3 历史裁切',priorWindow:'V2 历史裁切',dedup:'V3 去重对照'};
+const query=new URLSearchParams(location.search);
+let data,train,rows=[],i=0,timer=null,ticket=0,active='review',key='';
+const set=()=>$('set').value, arm=()=>$('arm').value, source=()=>data[set()], idx=()=>+$('index').value;
+const old=()=>set()==='old', base=()=>'V2 第 8 轮';
+function delta(n,positive=true,suffix=''){
+ const good=positive?n:-n;
+ return '<span class="'+(good>0?'up':good<0?'down':'flat')+'">'+(n>0?'+':'')+(suffix?n.toFixed(2):fmt(n))+suffix+'</span>'
+}
+function table(id,names,lines){
+ $(id).innerHTML='<thead><tr>'+names.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+lines.map(vals=>'<tr>'+vals.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody>'
+}
+function statistics(){
+ $('intervals').textContent=old()?'':data.ci?'以 22 条路径为单位配对重采样 10,000 次。V3 续训版相对 V2的 95% 区间，车道 F1 为 '+data.ci.f1.ci_pp.map(x=>x.toFixed(2)).join(' 至 ')+' 个百分点，连接召回为 '+data.ci.successor_recall.ci_pp.map(x=>x.toFixed(2)).join(' 至 ')+' 个百分点。':'';
+ const g=source().groups,a=g.auto.base,b=g.auto[arm()];
+ $('summary').textContent=base()+' → '+variants[arm()];
+ $('metrics').innerHTML=[['车道 F1','f1',1],['0.5 米命中','half'],['连接召回','successor_recall',1],['重复候选','repeated',0,1],['跨帧换号','switches',0,1]].map(([label,k,per,neg])=>{
+  const f=per?pct:fmt;
+  return '<div><div class="muted">'+label+'　·　原 '+f(a[k])+'</div><span class="value">'+f(b[k])+'</span>'+delta((b[k]-a[k])*(per?100:1),!neg,per?' pp':'')+'</div>'
+ }).join('');
+ table('groupTable',['场景','帧数','车道 F1','1 米命中','0.5 米命中','连接命中','连接召回'],Object.keys(groups).map(k=>{
+  const c=g[k].base,d=g[k][arm()];
+  return [groups[k],fmt(c.frames),...['f1','tp','half','true_edges','successor_recall'].map(s=>{
+   const f=s==='f1'||s.includes('recall')?pct:fmt;return f(c[s])+' → '+f(d[s])
+  })]
+ }));
+ const names={base:base(),...variants};
+ table('oneSecond',['版本','车道 F1','1 米命中','半米命中','连接命中','连接召回','预测车道数'],Object.keys(names).map(k=>{
+  const r=g.one_second[k];
+  return [names[k],pct(r.f1),fmt(r.tp),fmt(r.half),fmt(r.true_edges),pct(r.successor_recall),fmt(r.pred)]
+ }));
+ table('variants',['版本','车道 F1','车道命中','半米命中','连接命中','连接召回','连接精确率','重复候选','换号','身份保持率'],Object.keys(names).map(n=>{
+  const r=g.auto[n];
+  return r?[names[n],pct(r.f1),fmt(r.tp),fmt(r.half),fmt(r.true_edges),pct(r.successor_recall),pct(r.edge_precision),fmt(r.repeated),fmt(r.switches),pct(r.stable_rate)]:null
+ }).filter(Boolean));
+ $('limits').textContent=old()?'V1 在这批 50 段上训练过。两版均在同一批 V1 候选上复核，按训练集回放解读。同一原片的两次遮挡独立计数。':'22 条路径的 44 次录制未参与本轮拟合和选模。上游场景模型见过这些场景，不能视为全系统未见数据。新增专家录制已排除与保留路线高度重合的片段，同一城镇仍有共享路段。';
+}
+function training(){
+ document.querySelector('header .tag').textContent='V3　选用第 '+train.selected+' 轮 / 共 18 轮';
+ const cfg=train.config;
+ const records=data.epochs||[];
+ $('devPanel').hidden=!records.length;
+ table('devTable',['轮次','车道 F1','1 米命中','0.5 米命中','连接命中','连接召回','遮挡半米命中','恢复半米命中'],records.map(row=>{
+  const a=row.groups.auto;
+  return [row.epoch===train.selected?'✓ '+row.epoch:row.epoch,pct(a.f1),fmt(a.tp),fmt(a.half),fmt(a.true_edges),pct(a.successor_recall),fmt(row.groups.blackout.half),fmt(row.groups.recovery.half)]
+ }));
+ const continued=train.curve;
+
+ const curve=[...train.previous,...continued];
+
+ $('lossTitle').textContent='训练与验证损失 · 第 1–18 轮';
+ $('stageInfo').textContent='第 9 轮起增加 '+fmt(cfg.extra_info.routes)+' 段专家录制，沿用第 8 轮权重并重建优化器。验证集保持不变。'
+
+ function chart(dest,series){
+  const step=28.5,points=series.flatMap(s=>s[2]),lo=Math.floor(Math.min(...points)*20)/20,hi=Math.ceil(Math.max(...points)*20)/20;
+  let s='<svg viewBox="0 0 566 225" class="chart">';
+  for(let m=0;m<=4;m++){
+   const y=16+m*42;
+   s+='<path d="M48 '+y+'H548" stroke="#dbe4ed"/><text x="2" y="'+(y+4)+'" fill="#61728b" font-size="12">'+(hi-(hi-lo)*m/4).toFixed(2)+'</text>'
+  }
+  s+='<path d="M270 16V184" stroke="#8294a8" stroke-dasharray="4 4"/><text x="278" y="28" font-size="11" fill="#54697e">扩量续训</text>';
+  curve.forEach((r,k)=>s+='<text x="'+(53+k*step)+'" y="211" fill="#61728b" font-size="12">'+r.epoch+'</text>');
+  for(const [name,color,values] of series){
+   const p=values.map((v,k)=>[56+k*step,16+168*(hi-v)/(hi-lo)]);
+   s+='<polyline stroke="'+color+'" fill="none" stroke-width="2.6" points="'+p.map(t=>t.join(',')).join(' ')+'"/>';
+   s+=p.map(([x,y],k)=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="'+color+'"><title>'+name+' '+values[k].toFixed(5)+'</title></circle>').join('')
+  }
+  $(dest).innerHTML=s+'</svg>'+series.map(([n,c])=>'<b style="color:'+c+'">● '+n+'</b>　').join('')
+ }
+ const series=(name,c,k,j)=>[name,c,curve.map(r=>r[k][j])];
+ chart('lossChart',[series('训练','#0165bf','train',0),series('验证','#00846b','validation',0)]);
+ chart('partChart',['几何','存在性','重复','有向连接','先验质量'].map((n,j)=>series(n,['#005fc7','#00876b','#c05515','#833eb7','#8c6800'][j],'validation',j+1)));
+ $('method').textContent=fmt(cfg.normal[0])+' 个训练时刻，其中 '+fmt(cfg.normal[1])+' 个有候选。9,598 帧选模，9,857 帧复核。遮挡重放不计入新增数据。冻结 DINOv3、LiDAR 和空间融合，联合优化 '+fmt(cfg.params)+' 个参数。按新增 10 轮中最低验证损失选第 '+train.selected+' 轮。';
+ table('curveTable',['轮次','学习率','训练损失','验证损失','验证几何','验证连接','阶段累计秒数'],curve.map(r=>[r.epoch===train.selected?'✓ '+r.epoch:r.epoch+(r.epoch<=8?' · V2':' · V3'),r.lr.toFixed(6),r.train[0].toFixed(5),r.validation[0].toFixed(5),r.validation[1].toFixed(5),r.validation[4].toFixed(5),r.seconds]));
+}
+const xy=([x,y])=>[320+y*.2,560-x*.2];
+function map(id,g,row,state,color){
+ let s='';
+ for(let x=20;x<=640;x+=100)s+='<path d="M'+x+' 0v720" stroke="#dbe4ed" stroke-width="1.5"/>';
+ for(let y=60;y<=720;y+=100)s+='<path d="M0 '+y+'h640" stroke="#dbe4ed" stroke-width="1.5"/>';
+ const line=(p,c,w,dash='',op=1)=>'<polyline fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" opacity="'+op+'" stroke-dasharray="'+dash+'" points="'+p.map(v=>xy(v).map(Math.round).join(',')).join(' ')+'"/>';
+ const tip=(a,b,c,size=.95)=>{
+  const [x,y]=xy(b),[x0,y0]=xy(a);if(Math.hypot(x-x0,y-y0)<1)return '';
+  const angle=Math.atan2(y-y0,x-x0)*180/Math.PI;
+  return '<path fill="'+c+'" transform="translate('+x+' '+y+') rotate('+angle+') scale('+size+')" d="M4 0l-17 -8 3 8 -3 8Z"/>';
+ };
+ if($('sd').checked)for(const p of state.roads||[])s+=line(p,'#b67702',7,'16 8',.65);
+ if($('border').checked)for(const sides of row.sides)for(const p of sides)s+=line(p,'#00876b',2.8,'',.73);
+ if($('side').checked)for(const sides of g.sides||[])for(const p of sides||[])s+=line(p,'#0089a7',3,'6 8');
+ if($('ref').checked)for(const p of row.ref)s+=line(p,'#65728a',4.5,'9 9');
+ g.p.forEach((p,k)=>{
+  s+='<g><title>轨迹 '+g.ids[k]+(g.queries?' · 查询 '+g.queries[k]:'')+'</title>'+line(p,color,3.6,'',.87)+tip(p[6],p[7],color)+'</g>';
+ });
+ if($('edge').checked)for(const [a,b] of g.links){
+  const p=g.p[a],q=g.p[b];
+  s+=line([p[11],q[0]],'#933ab4',2.8,'6 4',.83)+tip(q[0],q[1],'#933ab4',.83)
+ }
+ if($('id').checked)g.p.forEach((p,k)=>{
+  const [x,y]=xy(p[3+(k%4)]);s+='<text x="'+(x+7)+'" y="'+y+'" fill="'+color+'" stroke="white" stroke-width="4" paint-order="stroke" font-size="19">'+g.ids[k]+'</text>'
+ });
+ s+='<g fill="#536a80" font-size="20"><text x="16" y="31">↑ 前方</text><text x="15" y="701">5 m / 格</text></g>';
+ s+='<path d="M320 528L302 578L320 569L338 578Z" fill="#152e46" stroke="white" stroke-width="3"/><circle cx="320" cy="560" r="4" fill="white"/>';
+ $(id).innerHTML=s
+}
+function cross(p){
+ for(let k=1;k<p.length;k++){
+  const [x,y]=p[k-1],[u,v]=p[k];
+  if(x*u<=0&&u!==x)return (y-x*(v-y)/(u-x))/100
+ }
+ return null
+}
+function draw(){
+ const r=rows[i];if(!r)return;
+ const phase=$('phase').value, branch=r.blocked[phase], state=branch||r, a=state.base,b=state[arm()];
+ const t=branch?i-Number(phase):-1, hidden=t>=0&&t<20;
+ const moment=hidden?'全遮挡 '+((t+1)*.1).toFixed(1)+' 秒':t>=20?'恢复第 '+(t-19)+' 帧':'连续观测';
+ $('frame').textContent='帧 '+r.frame+' · '+moment;
+ $('camera').src=r.image;
+ table('frameTable',['本帧',base(),variants[arm()].replace('对照',''),'差值'],['1 米命中','0.5 米命中','正确连接','预测车道','重复候选'].map((n,k)=>[n,a.counts[k],b.counts[k],k===3?b.counts[k]-a.counts[k]:delta(b.counts[k]-a.counts[k],k<4)]));
+ const edges=r.sides.map((p,j)=>[cross(r.ref[j]),...p.map(cross).sort((a,b)=>a-b)]).filter(([x,l,h])=>l!=null&&h!=null&&l<=0&&h>=0);
+ const section=edges.length?edges.map(([x,l,h])=>'左 '+(-l).toFixed(2)+' m，右 '+h.toFixed(2)+' m').join(' / '):'没有可判读的成对边界';
+ $('section').textContent=(hidden?'相机仅供对照，本帧未输入模型。':'')+'白点为自车原点，箭头指向车头。参考车道边界距原点为 '+section+'。彩色粗线表示车道中心。';
+ map('left',a,r,state,'#c64f14');map('right',b,r,state,'#005fc7');
+ for(const [side,g,title,c] of [['left',a,base(),'#b8430d'],['right',b,variants[arm()],'#005fc7']]){
+  $(side+'Title').innerHTML='<span style="color:'+c+'">'+title+'</span><small>'+g.p.length+' 条车道 · '+g.links.length+' 条连接</small>';
+  const near=g.p.map((p,k)=>[cross(p),g.queries?g.queries[k]:g.ids[k]]).filter(([x])=>x!=null&&Math.abs(x)<1.5);
+  $(side+'Text').textContent='自车横截面 ±1.5 m 内　'+(near.length?near.map(([x,id])=>(g.queries?'Q':'#')+id+'  '+x.toFixed(2)+' m').join(' · '):'无候选')
+ }
+ $('number').textContent=(i+1)+' / '+rows.length;$('scrub').value=i;
+ $('status').textContent=source().clips[idx()].route+'　·　'+moment+'　·　← → 逐帧，空格播放。'+(old()?'边界与道路先验来自原 V1 回放。':'复核集只展示存档中的中心线与参考边界。')+(phase!=='auto'&&!branch?' 当前在遮挡试验窗口外，显示正常流。':'');
+ $('loading').hidden=true;
+ const params=new URLSearchParams({set:set(),clip:idx(),at:i,arm:arm(),phase,view:active});
+ if(!timer)history.replaceState(null,'','?'+params)
+}
+function stop(){
+ clearInterval(timer);timer=null;$('play').textContent='▶ 播放'
+}
+function play(){
+ if(timer){stop();draw();return}
+ timer=setInterval(()=>step(1),+$('speed').value);$('play').textContent='Ⅱ 暂停'
+}
+function step(n){
+ if(!rows.length)return;
+ i=(i+n+rows.length)%rows.length;draw()
+}
+function tab(name){
+ stop();active=name;
+ for(const k of ['review','report'])$(k).classList.toggle('active',name===k);
+ $('viewer').hidden=name==='report';$('training').hidden=name!=='report';draw()
+}
+async function get(path){
+ const r=await fetch(path);if(!r.ok)throw new Error(path);return r.json()
+}
+function error(e){
+ $('loading').hidden=false;$('loading').textContent='无法加载数据，'+e.message
+}
+async function openClip(index,at=0){
+ stop();
+ const mark=++ticket,clips=source().clips;
+ index=Math.max(0,Math.min(clips.length-1,index||0));
+ $('index').value=index;
+ const clip=clips[index];
+ try{
+  if(key!==clip.name){
+   rows=[];key='';$('loading').textContent='正在加载 '+clip.route+' …';$('loading').hidden=false;
+   const arr=await get(clip.name+'.json');if(mark!==ticket)return;
+   rows=arr;key=clip.name;
+  }
+  $('scrub').max=rows.length-1;
+  i=Math.max(0,Math.min(rows.length-1,at||0));draw()
+ }catch(e){error(e)}
+}
+function events(sign){
+ const focus=+$('focus').value,phase=$('phase').value;
+ const all=source().clips.flatMap((clip,k)=>clip.events[arm()].filter(e=>e[1]===phase&&e[2+focus]*sign*(focus===4?-1:1)>0).map(e=>[k,e[0]]));
+ if(!all.length){$('status').textContent='当前场景与指标下没有符合条件的帧。';return}
+ const [k,where]=all.find(([k,j])=>k>idx()||k===idx()&&j>i)||all[0];
+ openClip(k,where)
+}
+function dataset(index=0,at=0,phase='auto'){
+ $('index').innerHTML=source().clips.map((c,k)=>'<option value="'+k+'">'+c.route+'</option>').join('');
+ for(const k of ['sd','side']){
+  $(k).disabled=!old();if(!old())$(k).checked=false
+ }
+ $('phase').options[2].disabled=!old();
+ $('phase').value=['30','60'].includes(phase)&&(phase!=='60'||old())?phase:'auto';
+ statistics();openClip(index,at)
+}
+function jump(n){
+ if($('phase').value==='auto')$('phase').value='30';
+ openClip(idx(),+$('phase').value+n)
+}
+async function init(){
+ [data,train]=await Promise.all([get('metrics.json'),get('training.json')]);
+ $('set').value=query.get('set')==='old'?'old':'held';
+ $('arm').value=['dedup','window','priorWindow'].includes(query.get('arm'))?query.get('arm'):'full';
+ $('set').onchange=()=>dataset();$('arm').onchange=()=>{statistics();draw()};
+ $('index').onchange=()=>openClip(idx(),+$('phase').value||0);
+ $('phase').onchange=()=>openClip(idx(),+$('phase').value||i);
+ $('sample').onclick=()=>{$('set').value='old';$('arm').value='full';dataset(0,70)};
+ $('second').onclick=()=>jump(9);$('recover').onclick=()=>jump(20);
+ $('gain').onclick=()=>events(1);$('loss').onclick=()=>events(-1);
+ $('scrub').oninput=()=>{stop();i=+$('scrub').value;draw()};
+ $('prev').onclick=()=>{stop();step(-1)};$('next').onclick=()=>{stop();step(1)};
+ $('play').onclick=play;$('speed').onchange=()=>{if(timer){stop();play()}};
+ for(const k of ['ref','edge','border','side','id','sd'])$(k).onchange=draw;
+ for(const k of ['review','report'])$(k).onclick=()=>tab(k);
+ document.onkeydown=e=>{
+  if(active!=='review'||['SELECT','INPUT','BUTTON'].includes(e.target.tagName))return;
+  if(['ArrowLeft','ArrowRight',' '].includes(e.key)){
+   e.preventDefault();if(e.key===' ')play();else{stop();step(e.key==='ArrowLeft'?-1:1)}
+  }
+ };
+ training();tab(query.get('view')==='report'?'report':'review');
+ const first=source().clips.map((c,k)=>[k,c.events[arm()].find(r=>r[1]==='auto'&&r[3]>0&&r[2]>=0&&r[4]>=0)]).find(e=>e[1]);
+ if(!query.has('clip')&&!query.has('at')&&first)dataset(first[0],first[1][0]);
+ else dataset(+query.get('clip'),+query.get('at'),query.get('phase'))
+}
+init().catch(error)
+</script>
+</html>

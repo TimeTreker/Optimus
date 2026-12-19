@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS · 俯视重建</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#253a50;--text:#e3edf7;--muted:#9ab1c9;--teal:#49e5c9}
+body{margin:0;background:#080f19;color:var(--text);font:14px/1.5 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+header,main,footer{max-width:1760px;margin:auto}
+a{color:var(--teal);text-decoration:none}a:hover{text-decoration:underline}
+header,.line,nav,footer,.tools,section{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{background:#0d1723;border-bottom:1px solid var(--line);gap:25px;padding:0 24px;min-height:56px}
+header strong{font-size:18px;letter-spacing:.14em}header svg{vertical-align:-3px}
+header b{color:var(--teal);padding:16px 2px 14px;border-bottom:2px solid}
+small,.muted{color:var(--muted);font-size:13px}.push{margin-left:auto}
+main{padding:14px 22px 108px}
+button,select{color:var(--text);border:1px solid #2c435b;border-radius:7px;background:#142234;padding:7px 11px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+button:hover,select:hover,.active{border-color:var(--teal);color:var(--teal)}
+.active{background:#163739}
+nav{gap:1px;background:#07111b;border:1px solid var(--line);border-radius:8px;padding:3px}
+nav button{background:transparent;padding:4px 10px;border:1px solid transparent;color:#afc4db}
+nav .active{border-color:transparent}
+#copy{color:var(--teal)}#list{max-width:100%}
+#status{padding:12px 0 10px;color:var(--muted);font-size:13px}
+#stamp{color:#a4ede1}#coords{color:#e2ebf7}#net{color:#8ae3ff}
+#tiles{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:11px}
+article,section,footer{background:#101d2c;border:1px solid var(--line);border-radius:11px;overflow:hidden}
+article h3{font-size:14px;margin:0;padding:11px 12px;border-bottom:1px solid var(--line);color:var(--accent);display:flex;align-items:center;gap:8px}
+article h3:before{content:"";width:7px;height:7px;background:var(--accent);border-radius:100%;box-shadow:0 0 12px var(--accent)}
+article h3 small{font-size:12px;font-weight:400;margin-left:auto}
+article canvas{width:100%;display:block;aspect-ratio:8 / 9;cursor:crosshair;touch-action:none;background:repeating-linear-gradient(135deg,#0a1622,#0a1622 5px,#0f1c2b 5px,#0f1c2b 6px)}
+article .info{padding:8px 12px;font-size:13px;border-top:1px solid var(--line);display:flex;gap:5px;justify-content:space-between;color:var(--muted);flex-wrap:wrap}
+article .info b{color:var(--text)}
+section{margin-top:13px;align-items:stretch;display:grid;gap:0;grid-template-columns:minmax(360px,1.07fr) minmax(270px,1fr)}
+section>div{padding:12px 17px}
+section>div+div{background:#0e1926;border-left:1px solid var(--line)}
+h2{font-size:14px;margin:0 0 7px}p{margin:4px 0;color:#b4c7dc;font-size:13px}
+#explain{color:#cbd9e9}#explain b{color:#65e5cd}
+.bar{display:grid;grid-template-columns:105px 1fr 61px 64px 65px;gap:8px;align-items:center;font-size:12px;height:20px}
+.bar span{text-align:right}.bar i{display:block;border-radius:3px;min-height:5px}
+.track{border-radius:3px;background:#243549}
+details{color:#a7bed7;padding:8px 2px;font-size:13px}summary{cursor:pointer;color:#9ce6db}
+footer{position:fixed;bottom:12px;left:22px;right:22px;z-index:4;box-shadow:0 0 22px #02070fcc;background:#101e2ef7;padding:11px 14px;flex-wrap:nowrap}
+footer input{flex:1;min-width:25px;accent-color:var(--teal);cursor:pointer}
+#play{background:var(--teal);color:#082128;font-weight:650;min-width:78px}
+[hidden]{display:none!important}
+@media(max-width:1250px){article h3{gap:4px;font-size:13px}article h3 small{display:none}.tools{gap:6px}}
+@media(max-width:1020px){#tiles{grid-template-columns:repeat(2,minmax(0,1fr))}section{grid-template-columns:1fr}section>div+div{border:0;border-top:1px solid var(--line)}.push{margin-left:0}header{padding:6px 12px;gap:12px}header b{padding:5px}}
+@media(max-width:680px){.desk{display:none}main{padding:10px 9px 100px}footer{gap:5px;left:6px;right:6px;padding:8px}button,select,nav button{padding:5px 6px;font-size:12px}#tiles{gap:6px}.bar{grid-template-columns:84px 1fr 50px 52px 42px;gap:4px}.tools{gap:5px}#play{min-width:50px}article h3{padding:8px}.line{gap:6px}section>div{padding:10px}}
+@media(min-width:1021px) and (max-width:1420px){.tools{gap:6px}.tools button,.tools select{padding:5px 7px;font-size:12px}}
+@media(min-width:1021px) and (max-height:990px){article canvas{width:min(100%,34vh);margin:auto}.bar{height:18px}section>div{padding:10px 16px}}
+</style>
+<header><strong><svg width="26" height="21" viewBox="0 0 28 22"><path d="M1 20 7 2h2l5 9 5-9h2l6 18M8 20l3-7 3 6 3-6 3 7" fill="none" stroke="#40e6cb" stroke-width="2.3"/></svg> METIS</strong><small>Town15</small><a id="raw" href="/">同帧传感器 ↗</a><b>俯视重建</b><a href="/#sd-town" class="desk">SD 审阅</a><a id="train" class="desk" href="/">训练与建图 ↗</a><small class="push" id="net">读取冻结检查点…</small></header>
+<main>
+<div class="tools">
+<select id="list" aria-label="重建片段"></select>
+<button id="worst" title="跳到压缩前后标线邻域边缘 F1 下降最大的开发帧">压缩退步</button>
+<button id="gain" title="跳到时序相对单帧梯度相关增益最大的开发帧">时序改善</button>
+<button id="drop" title="跳到时序相对单帧梯度相关损失最大的开发帧">时序退步</button>
+<nav class="push"><button id="four" class="active">压缩与时序</button><button id="dino">DINOv3 × LiDAR</button><button id="fusion">时序与地图</button><button id="mix">细节合并</button></nav>
+<nav><button id="rgb" class="active">原色</button><button id="error">误差</button></nav>
+<button id="reset">复位</button><button id="copy">复制链接</button>
+</div>
+<div class="line" id="status"><span id="stamp">正在读取重建报告…</span><span id="coords"></span><span class="push">↑ 车头朝上　·　36 × 32 m　·　斜纹为缺测　·　滚轮缩放，拖动平移</span></div>
+<div id="tiles"></div>
+<section>
+<div><h2>开发集汇总　<small id="summary"></small></h2><div id="bars"></div></div>
+<div><h2 id="caseHead">同帧差异</h2><p id="explain"></p><p id="method">边缘 F1 只衡量可见标线附近的图像细节。图像能够重建，不代表模型能正确判断车道方向或连接。</p>
+<p id="sample"></p><p><a href="/api/reconstruction" download="metis-reconstruction.json">导出逐帧指标 ↓</a>　<a id="strip" download>下载十图 PNG ↓</a></p></div>
+</section>
+<details><summary>参考图、遮罩与各阶段的计算方法</summary>
+<p>同帧四路 RGB 通过标定和 LiDAR 估计的地面高度投影。过滤车辆附近、缺少地面回波支持的区域以及投影到前景障碍之后的区域。遮挡判定为近似值，远处投影可能存在误差。所有图共用同一遮罩。</p>
+<p>原生特征在压缩卷积前提取。压缩后只读取该卷积的输出。单帧融合读取相机、LiDAR、原生细节及场景特征。时序融合加入历史特征和里程对齐，地图融合再引入历史支持与原 OSM 先验。初次融合另取 24 通道主特征及其与 12 通道细节的组合，两者均不含原生分支、历史或 SD 输入。细节合并对照在冻结特征上比较现有相加、仅相加后细节和等宽分通道读取。分通道是额外诊断，未部署到模型。九个轻量解码器独立训练，诊断副本始终冻结，主训练独立进行。</p>
+<p>开发集已有的中心标线、车道分隔线和边缘标线仅用于限定评分邻域。比较参考图与重建图的灰度梯度边缘，允许相差一格。梯度相关衡量方向和幅值的一致性。RGB 平均绝对误差按全部有效像素计算，范围 0–255，越低越好。数值无法单独归因于某一网络层。</p>
+<p id="sweep"></p>
+</details>
+</main>
+<footer><button id="prev" aria-label="上一帧">‹</button><button id="play">▶ 播放</button><button id="next" aria-label="下一帧">›</button><small id="offset" class="desk"></small><input type="range" id="frame" min="0" max="1" value="0" aria-label="重建帧"><span id="index"></span><select id="speed" aria-label="回放速度"><option value="2">2 帧/秒</option><option selected value="5">5 帧/秒</option><option value="10">10 帧/秒</option></select></footer>
+<script src="/reconstruction.js"></script></html>

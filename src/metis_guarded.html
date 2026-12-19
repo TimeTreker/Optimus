@@ -1,0 +1,170 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>METIS · 车道几何与点云配准</title>
+<link rel="stylesheet" href="/review.css">
+<style>
+#canvasGrid{grid-template-columns:1.04fr repeat(4,minmax(0,1fr))}
+#bench,#trio{grid-template-columns:repeat(4,minmax(0,1fr))}
+#bench .card{padding:10px 13px}
+#bench .metric{display:flex;gap:9px;justify-content:space-between;flex-wrap:wrap}
+#bench b{font-size:clamp(15px,1.18vw,24px)}
+#bench .metric div{flex-direction:column;gap:1px}
+#bench .qline{margin:6px 0}
+#canvasGrid .meta{padding:7px 10px}
+#canvasGrid .row,#bench h3{flex-wrap:wrap;gap:4px}
+#readout{margin:10px 0}
+#patches{margin-top:9px}
+#patches summary{cursor:pointer;color:#94e8e1}
+#patches .patchrow{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:12px}
+#patchImage{width:min(100%,410px);height:auto;border-radius:8px}
+#neighbors{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;max-width:240px}
+#neighbors span{border-radius:4px;display:grid;place-items:center;padding:13px 8px;min-width:66px}
+#description{max-width:540px;flex:1;min-width:220px}
+#cell{font-size:17px;color:var(--new)}
+#patches select{margin-right:8px}
+#patches p{margin:6px 0}
+#patches h3{padding:0}
+#patches .hint{color:#9fb7cb}
+#readout table{width:100%}
+#readout td,#readout th{padding:5px 12px}
+#readout .row{margin-bottom:9px;flex-wrap:wrap}
+.muted{color:var(--mute)}
+#trace{margin-left:6px}
+#legend .heatbar{height:8px;display:inline-block;width:53px;background:linear-gradient(90deg,#103143,#16d4ed);border-radius:2px}
+@media(max-width:1380px){
+ #bench .card{padding:8px}#canvasGrid h3{font-size:13px}
+ #bench .metric b{font-size:15px}
+ #canvasGrid .meta{font-size:11px}
+}
+@media(max-width:1120px){
+ #canvasGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #bench,#trio{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #bench .metric div{flex-direction:row;gap:5px}
+}
+@media(max-width:910px){#canvasGrid{grid-template-columns:1fr 1fr}}
+@media(max-width:730px){#bench,#trio{grid-template-columns:1fr}#bench .qline{display:none}#bench .metric{margin-top:3px}#canvasGrid .right{margin:0}#canvasGrid .meta{font-size:12px}#canvasGrid h3{padding:8px}#canvasGrid{gap:6px}#frameDelta{font-size:24px}#canvasGrid canvas{width:100%}}
+#align .pair{display:grid;grid-template-columns:minmax(240px,1.2fr) 1fr;gap:22px;margin-top:12px}
+#rawEdge{width:100%;height:auto;border-radius:6px}
+#align .row,#focusLane,.row.browse{gap:11px;flex-wrap:wrap}
+#align h3{padding:0}
+#align .summary{font-size:19px;color:var(--new);margin-top:13px}
+#align p,#audit p{margin:8px 0}
+#align{scroll-margin:20px}
+#align label{cursor:pointer}
+#overlayInfo{margin:8px auto}
+#focusLane{padding:10px 12px;margin-top:8px;display:flex;align-items:center;border-left:3px solid #ffbd6b}
+#focusLane[hidden]{display:none}
+#focusLane select{max-width:100%}
+#caseIndex{font-size:13px}
+#lossLabel{color:#ffce78}
+#sparseInfo{max-width:630px}
+#scope>.tools{margin-top:9px}
+#neighbors{max-width:225px}
+#edgesCard{margin-top:9px}
+@media(max-width:850px){#align .pair{grid-template-columns:1fr}#rawEdge{max-width:540px}#trace{margin-left:0}}
+#increments{padding:14px}
+#increments .panes{display:grid;grid-template-columns:repeat(3,minmax(130px,1fr)) minmax(290px,1.75fr);gap:18px;align-items:center}
+#increments h3{padding:0 0 10px}
+#increments canvas{width:100%;height:auto;border-radius:7px;background:#091622;display:block}
+#increments p{line-height:1.7;color:#abbed1;margin:7px 0}
+#increments .pill{color:#4ce7c7}
+#increments .row{flex-wrap:wrap;gap:7px}
+#increments .memo{font-size:18px;line-height:1.6;color:#e0edf6}
+#increments figure{margin:0}
+#increments figcaption{margin:0 0 8px}
+@media(max-width:960px){#increments .panes{grid-template-columns:repeat(3,1fr)}#diagnostic{grid-column:1/-1}}
+@media(max-width:650px){#increments .panes{gap:6px;font-size:11px}}
+</style>
+<header>
+<div class="row"><svg width="28" height="23" viewBox="0 0 28 22"><path d="M1 20 7 2h2l5 9 5-9h2l6 18M8 20l3-7 3 6 3-6 3 7" fill="none" stroke="#40e6cb" stroke-width="2.3"/></svg><h1>METIS</h1><small class="desk">Town15</small></div>
+<button id="replay">同帧回放</button><button id="result">开发集评测</button><button id="training">整模训练</button><button id="calibration">相机标定</button>
+<a class="desk" id="raw" href="http://127.0.0.1:32785/">传感器 ↗</a>
+<a class="desk" href="http://127.0.0.1:32790/">上一轮 ↗</a>
+<span class="right" id="live"></span></header>
+<div class="wrap"><div id="topinfo" class="row"><h2 id="title">车道几何与点云配准</h2><span id="badge" class="chip">读取进度</span><a id="download" class="right" href="/metrics.json" download hidden>导出配对报告 ↓</a></div>
+<div id="bench" class="cards"></div>
+<div id="waiting" class="card" hidden>回放将在首段完成后自动开放</div>
+<main id="screen" hidden>
+<div class="tools">
+<select id="clip" aria-label="录制片段"></select>
+<select id="scenario" aria-label="回放模式"><option value="compare">四组模型</option><option value="mapping">BEV 特征建图</option><option value="lost">90 条失配连接</option><option value="registration">前置配准对照</option></select>
+<select id="versus" aria-label="与本轮比较"><option value="context">对照上轮</option><option value="base">对照原版</option><option value="query">对照高分辨率查询</option><option value="without_read">关闭本轮读取</option></select>
+<select id="by" aria-label="跳转依据"><option value="true_edges">正确连接</option><option value="half">半米命中</option><option value="tp">命中车道</option></select>
+<button id="more" class="new">改善</button><button id="less" class="old">退步</button>
+<nav class="right"><button id="fused">地图融合</button><button id="direct">仅当前帧</button></nav>
+<button id="reset">复位</button><button id="copy">复制链接</button>
+</div>
+<div class="tools" style="margin-top:8px">
+<label><input id="reference" type="checkbox" checked>离线参考</label>
+<label><input id="lane" type="checkbox" checked>预测车道</label>
+<label><input id="join" type="checkbox" checked>有向连接</label>
+<label><input id="unknown" type="checkbox">待核连接</label>
+<label><input id="miss" type="checkbox" checked>漏接</label>
+<label><input id="heat" type="checkbox">记忆热图</label><select id="field" aria-label="地图读写"><option value="mass">读取</option><option value="writing">写入</option></select><select id="viewpoint" aria-label="读取热图视角"><option value="all">全部视角</option><option value="0">前视</option><option value="1">左视</option><option value="2">右视</option><option value="3">后视</option></select>
+<label><input id="van" type="checkbox" checked>自车</label>
+<small class="right" id="stamp"></small></div>
+<div class="card" id="focusLane" hidden><b id="lossLabel">失配连接</b><button id="prevLoss" aria-label="上一条">‹</button><select id="caseIndex" aria-label="选择丢失连接"></select><button id="nextLoss" aria-label="下一条">›</button><span id="why"></span></div>
+<div id="canvasGrid">
+<article id="cams" class="card"><h3 class="row">四路相机<a class="right" id="original" href="http://127.0.0.1:32785/">点云 ↗</a></h3><div class="poster"></div>
+<div id="inspect"><small id="sub">同帧参考</small><span id="frameDelta"></span><p id="detail"></p></div><div class="meta" id="counts"></div></article>
+</div>
+<div class="row" id="legend"><span class="swatch" style="--c:#a4b6c7">参考中心线</span><span class="swatch" style="--c:#54eba3">正确连接</span><span class="swatch" style="--c:#fc7089">已知误接</span><span class="swatch" style="--c:#e4aaff">漏接</span><span class="swatch" style="--c:#938ca9">待核连接</span><span class="heatbar"></span> <span id="hotLabel">历史读取 0 → 1</span><span id="hover" class="right">车头向上 · 每格 4 m · 滚轮缩放</span></div>
+<p id="note"></p>
+<section class="card" id="increments" hidden>
+<div class="row"><h3>本帧如何更新地图　<small id="poseFrame"></small></h3>
+<div class="row right"><select id="span" aria-label="定位误差区间"><option value="1">1 秒</option><option value="5">5 秒</option></select>
+<button id="betterPose">漂移减少</button><button id="worsePose">漂移增加</button></div></div>
+<div class="panes">
+<figure><figcaption style="color:#79baff">① 对齐后的历史支持</figcaption><canvas id="priorMap" width="512" height="576"></canvas></figure>
+<figure><figcaption style="color:#ffbd70">② 当前写入权重</figcaption><canvas id="writeMap" width="512" height="576"></canvas></figure>
+<figure><figcaption style="color:#5ce8d1">③ 新增特征强度</figcaption><canvas id="deltaMap" width="512" height="576"></canvas></figure>
+<div id="diagnostic"><div class="pill">正常里程计 · 特征配准</div><div class="memo" id="poseDecision"></div><p id="poseDetails"></p><p id="novel"></p><p id="poseError"></p>
+<p>每格约 1.13 × 1 m。蓝色表示上帧地图对当前格子的支持，橙色表示四路合计写入权重。绿色表示本帧观测与已对齐历史的加权差异，取 21 个通道的均方根并放大 6 倍。差异可能来自新内容、运动或对齐误差。</p></div></div>
+</section>
+<details id="patches" class="card box">
+<summary>点选 BEV 格子，查看相机采样和 3 × 3 历史邻域</summary>
+<div class="patchrow">
+<canvas id="patchImage" width="960" height="540" aria-label="相机图像特征采样位置"></canvas>
+<div id="neighbors" aria-label="对应的九格历史注意力"></div>
+<div id="description">
+<select id="patchArm" aria-label="查看哪一个模型"><option value="guarded">本轮几何保护</option><option value="context">上轮共享版</option></select>
+<span id="patchCam"></span>
+<p id="cell"></p><p id="reading"></p>
+<p class="hint">图像上的黄色标记是双线性采样点，细框标出参与插值的特征格。九格上方是车头方向，中格与当前查询同位置。数字为量化后的注意力权重。</p>
+</div></div></details>
+<details id="align" class="card box">
+<summary>把 LiDAR 深度边缘投到相机，检查配准前后位置</summary>
+<div class="row browse" id="overlayInfo"><select id="sensor" aria-label="相机"><option value="0">前视</option><option value="1">左视</option><option value="2">右视</option><option value="3">后视</option></select>
+<select id="bias" aria-label="固定安装偏差"><option value="1">持续偏航 ±1°</option><option value="2">持续反向 ∓1°</option><option value="0">录制参数</option></select>
+<select id="bank" aria-label="配准证据来源"><option value="combined">局部子图</option><option value="readings">单帧点云</option></select>
+<label class="old"><input id="coarse" type="checkbox" checked>输入位置</label><label class="new"><input id="refined" type="checkbox" checked>配准后</label>
+<span id="opticalFrame" class="right"></span></div>
+<div class="pair"><canvas width="960" height="540" id="rawEdge" aria-label="原始图像与深度边缘"></canvas>
+<div id="sparseInfo"><h3>偏航建议</h3><div class="summary" id="yawChange"></div><p id="support"></p><p id="basis"></p>
+<p>橙色圆圈标出输入投影，青色点来自本帧，紫色点来自局部子图。这里用同一扫描线上的前景深度突变估计轮廓，每一束光之间仍有位置误差。无充分支持时两处重合。</p>
+<div class="row"><button id="rare">极稀疏</button><button id="effective">修正有效</button><button id="worse">修正退步</button><button id="false">无扰动误改</button><button id="rescue">补足稀疏帧</button></div></div></div>
+<div class="scroll" id="orientation"></div></details>
+<div id="readout" class="box card">
+<div class="row"><h3>历史特征配准 · 单帧偏航角　<small>单位 °</small></h3><select id="condition" aria-label="输入标定条件"><option value="1">偏航 ±1°</option><option value="0">标定无扰动</option><option value="2">综合扰动</option></select><small id="trace" class="right"></small></div>
+<div class="scroll" id="yawTable"></div>
+<p>固定历史，只改变当前帧的输入标定。此处单独测量相机查询历史地图得到的建议。点云与图像的前置配准在上方独立检查。</p></div>
+<details><summary>如何读图和对照</summary>
+<p>保留同帧四路图像上下文，各相机分别查询同一份历史地图。青色热图来自相机读取权重，金色热图显示各路当前图像和 LiDAR 对本帧写入的贡献。上轮未记录逐路写入。权重不等于置信度。</p>
+<p>失配复核按参考连接逐条列出。高亮的黄色车道是历史读取造成失配的参考端点，几何距离取 12 个有序点的平均值。前置配准对照固定整模权重，四列依次是录制输入、持续偏航误差、单帧点云配准、局部子图配准。配准在图像注入 BEV 前完成，各列独立维护历史。</p>
+<p>地图融合含历史与既有导航先验。当前实测分支不读取历史与地图。灰色虚线是评分用的参考中心线，不输入模型。漏接包括端点车道未配对的情况。待核连接包含端点无法配对或没有已知标注的连接，默认可通过图层开关查看。浅色中心线表示未在 1 米内配对的预测。</p>
+</details>
+</main>
+<section id="eval" hidden>
+<div id="reviewTables"></div><div id="audit"></div><div class="card box"><h3>逐段复核</h3><div class="scroll" id="caseList"></div></div>
+</section>
+<section id="optics" hidden><div id="calTables"></div></section>
+<section id="fit" hidden>
+<div class="cards" id="trio"></div>
+<div class="box card"><h3>几何保护 · 整模批次损失　<small>最近 200 次更新</small></h3><canvas id="charts"></canvas></div>
+<div id="validation"></div>
+<div class="box card"><h3>比较范围</h3>
+<p>高分辨率查询版、上轮共享版和本轮几何保护版均从第 54,784 步开始，使用同一批 256 个训练窗口、8 段、2,024 帧。原版沿既有轨迹到第 55,040 步，四份评测副本固定在同一步数。</p>
+<p>相机 DINOv3、LiDAR、原生细节、历史读取与写入、车道几何和有向连接共同优化。点云前置配准采用独立几何估计，未反向传播。43 段开发集只用于评测。</p>
+<p id="clock"></p></div></section>
+</div>
+<footer hidden><button id="back" aria-label="上一帧">‹</button><button id="play">▶ 播放</button><button id="next" aria-label="下一帧">›</button><small id="sec" class="desk"></small><input id="slider" type="range" min="0" max="1" value="0" aria-label="帧序号"><small id="count"></small><select id="speed" aria-label="速度"><option value="2">2 帧/秒</option><option value="5" selected>5 帧/秒</option><option value="10">10 帧/秒</option></select></footer>
+<script src="/van.js"></script><script src="/camera.js"></script><script src="/guarded.js"></script><script src="/query.js"></script></html>

@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="1300" viewBox="0 0 1440 1300" role="img" aria-labelledby="title desc" lang="zh-CN">
-  <title id="title">Optimus 目标架构与 METIS 端到端驾驶模型</title>
-  <desc id="desc">MetisBEV 同时读取对齐的历史融合地图、当前局部观测和 SD 道路先验。MetisMap 结合三路输入和共享场景表示更新局部地图，供当前轨迹解码及下一帧编码使用。定位服务先预测位姿，再用独立观测校正后续周期。导航意图单独进入轨迹解码器。控制仲裁在模型外执行。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="1570" viewBox="0 0 1440 1570" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">Optimus 目标架构与 METIS 四秒局部规划</title>
+  <desc id="desc">METIS 内的 MetisBEV 融合本帧交通要素感知及车道候选、历史地图和 SD 道路先验。MetisMap 更新局部地图记忆，供本帧轨迹解码和下一帧编码使用。外部定位服务异步校正。导航服务将任务路线单独送入轨迹解码器。解码器联合使用局部车道拓扑、当前占用、可行驶空闲空间、交通约束和车辆状态，按半秒间隔读取八层未来占用，输出四秒轨迹与速度。当前实验仅预测一秒后的占用。</desc>
   <defs>
     <style>
       text {font-family:"Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei","PingFang SC",sans-serif;fill:#132c45;font-size:28px;font-weight:700;text-anchor:middle}
@@ -11,6 +11,11 @@
       .line, .later, .bridge {fill:none;stroke-linejoin:round;stroke-linecap:round;stroke-width:3.2;stroke:#247ad4;marker-end:url(#arrow)}
       .later {stroke:#d9661d;marker-end:url(#back)}
       .bridge {stroke:#fff;stroke-width:13;marker-end:none}
+      .route {stroke:#7343a7;marker-end:url(#routeEnd)}
+      .cue {fill:#68369d;font-size:23px;font-weight:500}
+      .small {font-size:21px;font-weight:500;fill:#465f78}
+      .card {stroke:#c7d9ea;stroke-width:1.8;fill:#f8fbff}
+      .tick {font-size:21px;fill:#194a77;font-weight:600}
       .icon {fill:#fff;stroke:#59748e;stroke-width:1;stroke-linejoin:round;stroke-linecap:round}
       .blue {fill:none;stroke:#2177d5;stroke-width:1.7}
       .grid {stroke:#ccdae8;stroke-width:.7;fill:none}
@@ -22,6 +27,9 @@
     </marker>
     <marker id="back" markerUnits="userSpaceOnUse" markerWidth="23" markerHeight="23" refX="19" refY="11" orient="auto">
       <path d="M3 2L19 11 3 20" stroke="#d9661d" stroke-width="3.2" stroke-linejoin="round" fill="none"/>
+    </marker>
+    <marker id="routeEnd" markerUnits="userSpaceOnUse" markerWidth="23" markerHeight="23" refX="19" refY="11" orient="auto">
+      <path d="M3 2L19 11 3 20" stroke="#7343a7" stroke-width="3.2" stroke-linejoin="round" fill="none"/>
     </marker>
     <g id="plate">
       <path d="M0 48H79L81 51H2ZM79 0L81 3V51L79 48Z" fill="#d4e3f2"/>
@@ -120,13 +128,26 @@
       <rect x="7" y="-34" width="15" height="34" rx="3" fill="#dce8f6"/>
       <circle cx="14.5" cy="-27" r="3.2" fill="#e67a2f"/><circle cx="14.5" cy="-17" r="3.2"/><circle cx="14.5" cy="-7" r="3.2"/>
     </g>
-    <g id="object" stroke="#2177d5">
-      <path d="M0 0V-8H9V0Z" fill="#e4f1ff"/><path d="M9 0V-8L6 -13V-5Z" fill="#96bfe9"/><path d="M0 -8L-3 -13H6L9 -8Z"/>
+    <!-- Separate spatial outputs in the same ego frame. -->
+    <g id="physical" class="icon" transform="matrix(1 .25 -.55 .68 -26 -26)">
+      <use xlink:href="#plate" fill="#f4f8fc"/><path d="M0 0H30V10H20V30H10V40H0Z" fill="#bdcbdc" stroke="none"/>
+      <use xlink:href="#grid"/>
+      <path d="M40 20H60V30H40ZM60 0H70V10H60ZM20 30H30V40H20Z" fill="#dc674d" stroke="#af4b39"/>
+      <path d="M50 20V30" stroke="#fff" opacity=".9"/>
     </g>
-    <g id="dynamic" class="icon" transform="matrix(1 .25 -.55 .68 -26 -26)">
-      <use xlink:href="#plate"/><use xlink:href="#road"/>
-      <path d="M3 40C21 16 31 23 34 3" class="blue" stroke-dasharray="2 3"/>
-      <use xlink:href="#object" x="42" y="16"/><use xlink:href="#object" x="24" y="30"/><use xlink:href="#object" x="62" y="32"/>
+    <g id="free" class="icon" transform="matrix(1 .25 -.55 .68 -26 -26)">
+      <use xlink:href="#plate" fill="#eaf1f7"/>
+      <path d="M10 48V30H20V20H30V10H40V0H70V10H60V20H50V30H40V40H30V48Z" fill="#95dfce" stroke="none"/>
+      <use xlink:href="#grid"/>
+      <path d="M10 47V30H20V20H30V10H40V1M70 1V10H60V20H50V30H40V40H30V47" stroke="#007e73" fill="none" stroke-width="1.8"/>
+    </g>
+    <g id="forecast" class="icon" transform="matrix(1 .25 -.55 .68 -23 -33)">
+      <use xlink:href="#plate" y="21" fill="#d8e6f9"/>
+      <use xlink:href="#plate" y="14" fill="#e5effc"/>
+      <use xlink:href="#plate" y="7" fill="#eff5ff"/>
+      <use xlink:href="#plate"/><use xlink:href="#grid"/>
+      <path d="M20 40L30 30L50 20L60 10" stroke="#bf523c" stroke-width="2" stroke-dasharray="2 3" fill="none"/>
+      <g stroke="#b24a35" fill="#ea896c"><rect x="15" y="35" width="10" height="10" opacity=".4"/><rect x="30" y="24" width="10" height="10" opacity=".7"/><rect x="55" y="5" width="10" height="10"/></g>
     </g>
     <g id="trajectory" class="icon" transform="matrix(1 .25 -.55 .68 -26 -26)">
       <use xlink:href="#plate"/><use xlink:href="#grid"/>
@@ -135,11 +156,12 @@
       <g class="dot"><circle cx="7" cy="39" r="2.4"/><circle cx="23" cy="33" r="2.4"/><circle cx="35" cy="20" r="2.4"/><circle cx="49" cy="11" r="2.4"/></g>
     </g>
   </defs>
-  <rect width="1440" height="1300" fill="#fff"/>
+  <rect width="1440" height="1570" fill="#fff"/>
   <text x="35" y="57" style="font-size:39px;text-anchor:start">Optimus</text>
   <text x="360" y="56" class="sub" style="font-size:29px">系统目标架构</text>
-  <path class="line" d="M903 47H974"/><text x="1050" y="56" class="sub">本帧数据</text>
-  <path class="later" d="M1154 47H1225"/><text x="1312" y="56" class="sub">跨帧反馈</text>
+  <path class="line" d="M657 47H717"/><text x="797" y="56" class="sub">本帧数据</text>
+  <path class="line route" d="M912 47H972"/><text x="1052" y="56" class="sub">任务路线</text>
+  <path class="later" d="M1170 47H1230"/><text x="1310" y="56" class="sub">跨帧反馈</text>
   <path d="M35 81H1405" stroke="#d9e4ef" stroke-width="2"/>
   <!-- Services outside the learned model -->
   <use xlink:href="#camera" x="151" y="127"/>
@@ -152,10 +174,10 @@
   <text x="1173" y="138">导航服务</text>
   <text class="sub" x="1150" y="176">SD 路网 · 配送任务</text>
   <path class="line" d="M829 127H972"/>
-  <path class="line" d="M1266 127H1394Q1412 127 1412 145V959Q1412 977 1394 977H1260"/>
-  <text class="note" transform="translate(1400 583) rotate(-90)">路线意图 · 任务阶段</text>
+  <path id="route-to-planning" class="line route" d="M1266 127H1394Q1412 127 1412 145V1270Q1412 1288 1394 1288H1302"/>
+  <text class="cue" transform="translate(1397 750) rotate(-90)">导航地图选定的路线 · 目标分支 · 任务阶段</text>
   <!-- One end-to-end model boundary -->
-  <rect x="25" y="244" width="1340" height="928" rx="43" fill="none" stroke="#3687df" stroke-linecap="round" stroke-dasharray="1 14" stroke-width="5.2"/>
+  <rect x="25" y="244" width="1340" height="1158" rx="43" fill="none" stroke="#3687df" stroke-linecap="round" stroke-dasharray="1 14" stroke-width="5.2"/>
   <rect x="505" y="218" width="396" height="53" fill="#fff"/>
   <text class="name" x="583" y="255">METIS</text>
   <text x="772" y="254">端到端驾驶模型</text>
@@ -163,31 +185,31 @@
   <path class="line" d="M260 193V275"/>
   <path class="line" d="M381 347H587"/>
   <path class="line" d="M836 192V199Q836 214 851 214H1135Q1150 214 1150 229V277"/>
-  <text class="note" x="998" y="204">按预测位姿裁剪</text>
+  <text class="note" x="960" y="204" style="font-size:21px">按预测位姿裁剪</text>
   <path class="later" d="M589 322H492Q477 322 477 307V225Q477 210 492 210H557Q574 210 574 193"/>
   <text class="note next" x="373" y="228">后续周期校正</text>
-  <text class="note next" x="543" y="306">证据视图</text>
+  <text class="note next" x="543" y="306">独立支持</text>
   <use xlink:href="#spatial" transform="translate(260 345) scale(1.52)"/>
   <use xlink:href="#evidence" transform="translate(700 348) scale(1.73)"/>
   <use xlink:href="#sd" transform="translate(1150 348) scale(1.73)"/>
   <text x="260" y="432">共享传感器编码</text>
   <text x="260" y="469" class="sub">DINOv3 · 点云 · 空间对齐</text>
-  <text x="700" y="432">当前局部地图与拓扑 Eₜ</text>
-  <text x="700" y="469" class="sub">独立观测 · 逐点与逐边支持</text>
+  <text x="700" y="432">本帧交通要素感知 Zₜ</text>
+  <text x="700" y="469" class="sub">标线 · 路缘 · 灯位 · 可见性</text>
   <text x="1150" y="432">SD 道路先验 Sₜ</text>
   <text x="1150" y="469" class="sub">粗几何 · 有向连接 · 质量</text>
   <!-- Common map inputs, separate continuous feature path -->
   <path class="line" d="M143 346H80Q64 346 64 362V706Q64 722 80 722H148"/>
   <text class="note" transform="translate(53 537) rotate(-90)">当前与历史特征</text>
   <rect x="104" y="513" width="320" height="91" rx="20" fill="#fff7ef" stroke="#e7ad7a" stroke-width="2"/>
-  <text x="264" y="550" class="next">历史融合地图 Hₜ</text>
-  <text x="264" y="584" class="sub">相对里程计对齐</text>
+  <text x="264" y="546" class="next">历史融合地图 Hₜ</text>
+  <text x="264" y="587" class="sub">相对里程计对齐</text>
   <path class="line" d="M700 480V510"/>
   <path class="line" d="M1150 480V510"/>
   <path class="line" d="M426 559H477"/>
   <rect x="481" y="513" width="837" height="91" rx="20" fill="#f0f7ff" stroke="#9bc2ec" stroke-width="2"/>
-  <text x="899" y="550" style="fill:#115da7">三路地图输入</text>
-  <text x="899" y="584" class="sub">历史融合地图 + 当前局部观测 + SD 先验</text>
+  <text x="899" y="546" style="fill:#115da7">本帧信息 Eₜ · 历史地图 Hₜ · SD 先验 Sₜ</text>
+  <text x="899" y="587" class="sub">Eₜ 保留感知证据 Zₜ，另列车道与连接候选 Qₜ</text>
   <path class="line" d="M562 606V612Q562 626 548 626H274Q260 626 260 640V649"/>
   <path class="line" d="M1150 606V649"/>
   <!-- Encoding and a single update of the map -->
@@ -196,43 +218,91 @@
   <use xlink:href="#fusion" transform="translate(1150 717) scale(1.74)"/>
   <path class="line" d="M379 719H584"/>
   <path class="line" d="M817 719H1033"/>
-  <text x="925" y="699" class="note">更新地图</text>
+  <text x="925" y="699" class="note">跨帧关联与融合</text>
   <text x="260" y="805" class="name">MetisBEV</text>
   <text x="260" y="842" class="sub">时序编码 · 按区域加权</text>
   <text x="700" y="805">共享场景表示 Fₜ</text>
-  <text x="700" y="842" class="sub">连续特征与车道向量</text>
-  <text x="1150" y="805" class="name">MetisMap</text>
-  <text x="1150" y="842" class="sub">实时建图 · 几何、拓扑、语义、动态</text>
+  <text x="700" y="842" class="sub">连续特征 · 候选几何与拓扑</text>
+  <text x="1150" y="805" class="name" style="font-size:30px">MetisMap · 在线建图</text>
+  <text x="1150" y="842" class="sub">稳定身份 · 有向连接 · 来源与时效</text>
   <!-- Map reuse belongs to a later frame only. -->
   <path class="bridge" d="M119 736V709"/>
   <path class="later" d="M1060 856V864Q1060 881 1043 881H136Q119 881 119 864V609"/>
   <rect x="297" y="860" width="301" height="39" rx="9" fill="#fff"/>
   <text class="note next" x="447" y="889">下一帧读取融合地图 Mₜ</text>
-  <!-- Current trajectory reads both continuous features and the updated map. -->
-  <path class="bridge" d="M628 858V895M700 858V900M774 858V895"/>
-  <path class="line" d="M628 855V886Q628 902 612 902H276Q260 902 260 918V922"/>
-  <path class="line" d="M700 855V922"/>
-  <path class="line" d="M774 855V886Q774 902 790 902H905Q921 902 921 918V936Q921 952 937 952H1035"/>
-  <path class="line" d="M1150 855V922"/>
-  <text class="note" x="1253" y="897">本帧地图 Mₜ</text>
-  <use xlink:href="#rules" transform="translate(260 982) scale(1.47)"/>
-  <use xlink:href="#dynamic" transform="translate(700 982) scale(1.5)"/>
-  <use xlink:href="#trajectory" transform="translate(1150 982) scale(1.5)"/>
-  <path class="line" d="M812 995H1035"/>
-  <text x="260" y="1065">交通约束与分隔线</text>
-  <text class="sub" x="260" y="1101">灯态与适用车道 · 虚拟线独立</text>
-  <text x="700" y="1065">动态场景输出</text>
-  <text class="sub" x="700" y="1101">空闲 · 占用 · 运动预测</text>
-  <text x="1150" y="1065">轨迹解码器</text>
-  <text class="sub" x="1150" y="1101">局部轨迹 · 速度 · 有效期</text>
-  <path class="line" d="M260 1111V1121Q260 1137 276 1137H1048Q1064 1137 1064 1121V1111"/>
-  <text x="690" y="1131" class="note">当前通行约束</text>
-  <!-- Vehicle and execution interfaces -->
-  <use xlink:href="#speed" x="143" y="1238"/>
-  <text x="274" y="1247">车辆状态</text>
-  <path class="line" d="M370 1236H1116Q1132 1236 1132 1220V1111"/>
-  <text x="732" y="1219" class="note">车速 · 转角 · 车辆参数</text>
-  <path class="line" d="M1230 1111V1194"/>
-  <use xlink:href="#wheel" x="1230" y="1230"/>
-  <text x="1230" y="1285">控制仲裁与执行</text>
+  <!-- Shared features feed the scene heads and the trajectory decoder directly. -->
+  <path class="bridge" d="M700 858V900"/>
+  <path class="line" style="marker-end:none" d="M700 854V915M239 915H1139"/>
+  <path id="features-to-planning" class="line" d="M239 915H72Q57 915 57 930V1198Q57 1214 73 1214H93"/>
+  <text class="note" transform="translate(82 1056) rotate(-90)">共享特征 Fₜ</text>
+  <path id="map-to-planning" class="line" d="M1211 857V883Q1211 899 1227 899H1314Q1330 899 1330 915V1198Q1330 1214 1314 1214H1298"/>
+  <text class="note" transform="translate(1315 1056) rotate(-90)">本帧融合地图 Mₜ</text>
+  <g fill="#247ad4">
+    <circle cx="700" cy="915" r="5"/><circle cx="239" cy="915" r="5"/><circle cx="539" cy="915" r="5"/><circle cx="839" cy="915" r="5"/>
+  </g>
+  <g id="scene-heads">
+    <g id="rules-input" transform="translate(239 0)">
+      <path class="line" d="M0 915V945"/>
+      <rect class="card" x="-141" y="949" width="282" height="167" rx="19"/>
+      <use xlink:href="#rules" transform="translate(0 991) scale(1.04)"/>
+      <text y="1067">交通约束与分隔线</text>
+      <text y="1100" class="small">适用车道 · 虚拟线独立</text>
+      <path class="line" d="M0 1118V1162"/>
+    </g>
+    <g id="physical-input" transform="translate(539 0)">
+      <path class="line" d="M0 915V945"/>
+      <rect class="card" x="-141" y="949" width="282" height="167" rx="19"/>
+      <use xlink:href="#physical" transform="translate(0 991) scale(1.04)"/>
+      <text y="1067">当前占用栅格</text>
+      <text y="1100" class="small">占用 · 物理空闲 · 未知</text>
+      <path class="line" d="M0 1118V1162"/>
+    </g>
+    <g id="free-input" transform="translate(839 0)">
+      <path class="line" d="M0 915V945"/>
+      <rect class="card" x="-141" y="949" width="282" height="167" rx="19"/>
+      <use xlink:href="#free" transform="translate(0 991) scale(1.04)"/>
+      <text y="1067">可行驶空闲空间</text>
+      <text y="1100" class="small">可行驶路面与观测支持</text>
+      <path class="line" d="M0 1118V1162"/>
+    </g>
+    <g id="forecast-input" transform="translate(1139 0)">
+      <path class="line" d="M0 915V945"/>
+      <rect class="card" x="-141" y="949" width="282" height="167" rx="19"/>
+      <use xlink:href="#forecast" transform="translate(0 991) scale(1.04)"/>
+      <text y="1067">未来占用预测</text>
+      <text y="1100" class="small">每 0.5 秒一层 · 共 8 层</text>
+      <path class="line" d="M0 1118V1162"/>
+    </g>
+  </g>
+  <!-- The route is a task condition. It never changes sensor evidence. -->
+  <g id="planning">
+    <rect x="96" y="1166" width="1199" height="193" rx="23" fill="#edf6ff" stroke="#679fdc" stroke-width="2.6"/>
+    <use xlink:href="#trajectory" transform="translate(208 1259) scale(1.5)"/>
+    <text x="435" y="1241" class="name">规划与轨迹解码</text>
+    <text x="435" y="1288" class="sub">4 秒轨迹 · 速度 · 有效期</text>
+    <path d="M607 1195V1330" stroke="#b1cfe9" stroke-width="2"/>
+    <text x="953" y="1215" style="font-size:26px">按导航路线与局部拓扑选择车道</text>
+    <text x="953" y="1254" class="sub">用可行驶空间约束轨迹，逐时检查占用风险</text>
+    <path d="M666 1292H1240" stroke="#79a8dc" stroke-width="4" stroke-linecap="round"/>
+    <g id="forecast-times">
+      <g transform="translate(666 1292)"><circle r="7" fill="#1c70c5" stroke="white" stroke-width="2"/><text class="tick" y="38">0.5 s</text></g>
+      <g transform="translate(748 1292)"><circle r="7" fill="#1c70c5" stroke="white" stroke-width="2"/><text class="tick" y="38">1 s</text></g>
+      <g transform="translate(830 1292)"><circle r="7" fill="#1c70c5" stroke="white" stroke-width="2"/><text class="tick" y="38">1.5 s</text></g>
+      <g transform="translate(912 1292)"><circle r="7" fill="#1c70c5" stroke="white" stroke-width="2"/><text class="tick" y="38">2 s</text></g>
+      <g transform="translate(994 1292)"><circle r="7" fill="#1c70c5" stroke="white" stroke-width="2"/><text class="tick" y="38">2.5 s</text></g>
+      <g transform="translate(1076 1292)"><circle r="7" fill="#1c70c5" stroke="white" stroke-width="2"/><text class="tick" y="38">3 s</text></g>
+      <g transform="translate(1158 1292)"><circle r="7" fill="#1c70c5" stroke="white" stroke-width="2"/><text class="tick" y="38">3.5 s</text></g>
+      <g transform="translate(1240 1292)"><circle r="7" fill="#1c70c5" stroke="white" stroke-width="2"/><text class="tick" y="38">4 s</text></g>
+    </g>
+  </g>
+  <!-- Execution stays outside the model. -->
+  <use xlink:href="#speed" x="143" y="1464"/>
+  <text x="274" y="1473">车辆状态</text>
+  <path class="line" d="M682 1464H764Q780 1464 780 1448V1363"/>
+  <text x="512" y="1472" class="note">车速 · 转角 · 车辆尺寸</text>
+  <path class="line" d="M924 1363V1450Q924 1466 940 1466H1031"/>
+  <use xlink:href="#wheel" x="1091" y="1466"/>
+  <text x="1262" y="1474">控制仲裁与执行</text>
+  <path d="M35 1510H1405" stroke="#d9e4ef" stroke-width="2"/>
+  <text x="720" y="1550" class="sub">目标覆盖未来 4 秒。现有场景模型只预测第 1 秒的占用，规划接入待完成。</text>
 </svg>

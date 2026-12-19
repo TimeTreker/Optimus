@@ -225,7 +225,7 @@ class MetisBEV(nn.Module):
         return parameters.flatten(0, 1)
 
     def encode_spatial_bev(self, rgb, lidar, *, return_detail=False, camera_calibration=None,
-                           calibration_target=None):
+                           calibration_target=None, view_features=None):
         spatial_input = lidar
         detail = None
         calibration_loss = None
@@ -235,7 +235,7 @@ class MetisBEV(nn.Module):
             if self.camera_lift:
                 top, detail, calibration_loss = self.camera_lift(
                     images,self.encode_camera_images(images),spatial_input,views,return_detail,
-                    camera_calibration,calibration_target)
+                    camera_calibration,calibration_target,**({'view_features':view_features} if view_features is not None else {}))
             else:
                 encoded = self.image(images)
                 grid = self.image.projection_grid(self.projection) if self.image_encoder_config else self.projection

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS · 原生网格联合训练</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.65 system-ui,sans-serif;color:#142d46;background:#f2f6fa;margin:0}
+main{max-width:1240px;padding:22px;margin:auto}section{padding:20px 24px;margin:16px 0;border:1px solid #d9e2ed;background:white;border-radius:14px;overflow:auto}
+b{color:#075bbe}a{color:#075bbe;text-decoration:none}a:hover{text-decoration:underline}h1{font-size:26px;margin:12px 0}h2{font-size:19px;margin:0 0 8px}
+nav,.bar{display:flex;gap:16px;align-items:center;flex-wrap:wrap}nav strong{letter-spacing:3px}nav a:first-of-type{margin-left:auto}
+table{width:100%;white-space:nowrap;font-size:14px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:6px 11px;text-align:right;border-bottom:1px solid #e3edf7}th:first-child,td:first-child{text-align:left}
+th{background:#edf3f8;color:#415c7a;font-weight:500}tr:hover{background:#f0f8ff}
+button,select{border:1px solid #c9d7ea;font:inherit;color:#164575;background:white;padding:5px 10px;border-radius:7px;cursor:pointer}
+p{margin:8px 0;color:#47617b}.ok{background:#e0f4ef;color:#056c56}.miss{color:#a45232}#status{color:#046954}
+progress{width:100%;accent-color:#087c76}small{color:#496887}.scroll{overflow:auto;max-height:435px}
+
+:root{color-scheme:light}.images,.loss{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+figure{margin:0}figure img{width:100%;height:auto;display:block;margin:10px auto;border-radius:5px}
+.grid img{width:89%;image-rendering:pixelated}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;grid-column:span 2}
+h3{font-size:15px;margin:0 0 6px}a.primary{display:inline-block;background:#0859b6;color:white;border-radius:7px;padding:7px 15px}
+progress{height:14px}#queue{font-weight:600}#train{font-size:17px}svg{width:100%;max-height:140px}
+[hidden]{display:none!important}@media(max-width:760px){main{padding:10px}section{padding:14px}.images,.loss{display:block}.grid{gap:10px}.grid img{width:100%}h1{font-size:21px}}
+</style>
+<main><nav><strong>METIS</strong>Town15　/　原生细节网格 <a href="http://127.0.0.1:32778/">上轮 V7 回放 ↗</a></nav>
+<h1>MetisBEV 与车道输出头联合训练</h1>
+<div class="bar" id="links"><span id="loading">回放生成后会在这里显示</span></div>
+<section><div class="bar"><h2 id="queue">正在读取任务状态</h2><small id="stamp"></small></div>
+<p id="prepare"></p><progress id="prep" max="1" value="0"></progress>
+<p id="train"></p><progress id="steps" max="1" value="0"></progress>
+<p id="sample"></p><small>CPU Docker　·　每 12 秒刷新　·　两档同序、同初始化，各 8 轮　·　6 个隔离点沿用原排除规则</small>
+<div id="live"></div>
+</section>
+<section id="summary" hidden><div class="bar"><h2 id="metricName"></h2><a id="report">分阶段对照与逐帧回放 ›</a></div>
+<div id="metrics"></div><p id="why"></p></section>
+<section><h2>原生输入核对　·　同一时刻，固定 36 × 32 米</h2>
+<div class="images"><figure>前视相机　·　四路中的一路<img src="raw.jpg" alt="前视原图"><p>在回放中，白点标出自车原点。视野向前 28 米、向后 8 米，左右各 16 米。两档独立投影相机并按实际落点分配 LiDAR。</p>
+<p>右图为网络输入示意，灰度表示相机绿色通道，青色与橙色表示低位和高位回波。黑色可能是投影盲区。投影不保证路面可见。</p></figure>
+<div class="grid"><figure>128 × 128　·　28.1 × 25 cm<img src="grid-128.png" alt="128 原生投影"></figure><figure>256 × 256　·　14.1 × 12.5 cm<img src="grid-256.png" alt="256 原生投影"></figure></div></div>
+<p>冻结 DINOv3 和已有相机到 BEV 融合，保留原始候选和独立虚拟分隔线。联合训练细节网格上的 3×3 卷积、里程计对齐后的时序融合、上下文融合和有向车道头。两档都用中心及左右采样点，逐点输出几何修正，另输出车道置信度与连接分数。候选数受原有车道提议限制。</p></section>
+<section id="extent" hidden><h2>视野边缘和内部 · V7-H 历史对照</h2><p id="speed"></p><div id="border"></div><p>在路径组按有向连接的起点车道末端和后继车道首端分类。任一接点离边界不超过 2 米就计入最近的边缘，每条连接只计一次。网格以外没有参考连接，表中差异不能单独证明扩大范围会提高召回。<a href="field-of-view.json">原始分组计数</a></p></section>
+<section><h2>小样本训练　·　1,871 帧，单独初始化</h2><div id="pilot"></div>
+<p>梯度范数取首个含已知连接的批次。训练损失只用于检查优化过程，比较精度与召回请看同帧评测。</p><div id="grad"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),num=x=>x.toLocaleString('en-US'),pct=x=>(100*x).toFixed(2)+'%';
+async function get(k){try{const r=await fetch(k+'.json',{cache:'no-store'});if(r.ok)return await r.json()}catch(_){}}
+const table=(h,rows)=>'<div class="scroll"><table><thead><tr>'+h.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+const keys=['几何','置信度','有向连接'];
+function render(t){
+ if(!t)return '';
+ const c=t.curves.slice();if(t.current)c.push({epoch:t.epoch+' · 进行中',loss:t.current});
+ const graphs=keys.map((k,i)=>{
+ const v=c.flatMap(r=>Object.values(r.loss).map(a=>a[i])),lo=0,hi=Math.max(.05,Math.ceil(20*Math.max(...v))/20);
+ const lines=['128','256'].map((s,j)=>{const p=c.map((r,l)=>[46+242*l/Math.max(1,c.length-1),94-80*(r.loss[s][i]-lo)/Math.max(.00001,hi-lo)]);
+ return '<g fill="'+(j?'#0760bc':'#c64f14')+'"><polyline stroke="'+(j?'#0760bc':'#c64f14')+'" fill="none" stroke-width="2" points="'+p.join(' ')+'"/>'+p.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="3"/>').join('')+'</g>'}).join('');
+ return '<figure><h3>'+k+'损失</h3><svg viewBox="0 0 300 106"><path d="M46 10V96H295" fill="none" stroke="#cddbea"/><text x="1" y="16" font-size="11" fill="#536a80">'+hi.toFixed(2)+'</text><text x="22" y="96" font-size="11" fill="#536a80">0</text>'+lines+'</svg></figure>'}).join('');
+ return '<p><span style="color:#c64f14">● 128</span>　<b>● 256</b>　·　新增 MetisBEV 参数 '+num(t.params[0])+'，车道头参数 '+num(t.params[1])+'</p>'+(c.length>1?'<div class="loss">'+graphs+'</div>':'')+table(['轮次',...['128','256'].flatMap(s=>keys.map(k=>s+' '+k))],c.map(r=>[r.epoch,...Object.values(r.loss).flat().map(x=>x.toFixed(5))]))
+}
+async function refresh(){
+ const [q,a,b,c,t,done,trial,g]=await Promise.all(['queue','prepare','train','sample','trial','complete','trial-ready','guard-ready'].map(get));
+ if(q){$('queue').textContent=q.text;$('queue').style.color=q.failed?'#a22':'#046954'}
+ for(const [id,r] of [['prepare',a],['train',b],['sample',c]])if(r)$(id).textContent=r.text;
+ if(a)$('prep').value=a.frames/a.total;
+ if(b){$('steps').value=(b.epoch-1+b.processed/b.frames)/b.epochs;$('live').innerHTML=render(b)}
+ $('stamp').textContent='最近进度 '+new Date(1000*Math.max(...[q,a,b,c].filter(Boolean).map(o=>o.updated))).toLocaleString();
+ if(t){$('pilot').innerHTML=render(t);$('grad').innerHTML=table(['网格','传感器卷积','时序','上下文','融合','几何','逐点','置信度','有向连接'],Object.entries(t.grad).map(([n,row])=>[n,...row.map(x=>x.toFixed(5))]))}
+ if(done||trial){
+ const path=done?'full/':'trial/',r=done||trial;
+ $('links').innerHTML='<a class="primary" href="'+path+'">'+(done?'打开全量回放':'打开小样本回放')+' →</a><a href="'+path+'?view=report">查看分阶段指标</a>'+(done&&trial?'<a href="trial/">小样本回放</a>':'');
+ if(g)$('links').innerHTML+='<a href="guard/">身份保护对照 ›</a>';
+ $('summary').hidden=false;$('metricName').textContent=(done?'完整':'小样本')+'路径组 · '+num(r.auto.v7h.frames)+' 帧连续观测';$('report').href=path+'?view=report';
+ $('metrics').innerHTML=table(['模型','车道 F1','0.5 米命中','连接召回','已知误接','换号'],['v7h','n128','n256',...(g?['s128','s256']:[])].map((k,i)=>{let v=(i<3?r:g).auto[k];return [['V7-H','128 × 128','256 × 256','保护 128','保护 256'][i],pct(v.f1),num(v.half),pct(v.successor_recall),v.fp_known,v.switches]}));
+ $('why').textContent=done?'路径组在本轮留出，曾参与上游拟合。':'仅检查数据链路与回放。全量权重单独训练，小样本结果不用于判断哪档更优。'
+ }}
+get('field-of-view').then(f=>{
+ if(!f?.connections)return;
+ const v=Math.max(f.scale.quantiles[4],f.expert.quantiles[4]);
+ $('speed').textContent='训练集 '+num(f.scale.transitions+f.expert.transitions)+' 个有效相邻间隔，里程计最高约 '+v.toFixed(2)+' 米/秒。按此速度直行 4 秒约 '+(4*v).toFixed(1)+' 米，距前向边界还有 '+(28-4*v).toFixed(1)+' 米。';
+ const rows=Object.entries({inner:'内部',front:'前沿',lateral:'左右边缘',rear:'后沿'}).map(([k,n])=>[n,...['auto','timed'].flatMap(t=>{let c=f.connections[t],h=c[k+'_hits'];return [num(h)+' / '+num(c[k]),c[k]?pct(h/c[k]):'—']})]);
+ $('border').innerHTML=table(['连接位置','连续观测 · 命中 / 参考','连接召回','遮挡满一秒 · 命中 / 参考','连接召回'],rows);
+ $('extent').hidden=false
+});
+refresh();setInterval(refresh,12000)
+</script></html>

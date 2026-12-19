@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS · 传感器与地图联调</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080f19;color:#dce9f6;font:14px/1.45 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums;--edge:#263b50;--teal:#4ce0be;--soft:#99b1c8}
+main,header,footer{max-width:1720px;margin:auto}a{color:var(--teal);text-decoration:none}
+header,.line,footer,.keys,.metrics,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{padding:0 24px;height:57px;gap:26px;border-bottom:1px solid var(--edge);background:#0d1723}
+header strong{font-size:18px;letter-spacing:.14em}
+header b{height:100%;color:var(--teal);padding:17px 4px 0;border-bottom:2px solid}
+small,.quiet{color:var(--soft);font-size:13px}.push{margin-left:auto}
+main{padding:14px 22px 94px}.line{margin-bottom:12px;gap:12px}.keys{gap:6px}
+button,select,label{color:#dce9f6;border:1px solid #2c435b;border-radius:7px;padding:7px 11px;background:#142234;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+button:hover,select:hover,label:hover,.active{border-color:var(--teal);color:var(--teal)}
+.active{background:#163739}input{accent-color:var(--teal)}label input{vertical-align:-2px;margin:0 6px 0 0}
+label{border-color:transparent;background:transparent;padding:5px 6px}
+.stage{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:12px}
+section,footer{border:1px solid var(--edge);border-radius:12px;overflow:hidden;background:#101d2c}
+nav{height:51px;padding:0 13px;border-bottom:1px solid var(--edge);gap:6px}
+nav button{border:0;padding:5px 11px;background:transparent}
+.cams{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;background:#091320}
+.camera{position:relative;overflow:hidden;border-radius:5px;cursor:zoom-in;outline-offset:-2px}
+.camera canvas{display:block;aspect-ratio:16/9;width:100%}.camera span{position:absolute;left:10px;top:10px;background:#081523dd;font-size:13px;padding:2px 8px;border-radius:4px}
+.cams.zoom{grid-template-columns:repeat(3,1fr)}.zoom .main{grid-column:1/-1;grid-row:1;cursor:zoom-out}
+.zoom .main canvas{max-height:56vh;object-fit:contain;background:#060c14}
+.zoom .camera:not(.main){grid-row:2;max-height:14vh}.zoom .camera:not(.main) canvas{max-height:14vh;object-fit:contain}
+.zoom .camera:not(.main) span{font-size:12px;top:4px;left:4px}
+#lidar{width:100%;aspect-ratio:8/9;display:block;cursor:crosshair;touch-action:none}
+.metrics{gap:0;padding:18px 0 16px;justify-content:space-around;border-top:1px solid var(--edge)}
+.metrics div{width:25%;padding-left:3%;border-right:1px solid var(--edge)}.metrics div:last-child{border:0}
+.metrics strong{display:block;font-weight:550;font-size:23px}
+.note{font-size:13px;color:#a9bfd3;padding:10px 14px;background:#122234;border-top:1px solid var(--edge)}
+#notice{font-size:13px;color:var(--soft);margin-top:12px;line-height:1.7}
+footer{position:fixed;bottom:12px;left:22px;right:22px;z-index:3;box-shadow:0 0 28px #02070f99;background:#101e2ef7;padding:11px 14px;flex-wrap:nowrap}
+footer input{flex:1;min-width:25px;cursor:pointer}#play{background:var(--teal);color:#082128;font-weight:650;min-width:80px}
+#raw{touch-action:none;user-select:none}#status{color:var(--teal)}.foot{font-size:13px;color:#a3b7ce}
+@media(max-width:1050px){.stage{grid-template-columns:1fr}.point{width:100%}#lidar{height:70vh;object-fit:contain}header{gap:12px}.camera span{font-size:12px}.metrics strong{font-size:18px}}
+@media(max-width:720px){header{padding:0 10px;gap:14px}main{padding:10px 9px 92px}.push{margin-left:0}header small,.foot,#speed{display:none}.keys{gap:1px}.line{gap:5px}button,select,label{padding:6px 7px}nav{gap:4px;height:auto;min-height:45px;padding:6px}nav button{padding:4px 7px}.metrics small{font-size:11px}.metrics strong{font-size:15px}.cams{padding:4px;gap:3px}.camera span{left:4px;top:4px}footer{left:6px;right:6px;bottom:5px;gap:5px;padding:8px}#play{min-width:60px}#lidar{height:auto}}
+
+#maps{margin-top:20px;scroll-margin-top:10px}
+.maps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.maps section{display:flex;flex-direction:column}.maps .note{flex:1}
+.maps nav{height:auto;min-height:48px;padding:7px 12px}
+.maps nav select{padding:3px 5px;font-size:12px}
+.plot{position:relative;background:#091521}
+.plot svg{display:block;width:100%;cursor:crosshair;touch-action:pan-y}
+#maps .sub{margin:10px 0;font-size:13px}
+#readout{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:14px}
+#readout small{display:block;font-size:12px;margin-bottom:5px}
+#pinLabel{color:var(--teal)}
+#clearPin:disabled{color:#687f94;cursor:default}
+#maps .probeCard nav{height:auto;min-height:42px}
+#mapJump{white-space:nowrap}#desk{color:var(--teal)}
+#workspace>*{min-width:0}
+@media(min-width:1170px){
+ .desk #workspace{display:grid;grid-template-columns:32% minmax(0,1fr);gap:14px;align-items:start}
+ .desk .stage{grid-template-columns:100%;gap:10px}
+ .desk #maps{margin:0}.desk .maps{gap:9px}.desk .maptools{gap:5px;min-height:37px}
+ .desk #views{height:43px}.desk #views button{padding:3px 6px}
+ .desk #tag,.desk .stage .note,.desk .metrics{display:none}
+ .desk #lidar{max-height:34vh;object-fit:contain;background:#081522}
+ .desk .point nav{height:44px}.desk .maps .note{font-size:12px;padding:8px 10px}
+ .desk .maps nav{padding:6px 9px}.desk .maps nav small{font-size:12px}
+ .desk #mapJump{display:none}.desk #readout{padding:10px 13px;gap:9px}
+ .desk #readout>div{font-size:13px}.desk .maptools label{font-size:12px;padding:4px}
+}
+@media(max-width:1169px){#desk{display:none}.maps nav{gap:4px}}
+@media(max-width:830px){.maps{grid-template-columns:1fr}#readout{grid-template-columns:repeat(2,1fr);font-size:12px}.maps nav small{margin-left:auto}#dense,#mapJump{display:none}header{height:auto;min-height:56px}header b{padding:0}}
+</style>
+<header><strong><svg width="26" height="21" viewBox="0 0 28 22" style="vertical-align:-3px"><path d="M1 20 7 2h2l5 9 5-9h2l6 18M8 20l3-7 3 6 3-6 3 7" fill="none" stroke="#40e6cb" stroke-width="2.3"/></svg> METIS</strong>
+<small>Town15</small><b>传感器与地图</b><button id="desk">同屏联调</button><a id="library" hidden>开发者回放 ↗</a><a id="back" href="./">训练与建图 ↗</a><small class="push" id="status">载入同帧传感器…</small></header>
+<main>
+<div class="line"><select id="source" aria-label="选择模型快照"><option value="live">最近一次抽样</option><option value="51840">固定 · 第 51,840 次更新</option></select>
+<div class="keys" id="options"></div><button class="push" id="raw">按住看原图</button></div>
+<div id="workspace"><div class="stage">
+<section><nav id="views"><strong>同帧相机</strong><button class="active" data-view="all">四路</button>
+<button data-view="front">前视</button><button data-view="left">左视</button><button data-view="right">右视</button><button data-view="rear">后视</button><small class="push" id="tag"></small></nav>
+<div class="cams" id="cams"></div>
+<div class="metrics" id="counts"></div>
+<div class="note">点选画面放大。金线表示路面预测边界，亮色段邻近模型判为地面的格子，淡色段缺少这项支持。粉色表示地面交通要素。</div></section>
+<section class="point"><nav><strong>LiDAR · 俯视</strong><small>↑ 前 28 m　5 m / 格</small><small class="push" id="pointCount"></small></nav>
+<canvas width="800" height="900" id="lidar"></canvas>
+<div class="note" id="probe">移动到点云上，查看对应相机位置。白点高于估计地面，蓝灰点靠近地面。</div></section></div>
+<div id="maps">
+<div class="line maptools"><strong>地图联调</strong>
+<select id="extent" aria-label="地图范围"><option value="core">核心区 36 × 32 m</option><option value="wide">全域 87 × 64 m</option></select>
+<label style="color:#ffc063"><input id="sdCells" type="checkbox">先验输入格</label>
+<label style="color:#cea5ff"><input id="trail" type="checkbox" checked>上一帧对齐</label>
+<label style="color:#ff9bca"><input id="edges" type="checkbox" checked>有向连接</label>
+<label style="color:#ffe899"><input id="divider" type="checkbox">虚拟分隔线</label>
+<small class="push" id="mStamp"></small></div>
+<div class="maps">
+<section><nav><strong style="color:#ffbf63">SD 地图</strong><small class="push" id="roadCount"></small></nav>
+<div class="plot"><svg id="priorMap" aria-label="SD 道路先验" viewBox="0 0 640 720"></svg></div>
+<div class="note">金线为导航道路，虚线为道路连接。位置按里程计和 GNSS 平滑显示，输入格保留原位。</div></section>
+<section><nav><strong style="color:#cba1ff">历史记忆</strong><small class="push" id="historyCount"></small></nav>
+<div class="plot"><svg id="memoryMap" aria-label="写入当前观测之前的历史支持" viewBox="0 0 640 720"></svg></div>
+<div class="note">紫色格为本帧写入前的历史支持。浅紫线为上一帧单帧候选，经里程计对齐，仅供复核。</div></section>
+<section><nav><strong style="color:#56dfff">当前输出</strong><select id="output" aria-label="选择地图输出"><option value="fused">融合</option><option value="direct">单帧</option><option value="both">叠加</option></select><small class="push" id="outCount"></small></nav>
+<div class="plot"><svg id="outputMap" aria-label="当前车道与有向连接" viewBox="0 0 640 720"></svg></div>
+<div class="note" id="outNote"></div></section></div>
+<div class="line sub"><small id="limits">↑ 前 28 m　后 8 m　左右各 16 m　·　5 m / 格</small>
+<a class="push" href="http://127.0.0.1:32781/full/?view=memory">上轮全量地图回放 ↗</a></div>
+<section class="probeCard"><nav><strong>坐标检查</strong><small id="pinLabel">点击地图或点云选取位置</small><button class="push" id="clearPin">清除</button></nav>
+<div id="readout"></div></section>
+</div></div>
+<div id="notice">相机与点云仅叠加本帧独立感知。红色为占用格的地面投影，绿色为可通行自由空间。空白区域没有标为可通行。用同帧点云拟合地面，未进行逐像素遮挡消除。无可靠高度的悬空信号不落到地面。车道为候选中心线。</div>
+</main>
+<footer><button id="prev" aria-label="上一帧">‹</button><button id="play">▶ 播放</button><button id="next" aria-label="下一帧">›</button>
+<input id="pos" type="range" min="0" max="31" value="0" aria-label="帧序号"><span id="frame"></span>
+<button id="mapJump">地图 ↓</button><button id="dense">占用最多帧</button><select id="speed"><option value="200">5 帧/秒</option><option value="100">10 帧/秒</option><option value="500">2 帧/秒</option></select></footer>
+<script src="projection.js?v=3"></script>
+<script>
+const $=k=>document.getElementById(k),args=new URLSearchParams(location.search);
+const cameras={front:'前视',rear:'后视',left:'左视',right:'右视'},names=Object.keys(cameras),cache=new Map();
+const opts={road:'道路边界',occ:'占用',free:'自由空间',paint:'交通要素',lanes:'车道候选',cloud:'相机点云'};
+let pack,at=Number(args.get('at'))||0,active=false,raw=false,loadId=0,timer,chosen='all',last,loading=false;
+$('cams').innerHTML=names.map(k=>'<div class="camera" id="box'+k+'"><canvas id="'+k+'" width="480" height="270"></canvas><span>'+cameras[k]+'</span></div>').join('');
+$('options').innerHTML=Object.entries(opts).map(([k,v])=>'<label style="color:'+Projection.colors[k]+'"><input type="checkbox" id="'+k+'" '+(['lanes','cloud'].includes(k)?'':'checked')+'>'+v+'</label>').join('');
+function focusView(k){
+ chosen=Object.keys(cameras).includes(k)?k:'all';$('cams').classList.toggle('zoom',chosen!=='all');
+ for(let n of names)$('box'+n).classList.toggle('main',n===chosen);
+ document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===chosen))
+}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>focusView(b.dataset.view));
+for(let n of names)$('box'+n).onclick=()=>focusView(chosen===n?'all':n);
+function pics(r){
+ if(!cache.has(r.tag))cache.set(r.tag,Promise.all([...names.map(c=>{const img=new Image();img.src=r.tag+'-'+c+'.jpg';return img.decode().then(()=>img)}),Projection.get(r.tag)]));
+ return cache.get(r.tag)
+}
+function paint(){
+ if(!last)return;
+ const [r,p]=last,opt=Object.fromEntries(Object.keys(opts).map(k=>[k,$(k).checked]));
+ opt.raw=raw;
+ names.forEach((c,i)=>Projection.draw($(c).getContext('2d'),c,r,p[4],opt,p[i]));
+ Projection.draw($('lidar').getContext('2d'),'lidar',r,p[4],opt)
+}
+function redraw(){
+ if(!last)return;
+ const [r,p]=last;
+ paint();renderMaps(r,p[4]);inspection(r,p[4])
+}
+function failure(e){pause();$('status').textContent='加载失败 · '+e.message;console.error(e)}
+async function show(i){
+ if(!pack)return;
+ const seq=++loadId,j=(i+pack.frames.length)%pack.frames.length,r=pack.frames[j],p=await pics(r);
+ if(loadId!==seq)return;
+ last=[r,p];at=j;redraw();libraryLink(pack.step,j);
+ $('tag').textContent='帧 '+r.frame;$('frame').textContent=(j+1)+' / '+pack.frames.length;$('pos').value=j;
+ $('back').href='./?at='+at+(pack.step===51840?'&step=51840':'');
+ $('pointCount').textContent=p[4].points.length.toLocaleString()+' 个车外回波';
+ $('counts').innerHTML=[['占用格',r.occupancy.length,'occ'],['自由空间格',r.free.length,'free'],['交通要素',r.vectors.filter(v=>v.geometry!=='Point'&&v.kind!=='traffic_control_signal').length,'paint'],['车道候选',r.lanes.lanes.length,'lanes']].map(([k,v,c])=>'<div><small>'+k+'</small><strong style="color:'+Projection.colors[c]+'">'+v+'</strong></div>').join('');
+ pics(pack.frames[(j+1)%pack.frames.length]).catch(()=>{});
+ if(active){clearTimeout(timer);timer=setTimeout(()=>show(at+1).catch(failure),Number($('speed').value))}
+}
+function pause(){active=false;clearTimeout(timer);$('play').textContent='▶ 播放'}
+function jump(i){pause();show(i).catch(failure)}
+$('play').onclick=()=>{if(active)pause();else{active=true;$('play').textContent='Ⅱ 暂停';show(at+1).catch(failure)}};
+$('pos').oninput=()=>jump(Number($('pos').value));$('prev').onclick=()=>jump(at-1);$('next').onclick=()=>jump(at+1);
+$('dense').onclick=()=>{if(pack)jump(pack.frames.reduce((a,r,i)=>r.occupancy.length>pack.frames[a].occupancy.length?i:a,0))};
+for(let k in opts)$(k).onchange=redraw;
+function reveal(v){raw=v;$('raw').classList.toggle('active',v);redraw()}
+$('raw').onpointerdown=e=>{e.preventDefault();$('raw').setPointerCapture(e.pointerId);reveal(true)};
+$('raw').onlostpointercapture=()=>reveal(false);window.onblur=()=>reveal(false);
+document.onkeydown=e=>{if(e.target.matches('input,select'))return;if(e.key==='ArrowRight')jump(at+1);else if(e.key==='ArrowLeft')jump(at-1);else if(e.key===' '){e.preventDefault();if(!e.repeat)$('play').click()}else if(e.key==='r')reveal(true)};
+document.onkeyup=e=>{if(e.key==='r')reveal(false)};
+function mark(k,x,y){
+ const ctx=$(k).getContext('2d'),radius=k==='lidar'?10:6;
+ ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.strokeStyle='#041521';ctx.lineWidth=4;ctx.stroke();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke()
+}
+let libraryURL='';
+function libraryLink(step,frame){
+ if(libraryURL){
+  $('library').href=libraryURL+'?clip='+(step===51840?'model-51840':'model-live')+'&at='+frame;
+  $('library').hidden=false
+ }
+}
+Projection.json('library.json').then(({url})=>{
+ if(/^http:\/\/127\.0\.0\.1:\d+\/$/.test(url))libraryURL=url;
+ libraryLink(pack?.step,at)
+}).catch(()=>{});
+const mapIds=['priorMap','memoryMap','outputMap'];
+let pin=null;
+function renderMaps(r,p){
+ const {previous,roads,time,located}=p.meta;
+ if(!roads||p.meta.frame!==r.frame)throw Error('缺少同帧地图数据');
+ const {overlay,line,graph,previousPoint,present}=MapArt;
+ const all=$('extent').value==='wide',w=all?2:1,edges=$('edges').checked,mode=$('output').value;
+ const inRange=({p})=>all||!(p.every(([x])=>x>28)||p.every(([x])=>x< -8)||p.every(([,y])=>y>16)||p.every(([,y])=>y< -16));
+ const list=roads.filter(inRange);
+ let prior=$('sdCells').checked?overlay(r.sd,32,'#e7a347',.38):'';
+ for(const v of list){
+  if(v.link&&!edges)continue;
+  prior+='<g><title>SD '+(v.link?'连接':'道路')+' #'+v.id+'</title>'+line(v.p,v.link?'#f8d393':'#ffb750',w*(v.link?2.6:4.7),v.link?'8 8':'',true)+'</g>';
+ }
+ let memory=overlay(r.history,32,'#aa72f7',.44);
+ if(previous&&$('trail').checked){
+  const prev=pack.frames[at-1];
+  if(!prev||prev.frame!==previous.frame||previous.dt<=0)throw Error('历史来源与前一帧不符');
+  memory+=graph(prev.lanes,'#dfc9ff',w*2.8,previousPoint(previous.motion),'',edges)
+ }
+ let output=$('divider').checked?overlay(r.divider,64,'#ffe899',.73):'';
+ if(all)for(const v of r.wide)output+=line(v.p,'#679caa',2.5,'7 5');
+ if(mode!=='fused')output+=graph(r.lanes,'#4de5ac',w*3.6,undefined,mode==='both'?'8 7':'',edges&&mode==='direct');
+ if(mode!=='direct')output+=graph(r.fused,'#55dcff',w*3.5,undefined,'',edges);
+ present('priorMap',all,r.frame,prior);
+ present('memoryMap',all,r.frame,memory);
+ present('outputMap',all,r.frame,output);
+ const g=mode==='direct'?r.lanes:r.fused;
+ $('roadCount').textContent=located?'道路级 · '+r.sd.length+' 个输入格':'无可用位姿';
+ $('historyCount').textContent=r.history.length+' 格'+(previous&&$('trail').checked?' · −'+previous.dt.toFixed(1)+' s':'');
+ $('outCount').textContent=g.lanes.length+' 条车道 · '+g.edges.length+' 条连接';
+ $('mStamp').textContent='帧 '+r.frame+'　'+time.toFixed(2)+' s';
+ $('outNote').textContent=({fused:'蓝色为当前融合车道，使用单帧、历史和 SD 先验。',direct:'绿色为单帧候选，仅使用本帧传感器。',both:'绿虚线为单帧，蓝实线和上方计数为融合结果。'})[mode]+(edges?'粉色为'+(mode==='direct'?'单帧':'融合')+'有向连接。':'')+(all?'灰蓝虚线为外围候选。':'');
+ $('limits').textContent=(all?'↑ 前 55 m　后 32 m　左右各 32 m　·　虚线框内有记忆栅格':'↑ 前 28 m　后 8 m　左右各 16 m')+'　·　5 m / 格';
+}
+function identify(x,y,r,p){
+ const inner=x>=-8&&x<28&&y>=-16&&y<16;
+ const on=(list,n=64)=>list.includes(Math.floor((x+8)*n/36)*n+Math.floor((y+16)*n/32));
+ const camerasHere=[];
+ if(pin){
+  const [u,v]=MapArt.xy([x,y]),k=$('extent').value==='wide'?2:1;
+  for(const id of mapIds)$(id).querySelector('.marker').innerHTML='<g transform="translate('+u+' '+v+') scale('+k+')" fill="none"><circle r="12" stroke="#001123" stroke-width="7"/><circle r="12" stroke="white" stroke-width="3"/><path d="M-21 0H-7M21 0H7M0 -21V-7M0 21V7" stroke="#fff" stroke-width="3"/></g>';
+ }
+ if(inner&&!raw){
+  const z=p.ground(x,y);
+  mark('lidar',400+25*y,450+(10-x)*25);
+  for(const k of names){
+   const [u,v,d]=p.views[k].matrix.map(c=>x*c[0]+y*c[1]+z*c[2]+c[3]);
+   if(d>.35&&u/d>=0&&u/d<p.views[k].w&&v/d>=0&&v/d<p.views[k].h){mark(k,u/d,v/d);camerasHere.push(cameras[k])}
+  }
+ }
+ const pos='前向 '+x.toFixed(2)+' m　右向 '+y.toFixed(2)+' m';
+ $('probe').textContent=pos+'　'+(inner?camerasHere.join(' · ')||'无投影':'核心区外');
+ if(!pin)return;
+ $('pinLabel').textContent=pos+'　·　自车坐标';
+ const values=[
+  ['SD 输入格',on(r.sd,32)?'有道路先验':'无道路先验'],
+  ['历史支持格',on(r.history,32)?'有支持':'无支持'],
+  ['独立占用 / 自由空间',(on(r.occupancy)?'占用':'未判占用')+' / '+(on(r.free)?'自由':'未判自由')],
+  ['最近单帧车道 · 距离 · 置信度',MapArt.nearest(r.lanes,x,y)],
+  ['最近融合车道 · 距离 · 置信度',MapArt.nearest(r.fused,x,y)],
+  ['地面投影',camerasHere.length?camerasHere.join(' · '):'无有效投影']
+ ];
+ $('readout').innerHTML=values.map(([title,v])=>'<div><small>'+title+'</small>'+(inner?v:'核心区外')+'</div>').join('');
+}
+function inspection(r,p){
+ $('clearPin').disabled=!pin;
+ if(pin){identify(...pin,r,p);return}
+ $('pinLabel').textContent='点击地图或点云选取位置';
+ $('readout').innerHTML=[['本帧时间',p.meta.time.toFixed(3)+' s'],['单帧候选',r.lanes.lanes.length+' 条车道 · '+r.lanes.edges.length+' 条连接'],['融合输出',r.fused.lanes.length+' 条车道 · '+r.fused.edges.length+' 条连接'],['当前占用',r.occupancy.length+' 格'],['自由空间',r.free.length+' 格'],['相机与点云','4 路 · '+p.points.length.toLocaleString()+' 点']].map(([t,v])=>'<div><small>'+t+'</small>'+v+'</div>').join('');
+ $('probe').textContent='移动到点云查看投影，点击固定。白点高于估计地面，蓝灰点靠近地面。'
+}
+function lidarXY(e){
+ const box=$('lidar').getBoundingClientRect(),m=Math.min(box.width/800,box.height/900);
+ const x=10-(e.clientY-box.top-box.height/2)/(25*m),y=(e.clientX-box.left-box.width/2)/(25*m);
+ return x< -8||x>=28||y< -16||y>=16?null:[x,y]
+}
+function selectXY(pt){
+ if(!last||!pt)return;
+ pause();pin=pt;redraw()
+}
+for(const id of mapIds)$(id).onclick=e=>{
+ const svg=$(id),pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+ selectXY([(560-pt.y)/20,(pt.x-320)/20])
+};
+$('lidar').onclick=e=>selectXY(lidarXY(e));
+$('lidar').onpointermove=e=>{
+ if(!last||active||pin||raw)return;
+ const pt=lidarXY(e);paint();
+ if(pt)identify(...pt,last[0],last[1][4])
+};
+$('lidar').onpointerleave=()=>{if(last&&!pin){paint();inspection(last[0],last[1][4])}};
+$('clearPin').onclick=()=>{pin=null;redraw()};
+for(const k of ['extent','sdCells','trail','edges','divider','output'])$(k).onchange=redraw;
+function desk(on){
+ document.body.classList.toggle('desk',on);
+ $('desk').classList.toggle('active',on);
+ $('desk').textContent=on?'展开视图':'同屏联调'
+}
+$('desk').onclick=()=>desk(!document.body.classList.contains('desk'));
+desk(args.get('layout')==='desk');
+$('mapJump').onclick=()=>{
+ const top=$('maps').getBoundingClientRect().top>150;
+ if(top)$('maps').scrollIntoView();else window.scrollTo(0,0)
+};
+window.addEventListener('scroll',()=>{$('mapJump').textContent=$('maps').getBoundingClientRect().top>150?'地图 ↓':'传感器 ↑'});
+async function refresh(){
+ if(loading)return;
+ loading=true;
+ try{
+  const fixed=$('source').value==='51840',meta=fixed?null:await Projection.json('live.json');
+  if(['e6-full','e7-full'].includes(meta?.arm)){
+   $('source').querySelector('option[value="51840"]')?.remove();
+   document.title='METIS '+meta.arm.slice(0,2).toUpperCase()+' · 传感器投影与地图';
+  }
+  if(pack&&pack.step===(fixed?51840:meta.preview))return;
+  let data=await Projection.json(fixed?'junction-51840.json':'junction.json');
+  if(!data.frames.every(r=>r.occupancy&&r.surface)){
+   data=await Projection.json('junction-51840.json');$('source').value='51840'
+  }
+  pack=data;$('status').textContent=(meta?.arm==='e7-full'?'模拟延迟 · 原始相机 · ':'')+'dev-308 · 第 '+pack.step.toLocaleString()+' 次更新';
+  await show(at)
+ }finally{loading=false}
+}
+$('source').onchange=()=>{pause();refresh().catch(failure)};
+focusView(args.get('view'));if(args.get('step')==='51840')$('source').value='51840';
+refresh().catch(failure);setInterval(()=>refresh().catch(failure),20000);
+</script></html>

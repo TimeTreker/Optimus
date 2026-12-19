@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS · 录制回放</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080f19;color:#dce9f6;font:14px/1.45 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums;--edge:#263b50;--teal:#4ce0be;--soft:#99b1c8}
+main,header,footer{max-width:1720px;margin:auto}a{color:var(--teal);text-decoration:none}
+header,.line,footer,.keys,.metrics,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{padding:0 24px;height:57px;gap:26px;border-bottom:1px solid var(--edge);background:#0d1723}
+header strong{font-size:18px;letter-spacing:.14em}
+header b{height:100%;color:var(--teal);padding:17px 4px 0;border-bottom:2px solid}
+small,.quiet{color:var(--soft);font-size:13px}.push{margin-left:auto}
+main{padding:14px 22px 94px}.line{margin-bottom:12px;gap:12px}.keys{gap:6px}
+button,select,label{color:#dce9f6;border:1px solid #2c435b;border-radius:7px;padding:7px 11px;background:#142234;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+button:hover,select:hover,label:hover,.active{border-color:var(--teal);color:var(--teal)}
+.active{background:#163739}input{accent-color:var(--teal)}label input{vertical-align:-2px;margin:0 6px 0 0}
+label{border-color:transparent;background:transparent;padding:5px 6px}
+section,footer{border:1px solid var(--edge);border-radius:12px;overflow:hidden;background:#101d2c}
+nav{height:51px;padding:0 13px;border-bottom:1px solid var(--edge);gap:6px}
+nav button{border:0;padding:5px 11px;background:transparent}
+.cams{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;background:#091320}
+.camera{position:relative;overflow:hidden;border-radius:5px;cursor:zoom-in;outline-offset:-2px}
+.camera canvas{display:block;aspect-ratio:16/9;width:100%}.camera span{position:absolute;left:10px;top:10px;background:#081523dd;font-size:13px;padding:2px 8px;border-radius:4px}
+.cams.zoom{grid-template-columns:repeat(3,1fr)}.zoom .main{grid-column:1/-1;grid-row:1;cursor:zoom-out}
+.zoom .main canvas{max-height:56vh;object-fit:contain;background:#060c14}
+.zoom .camera:not(.main){grid-row:2;max-height:14vh}.zoom .camera:not(.main) canvas{max-height:14vh;object-fit:contain}
+.zoom .camera:not(.main) span{font-size:12px;top:4px;left:4px}
+.note{font-size:13px;color:#a9bfd3;padding:10px 14px;background:#122234;border-top:1px solid var(--edge)}
+#notice{font-size:13px;color:var(--soft);margin-top:12px;line-height:1.7}
+footer{position:fixed;bottom:12px;left:22px;right:22px;z-index:3;box-shadow:0 0 28px #02070f99;background:#101e2ef7;padding:11px 14px;flex-wrap:nowrap}
+footer input{flex:1;min-width:25px;cursor:pointer}#play{background:var(--teal);color:#082128;font-weight:650;min-width:80px}
+#raw{touch-action:none;user-select:none}#status{color:var(--teal)}.foot{font-size:13px;color:#a3b7ce}
+
+nav{height:auto;min-height:48px;padding:7px 12px}
+#clip{width:310px;max-width:100%}#search{width:156px;background:#101d2c;border-radius:6px;border:1px solid #31475c;color:white;padding:9px}
+#tele{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:12px 16px;border-top:1px solid var(--edge)}
+#tele b{display:block;color:#61e6cf;font-size:17px;font-weight:500}
+#topics{display:flex;gap:5px;flex-wrap:wrap;padding:8px 13px 12px}#topics span{color:#b4cadd;background:#172a3e;padding:4px 8px;border-radius:5px;font-size:12px;overflow-wrap:anywhere}
+#trace{width:100%;display:block;cursor:crosshair}
+#stat{color:#ffc66a}#pos{width:0}.camera canvas{object-fit:contain;background:#07111a}
+.camera span{max-width:94%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#sourceNote{color:#bbcee1;padding:12px}
+[hidden]{display:none!important}
+@media(max-width:950px){header{gap:12px;height:auto;min-height:54px}header b{padding-top:0}header small,.foot{display:none}}
+@media(max-width:680px){header{padding:7px 10px}main{padding:12px 10px 90px}#tele{grid-template-columns:1fr 1fr}#clip{max-width:70%}.line{gap:5px}footer{left:4px;right:4px;gap:5px;padding:9px}#play{min-width:56px}button,select{padding:5px 6px}nav{gap:4px}.push{margin-left:0}.camera span{font-size:11px;left:4px;top:4px}}
+
+.board{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:12px;align-items:stretch}
+.board section{display:flex;flex-direction:column;position:relative;min-width:0}
+#stage{position:relative;flex:1;min-height:360px;background:#081420}
+#bev{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#bev:active{cursor:grabbing}
+#sceneHint{position:absolute;bottom:10px;left:12px;background:#06121fd9;border-radius:5px;padding:4px 8px;pointer-events:none;font-size:12px}
+#perspective{display:flex;border-radius:7px;gap:2px;background:#07141f;padding:3px}
+#cams{padding:6px;gap:5px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#cams.zoom{grid-template-columns:repeat(3,minmax(0,1fr))}
+#cams .main canvas{max-height:none}
+.board nav button{border:1px solid transparent;background:transparent;color:var(--soft)}
+.board nav button.active,.board nav button:hover{border-color:#25504e;color:#4ce0be;background:#11302e}
+.board nav #home{border-color:#2c435b}
+#perspective button{padding:3px 11px}
+.board nav{padding:6px 11px;gap:6px}.board nav small{font-size:12px}
+#range{max-width:94px;padding:3px}
+#run{background:#4ce0be;border-color:#4ce0be;color:#082128;font-weight:650}#run:disabled{background:#142234;color:#8099ac;border-color:#2c435b;cursor:wait}
+#compute{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-1px 0 11px;padding:7px 12px;border:1px solid #254155;border-radius:8px;background:#0e1d2c;color:#acc3d7;font-size:13px}
+#compute b{color:var(--teal)}#compute button{padding:3px 9px}#computeProgress{flex:1;min-width:80px;height:7px;accent-color:var(--teal)}
+#compute[data-error] b{color:#ffb274}
+.layers{display:flex;flex-wrap:wrap;gap:6px 22px;border:1px solid var(--edge);border-radius:10px;padding:9px 12px;margin-bottom:12px;background:#101d2c}
+.layerGroup{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+.layerGroup strong{font-size:12px;padding:2px 9px 2px 1px;margin-right:3px;border-right:1px solid #345067;color:#b1c9df}
+.layerGroup label{border-radius:5px}
+.layers label:has(:checked){background:#17293a}
+.layers label:has(:focus-visible){outline:1px solid var(--teal)}
+.layers input{cursor:pointer}
+.layers label{font-size:12px;padding:4px 5px}.layers label:has(:disabled){opacity:.35;cursor:default}
+#tele{gap:8px;padding:12px 15px}
+#inspect{margin-top:12px;border:1px solid var(--edge);border-radius:10px;background:#101d2c;overflow:hidden}
+.speedline{padding:2px 12px 8px}#trace{height:54px;background:#0a1724}
+#pin{margin-top:9px;color:#c3d8ed}#topics{padding:10px}
+#pin b{color:#5ee3cc}
+#model{color:#68daff;background:#123047;border-radius:5px;padding:5px 9px}
+#sourceNote{padding:8px 0;margin:0}
+@media(max-width:1130px){#summary{display:none}#tele{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:900px){.board{grid-template-columns:minmax(0,1fr)}#stage{min-height:clamp(390px,65vw,550px)}#tele{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:700px){.layers{padding:6px;gap:5px 3px}.layerGroup{width:100%}#compute{gap:6px}#computeText{width:100%}.layers label{font-size:12px;padding:3px}#perspective button{padding:3px 7px}#tele{grid-template-columns:repeat(2,minmax(0,1fr))}#sourceNote{font-size:12px}#search{width:116px}}
+dialog{background:#0c1928;border:1px solid #345068;color:inherit;border-radius:14px;width:min(790px,95vw);padding:20px 24px;line-height:1.7}
+dialog::backdrop{background:#030910cd}dialog h2,dialog h3{margin:0}dialog p{margin:6px 0 10px}
+dialog article{padding:14px 18px;border:1px solid var(--edge);margin:13px 0;border-radius:9px;background:#112133;color:#c9d8e8}
+dialog h3{color:#ffbe6b;font-size:16px}dialog article:last-of-type h3{color:#aab8ff}dialog code{color:white}
+#busy{color:#ffc66a;margin-right:8px}
+
+#reviewLink{color:#8ecfff;font-weight:600}
+#sdAtlasOpen,#sdDetail{font-size:12px;padding:4px 9px;color:#9de2fa;background:#162d40}
+#sdPanel{padding:10px 14px 13px;line-height:1.6;font-size:13px;border-top:1px solid var(--edge)}
+#sdPanel .line{margin:0 0 6px;gap:9px}#sdTracking{font-size:12px}
+#sdPanel .line>b{letter-spacing:.05em;color:#8ecfff}
+#sdInfo small,#sdRead small{font-size:12px;color:#b2c6d9}
+#sdPanel strong,#sdRead strong{color:#ffc27f}
+.sdMetrics,.sdLane{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+.sdMetrics{font-size:14px;color:#91e1fa;margin-bottom:5px}
+.sdMetrics b{color:white}.sdMetrics span:last-child{color:#ffdb84}
+.sdLane{color:#d4bfff}.sdLane b{color:#cddceb;font-weight:500}
+.sdLane em{color:#ffb48a;font-style:normal}.sdLane span{cursor:help}
+#sdAtlas{padding:15px 18px;width:min(96vw,1360px);max-height:94dvh;overflow:auto}
+#sdAtlas .line{gap:8px;margin-bottom:9px}#sdAtlas h2{font-size:20px}#sdAtlas button,#sdAtlas select{padding:6px 9px}
+#sdAtlas .line small{font-size:12px}
+.sdGridBox{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:12px}
+#sdTown,#sdRead{width:100%;height:clamp(380px,65dvh,780px);border:1px solid var(--edge);border-radius:9px}
+#sdTown{background:#081322;touch-action:none;cursor:grab}
+#sdTown polyline{fill:none;stroke-linecap:round;cursor:pointer;vector-effect:non-scaling-stroke}
+#sdTown .sdPath{stroke:#5283a7;stroke-width:var(--line)}
+#sdTown .sdPath:hover{stroke:#fff;stroke-width:4px}
+#sdTown .sdSelected{stroke:#63e6fb;stroke-width:5px}
+#sdTown .sdOutgoing{stroke:#c59aff;stroke-width:4px}
+#sdTown circle{fill:#ffdd7e;stroke:#564221;stroke-width:1px;vector-effect:non-scaling-stroke;r:calc(4px * var(--icon));cursor:pointer}
+#sdTown circle:hover{fill:white}
+#sdRead{scrollbar-color:#405775 #101e30;padding:14px;background:#101e30;overflow:auto;font-size:13px}
+#sdRead>div{margin-bottom:5px}#sdRead h3{color:#86e2f6;font-size:17px}#sdRead h4{color:#d3e2ef;padding-top:10px;border-top:1px solid #283d53;margin:12px 0 4px}
+#sdRead article{padding:10px 12px;margin-top:0}#sdRead article h3{color:#ffdf89}
+#sdAtlas .sdKey{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#a6bdd3;margin-top:7px}
+@media(max-width:920px){.sdGridBox{grid-template-columns:1fr}#sdTown,#sdRead{height:41dvh}#sdAtlas{padding:12px}#sdTracking{display:none}}
+
+#pointKey{display:flex;position:absolute;top:10px;left:12px;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 9px;max-width:94%;background:#061220e8;box-shadow:0 1px 6px #0003;border:1px solid #2b485e;border-radius:8px;font-size:11px;color:#dbe9f4}
+#pointKey select{font-size:12px;padding:3px 6px}
+#pointKey span{font-size:11px;color:#c3d4e2}
+#heightScale{width:134px;display:flex;justify-content:space-between;position:relative;padding-top:8px}
+#heightScale::before{content:"";position:absolute;top:0;left:0;right:0;height:5px;border-radius:4px;background:linear-gradient(90deg,#8a7aff,#35ceff,#4ef3aa,#ffcd56,#ff6577)}
+#pointKey i{display:inline-block;vertical-align:middle;width:40px;height:6px;border-radius:4px;background:linear-gradient(90deg,#536779,#fff)}
+@media(max-width:1300px){header{gap:14px}}
+@media(max-width:600px){#pointKey{gap:5px;padding:4px;left:6px}#heightScale{width:118px}#pointKey span{font-size:10px}}
+</style>
+<header><strong><svg width="26" height="21" viewBox="0 0 28 22" style="vertical-align:-3px"><path d="M1 20 7 2h2l5 9 5-9h2l6 18M8 20l3-7 3 6 3-6 3 7" fill="none" stroke="#40e6cb" stroke-width="2.3"/></svg> METIS</strong>
+<small>Town15</small><b>开发者回放</b><a id="probe" href="/reconstruction">俯视重建</a><a href="http://127.0.0.1:32789/">查询对照 ↗</a><a href="http://127.0.0.1:32788/">门控对照 ↗</a><a id="reviewLink" href="/?clip=scale-99&at=48&review=sd&range=all&scene=top">SD 审阅</a><a id="maps" href="#maps">地图来源</a><a id="desk" href="#">三图溯源 ↗</a><a id="train" href="#">训练与建图 ↗</a><small id="total" class="push"></small></header>
+<main><div class="line"><select id="group" aria-label="数据来源"><option value="model">固定示例 · 32 帧</option><option value="train">全部训练集</option><option value="scale">规模采集</option><option value="expert">专家采集</option><option value="dev">开发集</option><option value="bag">ROS 2 录包</option></select>
+<input type="search" placeholder="搜索片段或录包" id="search" aria-label="搜索片段">
+<button id="prior" aria-label="上一段">‹</button><select id="clip" aria-label="片段"></select><button id="after" aria-label="下一段">›</button>
+<small id="amount"></small><button class="push" id="run" disabled>▶ 运行最新模型</button>
+<button id="copy">复制当前帧链接</button></div>
+<div id="busy" role="status" hidden></div><div id="compute" hidden><b id="computeLabel"></b><progress max="1" value="0" id="computeProgress" aria-label="整段推理进度"></progress><span id="computeText"></span>
+<button hidden id="jumpReady">查看已完成帧</button><button hidden id="cancel">取消推理</button></div>
+<div class="layers" id="layers" role="group" aria-label="相机与 MetisBEV 共享图层" hidden></div>
+<div class="board">
+<section><nav><strong>相机 · 2D</strong><button id="all">四路</button><small id="stamp" class="push"></small></nav>
+<div class="cams" id="cams"></div><div id="sdPanel" hidden>
+<div class="line"><b>SD 审阅</b><small id="sdTracking"></small><button class="push" id="sdDetail">路段详情 ↗</button><button id="sdAtlasOpen">全城地图 ↗</button></div>
+<div id="sdInfo"></div></div><div id="tele"></div><div class="speedline"><svg id="trace" viewBox="0 0 1200 62" preserveAspectRatio="none"></svg></div>
+</section>
+<section><nav><strong>MetisBEV</strong><small id="summary"></small>
+<div class="push" id="perspective" role="group" aria-label="空间视角">
+<button id="oblique" aria-pressed="true" class="active">三维</button>
+<button id="overhead" aria-pressed="false">正俯视</button></div>
+<select aria-label="地图范围" id="range"><option value="core">核心区</option><option value="all">全域</option></select>
+<button id="home">复位</button></nav>
+<div id="stage"><canvas id="bev" aria-label="三维点云与 MetisBEV 叠加地图"></canvas>
+<div id="pointKey" hidden>
+<select id="pointMode" aria-label="点云配色"><option value="both">高度 × 强度</option><option value="height">仅高度</option><option value="strength">仅强度</option></select>
+<span id="heightScale" title="相对自车坐标原点的 Z 值，单位米。录包使用点云自身坐标。"><b>−1</b><b>0</b><b>0.5</b><b>2</b><b>5 m</b></span>
+<span id="powerScale"></span></div><small id="sceneHint"></small></div></section>
+</div>
+<div class="line" id="pin"><b id="model"></b><span id="position">点击地图查看同一位置</span><button class="push" id="clear">清除选点</button></div>
+<div id="inspect">
+<div class="note" id="info"></div><div id="topics"></div></div>
+<div class="line" id="sourceNote"><span id="stat" role="status">读取训练清单…</span><a class="push" hidden id="predict">查看同帧模型输出 ↗</a></div></main>
+<footer><button id="prev" aria-label="上一帧">‹</button><button id="play">▶ 播放</button><button id="next" aria-label="下一帧">›</button>
+<span id="clock" class="foot"></span><input type="range" id="pos" min="0" max="1" value="0" aria-label="录制时间轴"><span id="frame"></span>
+<label class="foot"><input type="checkbox" id="loop">循环</label><select aria-label="播放速率" id="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></footer>
+<dialog id="sdAtlas" aria-labelledby="sdTitle">
+<div class="line"><h2 id="sdTitle">Town15　SD 地图审阅</h2><small>OpenDRIVE 1.4 导出 · 独立审阅 · 未接入模型</small><a class="push" href="/maps/Town15-sd-review.json" download>下载 JSON ↓</a><button id="sdClose">关闭</button></div>
+<div class="line"><select id="sdRoadId" aria-label="按道路选择方向组"></select><select id="sdLampId" aria-label="按灯号选择"><option value="">选择灯位 · 共 25 个</option></select>
+<button id="sdWhole">全城</button><button id="sdFocus">定位选中路段</button><button id="sdSplit">分车道转向</button><button id="sdNextGap">下一处缺边</button><button id="sdLimits">分段限速</button></div>
+<div class="sdGridBox"><svg id="sdTown" aria-label="Town15 可缩放路网地图"></svg><aside id="sdRead"></aside></div>
+<div class="sdKey"><b style="color:#63e6fb">所选方向</b><b style="color:#c59aff">路口连接</b><b style="color:#ffdd7e">静态灯位</b><span>滚轮缩放 · 拖动平移 · 点击道路或灯位查看详情</span>
+<span class="push">754 组 · 393 条行车道连接 · 43 条车道与出口组合未连</span></div>
+</dialog>
+<dialog id="sources" aria-labelledby="mapTitle"><div class="line"><h2 id="mapTitle">Town15 地图来源与输入</h2><button class="push" id="dismiss">关闭</button></div>
+<p>这里的 SD 指标准精度（Standard Definition），未指定唯一的文件格式。具体能看到哪些要素，取决于导出时保留的内容。这里的两份 XML 文件都来自 CARLA Town15。</p>
+<article><h3>扩展 SD 地图　·　Optimus JSON 1</h3>
+<p><a href="/maps/Town15-sd-review.json" download>Town15-sd-review.json ↓</a>　<a href="/?clip=expert-5&at=72&review=sd&range=all&scene=top">灯控路口</a>　<a href="/?clip=scale-99&at=48&review=sd&range=all&scene=top">分车道转向</a>　<a href="/?clip=scale-76&at=126&review=sd&range=all&scene=top">限速地标</a></p>
+<p>借鉴 <a href="https://nds-association.org/nds-map-attributes-and-conditions/" target="_blank" rel="noreferrer">NDS 属性分层</a>，使用项目自定义 JSON。仅用于审阅。按方向归并 917 条行车道记录，生成 754 个方向组。限速字段使用 mph，转换值另列。Speed_30、Speed_50 和地面数字没有单位，保留原名。</p>
+<p>25 个三色灯只标出静态锚点。393 条行车道连接中，158 条有方向标签，235 条按连接线航向变化分类。43 个车道与出口组合仅在其他同向车道有连接，未记录明确的禁转法规。</p></article>
+<article><h3>训练所用 SD 导航先验　·　OSM XML 0.6</h3>
+<p><a href="/maps/Town15-navigation.osm" download>Town15-navigation.osm ↓</a>　7,931 个经纬度节点，1,561 条路径，0 个关系。</p>
+<p><b>662 条道路方向线</b>　按道路、分段和方向分组，每组取一条代表车道，位置可能偏离道路中线。字段含道路编号、单向通行和路口信息。<b>899 条连接线</b>　用 <code>optimus:connector=yes</code> 标记有向连接。</p>
+<p>双向四车道可能只显示两条线。这个文件未保存车道数量、宽度、边界、标线和信号灯位置。</p>
+<p><b>OSM 路网</b> 显示经过稳像的 OSM 方向线和连接线。<b>SD 输入格</b> 显示网络实际收到的道路强度大于 0.05 的格子。原始线按约 12 米间隔重采样，坐标量化到 2 米。网络读取 5 × 32 × 32 的局部先验，包括强度、纵横两个方向分量、出边和入边。两种显示都不代表当前实测。</p>
+</article>
+<article><h3>道路参考地图　·　ASAM OpenDRIVE 1.4</h3>
+<p><a href="/maps/Town15.xodr" download>Town15.xodr ↓</a>　723 条道路，817 个车道分段，99 个路口，882 条路口车道连接。</p>
+<p>含 917 条行车道记录、3,349 条宽度记录、3,897 条标线记录。车道边界可由参考线、偏移和累计宽度推导，路缘石位置需另行核实。</p>
+<p>118 个信号记录中有 25 个三色灯。文件保存静态位置与类型，当前红绿灯色需从实时观测判断。本次推理不读取 XODR。</p></article>
+<small>导航地图相关标准包括 <a href="https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=3C915687B962C70395F70A2360E792F9" target="_blank" rel="noreferrer">GB/T 20267</a>、<a href="https://std.samr.gov.cn/gb/search/gbDetailed?id=71F772D82970D3A7E05397BE0A0AB82A" target="_blank" rel="noreferrer">GB/T 35645</a>、<a href="https://www.iso.org/standard/68244.html" target="_blank" rel="noreferrer">ISO GDF</a> 和 <a href="https://www.nds-association.org/" target="_blank" rel="noreferrer">NDS</a>。本项目的 OSM 导出使用自定义连接标签，未做上述标准的符合性验证。</small></dialog>
+<script src="/projection.js"></script><script src="/van.js"></script><script src="/sd-review.js"></script><script src="/recordings.js"></script></html>

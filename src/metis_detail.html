@@ -1,0 +1,78 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>METIS · 细节融合对照</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;--ink:#e2ecf9;--mute:#99aec6;--bg:#09111c;--panel:#101d2c;--rule:#263c52;--new:#49e1c9;--old:#ffbd6b;--blue:#8fcaff}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}a{color:var(--new);text-decoration:none}h1{letter-spacing:.14em;font-size:18px}h2{font-size:15px}h3{font-size:14px}
+.muted,small{color:var(--mute);font-size:12px;font-weight:400}button,select,summary,input[type=range]{cursor:pointer}
+button,select{border:1px solid var(--rule);color:var(--ink);font:inherit;font-size:13px;background:#172738;padding:7px 11px;border-radius:7px;white-space:nowrap}
+button:hover,select:hover{border-color:#568da6}button.sel{background:#163d40;color:var(--new);border-color:#28635e}button:disabled{opacity:.45;cursor:auto}
+input{accent-color:var(--new)}header,.row,footer,.tools,nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header{background:#0d1825;border-bottom:1px solid var(--rule);padding:0 24px;gap:23px;min-height:56px}
+header button{background:none;border:0;color:var(--mute);font-size:14px;border-radius:0;padding:17px 0 14px;border-bottom:2px solid transparent}
+header button.sel{border:0;border-bottom:2px solid var(--new);background:none;color:var(--new);font-weight:650}
+header a{font-size:13px;color:var(--mute)}a:hover{color:var(--new)}.right{margin-left:auto}#live{color:var(--new);font-size:12px}
+.wrap{max-width:1810px;margin:auto;padding:15px 22px 105px}
+.card,footer,details{border-radius:11px;border:1px solid var(--rule);background:var(--panel);overflow:hidden}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:11px 0}
+.score{padding:11px 16px;background:linear-gradient(110deg,#122233,#0e1926)}
+.score span{font-size:23px;font-weight:650;letter-spacing:-.015em}.score .row{gap:8px}.score h3{font-size:13px;color:#cad9ec}
+.score .delta{font:600 13px system-ui;padding:3px 7px;border-radius:6px;color:var(--new);background:#163537}
+.delta.down{color:#ff94a2;background:#402031}.delta.same{color:var(--mute);background:#213044}
+.old{color:var(--old)}.new{color:var(--new)}.blue{color:var(--blue)}
+.tools{padding:2px 0;font-size:13px;gap:8px}.tools label{display:inline-flex;align-items:center;color:#b9cde1;gap:4px;white-space:nowrap}
+nav{padding:3px;border-radius:8px;border:1px solid var(--rule);gap:0}nav button{border-color:transparent;background:none;color:#acbfd3;padding:5px 10px}
+h3.row,.meta{padding:9px 13px}.meta{font-size:13px;border-top:1px solid var(--rule);color:#c6d6e9;min-height:38px}
+article h3{border-bottom:1px solid var(--rule)}article h3:before{content:"";width:7px;height:7px;background:currentColor;border-radius:100%;box-shadow:0 0 11px currentColor}
+.canvas{background:repeating-linear-gradient(135deg,#0b1623,#0b1623 5px,#102031 5px,#102031 6px)}
+canvas{width:100%;display:block;margin:auto}.canvas canvas{max-width:min(100%,max(320px,calc(88vh - 430px)));cursor:crosshair;touch-action:none}
+#note{color:#acc1d9;font-size:13px}footer{background:#101e2ff8;position:fixed;bottom:10px;left:22px;right:22px;z-index:4;padding:10px 12px;box-shadow:0 0 22px #0006;flex-wrap:nowrap}
+footer input{min-width:15px;flex:1}footer small{white-space:nowrap}#play{background:var(--new);color:#072824;font-weight:700;min-width:79px}
+details,.box{padding:14px 16px;margin-top:14px}summary{color:#adcfeb}p{color:#b1c5da;font-size:13px;margin:8px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:9px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--rule)}th{font-weight:450;color:var(--mute)}td:first-child,th:first-child{text-align:left}
+#run{display:grid;grid-template-columns:1fr 1fr;gap:12px}#run b{font-size:22px}.scroll{overflow:auto}
+#chart{height:250px;display:block;width:100%}#waiting{padding:34px 24px;text-align:center}#waiting button{margin-top:10px}
+[hidden]{display:none!important}
+@media(max-width:980px){header{gap:15px;padding:0 12px}.desk{display:none}.wrap{padding:12px 12px 100px}.cards{gap:7px}.score{padding:8px}.score span{font-size:18px}.meta{font-size:12px}.tools .right{margin-left:0}footer{left:10px;right:10px}#live{display:none}}
+@media(max-width:700px){header{gap:14px}.cards{grid-template-columns:1fr}.score .row{justify-content:flex-start}.score{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}.score .row small{display:none}.score .delta{margin:0;font-size:11px}#run{display:block}footer{padding:6px;gap:4px}footer button,footer select{padding:6px}#play{min-width:48px}#where{margin:auto}.canvas canvas{max-width:340px}}
+</style>
+<header>
+<div class="row"><svg width="28" height="23" viewBox="0 0 28 22"><path d="M1 20 7 2h2l5 9 5-9h2l6 18M8 20l3-7 3 6 3-6 3 7" fill="none" stroke="#40e6cb" stroke-width="2.3"/></svg><h1>METIS</h1><small class="desk">Town15</small></div>
+<button id="replay" class="sel">融合对照</button><button id="train">整模训练</button><button id="stats">逐段评测</button>
+<a class="desk" id="peer" hidden></a><a class="desk" id="sensors" href="http://127.0.0.1:32785/">传感器 ↗</a>
+<a class="desk" href="http://127.0.0.1:32785/reconstruction">上轮重建 ↗</a>
+<span class="right" id="live"></span></header>
+<div class="wrap"><section id="waiting" class="card"><h2>正在读取同帧对照</h2><p id="waitText">配对模型和解码器核验后自动加载。</p><button id="see">查看两组训练曲线</button></section>
+<main id="review" hidden>
+<div class="row"><h2>同帧开发集</h2><small id="headline"></small><a class="right" href="/gated/comparison.json" download="metis-detail.json">导出逐帧指标 ↓</a></div>
+<div class="cards" id="scores"></div>
+<div class="tools">
+<select id="clip" aria-label="片段"></select>
+<select id="which" aria-label="跳转依据"><option value="true_edges">正确连接</option><option value="half">半米命中</option><option value="f1">边缘 F1</option></select>
+<button id="better" class="new">改善</button><button id="worse" class="old">退步</button>
+<nav class="right"><button id="bank" title="保留时序对齐后的独立细节通道">时序细节</button><button id="head" title="映射到原有场景解码器的输入">输出头输入</button></nav>
+<select id="source" aria-label="车道来源"><option value="fused">地图融合</option><option value="direct">当前实测分支</option></select>
+<label><input type="checkbox" id="lanes">车道</label><label><input type="checkbox" id="links">有向连接</label>
+<label><input type="checkbox" id="overlay">叠加参考</label>
+<button id="copy">复制链接</button>
+</div>
+<div class="row muted" style="margin:9px 0"><span id="stamp" class="blue"></span><span id="where"></span><span class="right desk">车头向上 · 前 28 m / 后 8 m · 斜纹为缺测 · 滚轮缩放，双击复位</span></div>
+<div class="cards" id="panes">
+<article class="card"><h3 class="row blue">同帧参考图<small class="right" id="coverage"></small></h3><div class="canvas"><canvas id="p0" width="768" height="864"></canvas></div><div class="row meta" id="m0"></div></article>
+<article class="card"><h3 class="row old">固定相加<small class="right" id="s1"></small></h3><div class="canvas"><canvas id="p1" width="768" height="864"></canvas></div><div class="row meta" id="m1"></div></article>
+<article class="card"><h3 class="row new"><span id="armname">独立细节 · 可学习门控</span><small class="right" id="s2"></small></h3><div class="canvas"><canvas id="p2" width="768" height="864"></canvas></div><div class="row meta" id="m2"></div></article>
+</div>
+<div class="row" id="note"></div>
+<details><summary>如何读图与理解评测</summary>
+<p>左图用四路同步相机与 LiDAR 地面估计投影。可见范围有限，斜纹区域不计入图像误差。勾选车道后，左图显示离线参考，另两图按所选分支显示实际预测。箭头表示行驶方向，紫色虚线连接上游车道末端和下游起点，蓝色虚线为可选参考叠加。</p>
+<p>时序细节读取对齐后的共享特征和细节通道。两组解码器输入同为 160 通道，旧版缺少的额外通道补零。输出头输入读取地图先验注入前的 48 个时序共享通道和适配后的 24 个细节通道。解码器独立训练，不参与车道和拓扑预测。切换车道来源只改变图层与任务评分。</p>
+<p>标线附近的强边缘 F1 按可见灰度梯度阈值 12 计算，容许横纵各相差一格。车道按有向中心线点序做一对一匹配，平均距离不超过 0.5 m 计一次半米命中。连接召回用 1 m 匹配后的上游、下游与连接方向共同判定。正样本以外存在未知连接。</p></details>
+</main>
+<section id="training" hidden><div class="row"><h2>整模联合训练</h2><small id="base"></small><a class="right" href="http://127.0.0.1:32783/">原训练任务 ↗</a></div>
+<div id="run"></div><div class="card box"><h3>批次损失　<small>横轴为更新步数 · 同图共用纵轴</small></h3><canvas id="chart"></canvas></div>
+<div class="card box scroll"><h3>最近的地图输出抽查与整轮验证</h3><p>32 帧来自固定路口。完整开发集共 9,598 帧，整轮结束后评测。两行更新步数不同时，请以融合对照页的同一步结果为准。</p>
+<table><thead><tr><th>结构</th><th>更新步数</th><th>帧数</th><th>车道 F1</th><th>半米命中</th><th>连接召回</th></tr></thead><tbody id="history"></tbody></table></div><div class="card box"><h3>实验设置</h3><p id="spec"></p><p>四路相机、DINOv3、LiDAR、原生 256 网格、时序匹配、地图融合和场景输出头共同参与优化。新分支先在 256 网格对齐历史，再将每格 4 × 4 个子像素重排为独立通道。门控按位置和通道分别学习权重。</p><p id="armnote"></p><p id="trainNote"></p></div></section>
+<section id="metrics" hidden><h2>同帧指标与分段变化</h2><div class="box card scroll" id="triad" hidden></div><div class="box card scroll" id="table"></div><div class="box card scroll" id="images"></div><div class="box card scroll" id="segments"></div><div class="box card scroll" id="changed"></div><div class="box card scroll" id="ablation" hidden></div></section>
+</div>
+<footer hidden><button id="prev" aria-label="上一帧">‹</button><button id="play">▶ 播放</button><button id="next" aria-label="下一帧">›</button><small id="sec" class="desk"></small><input id="slider" type="range" min="0" max="23" value="0" aria-label="帧序号"><small id="count"></small><select id="speed" aria-label="播放速度"><option value="2">2 帧/秒</option><option value="5" selected>5 帧/秒</option><option value="10">10 帧/秒</option></select></footer>
+<script src="/detail.js"></script></html>

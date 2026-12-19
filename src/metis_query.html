@@ -1,0 +1,190 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>METIS · 车道查询与有向连接</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;--ink:#e2ecf9;--mute:#99aec6;--bg:#09111c;--panel:#101d2c;--rule:#263c52;--new:#49e1c9;--old:#ffbd6b;--blue:#8fcaff}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}a{color:var(--new);text-decoration:none}h1{letter-spacing:.14em;font-size:18px}h2{font-size:15px}h3{font-size:14px}
+.muted,small{color:var(--mute);font-size:12px;font-weight:400}button,select,summary,input[type=range]{cursor:pointer}
+button,select{border:1px solid var(--rule);color:var(--ink);font:inherit;font-size:13px;background:#172738;padding:7px 11px;border-radius:7px;white-space:nowrap}
+button:hover,select:hover{border-color:#568da6}button.sel{background:#163d40;color:var(--new);border-color:#28635e}button:disabled{opacity:.45;cursor:auto}
+input{accent-color:var(--new)}header,.row,footer,.tools,nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header{background:#0d1825;border-bottom:1px solid var(--rule);padding:0 24px;gap:23px;min-height:56px}
+header button{background:none;border:0;color:var(--mute);font-size:14px;border-radius:0;padding:17px 0 14px;border-bottom:2px solid transparent}
+header button.sel{border:0;border-bottom:2px solid var(--new);background:none;color:var(--new);font-weight:650}
+header a{font-size:13px;color:var(--mute)}a:hover{color:var(--new)}.right{margin-left:auto}#live{color:var(--new);font-size:12px}
+.wrap{max-width:1810px;margin:auto;padding:15px 22px 105px}
+.card,footer,details{border-radius:11px;border:1px solid var(--rule);background:var(--panel);overflow:hidden}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:11px 0}
+.score{padding:11px 16px;background:linear-gradient(110deg,#122233,#0e1926)}
+.score span{font-size:23px;font-weight:650;letter-spacing:-.015em}.score .row{gap:8px}.score h3{font-size:13px;color:#cad9ec}
+.score .delta{font:600 13px system-ui;padding:3px 7px;border-radius:6px;color:var(--new);background:#163537}
+.delta.down{color:#ff94a2;background:#402031}.delta.same{color:var(--mute);background:#213044}
+.old{color:var(--old)}.new{color:var(--new)}.blue{color:var(--blue)}
+.tools{padding:2px 0;font-size:13px;gap:8px}.tools label{display:inline-flex;align-items:center;color:#b9cde1;gap:4px;white-space:nowrap}
+nav{padding:3px;border-radius:8px;border:1px solid var(--rule);gap:0}nav button{border-color:transparent;background:none;color:#acbfd3;padding:5px 10px}
+h3.row,.meta{padding:9px 13px}.meta{font-size:13px;border-top:1px solid var(--rule);color:#c6d6e9;min-height:38px}
+article h3{border-bottom:1px solid var(--rule)}article h3:before{content:"";width:7px;height:7px;background:currentColor;border-radius:100%;box-shadow:0 0 11px currentColor}
+.canvas{background:repeating-linear-gradient(135deg,#0b1623,#0b1623 5px,#102031 5px,#102031 6px)}
+canvas{width:100%;display:block;margin:auto}.canvas canvas{max-width:min(100%,max(320px,calc(88vh - 430px)));cursor:crosshair;touch-action:none}
+#note{color:#acc1d9;font-size:13px}footer{background:#101e2ff8;position:fixed;bottom:10px;left:22px;right:22px;z-index:4;padding:10px 12px;box-shadow:0 0 22px #0006;flex-wrap:nowrap}
+footer input{min-width:15px;flex:1}footer small{white-space:nowrap}#play{background:var(--new);color:#072824;font-weight:700;min-width:79px}
+details,.box{padding:14px 16px;margin-top:14px}summary{color:#adcfeb}p{color:#b1c5da;font-size:13px;margin:8px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:9px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--rule)}th{font-weight:450;color:var(--mute)}td:first-child,th:first-child{text-align:left}
+#run{display:grid;grid-template-columns:1fr 1fr;gap:12px}#run b{font-size:22px}.scroll{overflow:auto}
+#chart{height:250px;display:block;width:100%}#waiting{padding:34px 24px;text-align:center}#waiting button{margin-top:10px}
+[hidden]{display:none!important}
+@media(max-width:980px){header{gap:15px;padding:0 12px}.desk{display:none}.wrap{padding:12px 12px 100px}.cards{gap:7px}.score{padding:8px}.score span{font-size:18px}.meta{font-size:12px}.tools .right{margin-left:0}footer{left:10px;right:10px}#live{display:none}}
+@media(max-width:700px){header{gap:14px}.cards{grid-template-columns:1fr}.score .row{justify-content:flex-start}.score{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}.score .row small{display:none}.score .delta{margin:0;font-size:11px}#run{display:block}footer{padding:6px;gap:4px}footer button,footer select{padding:6px}#play{min-width:48px}#where{margin:auto}.canvas canvas{max-width:340px}}
+
+#trio,#bench{grid-template-columns:repeat(3,minmax(0,1fr))}
+#canvasGrid{display:grid;grid-template-columns:.9fr repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+#canvasGrid article{min-width:0;display:flex;flex-direction:column}
+#canvasGrid h3{font-size:14px}
+#canvasGrid .meta{font-size:12px;padding:9px 12px;display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap}
+article .plot{display:flex;align-items:center;justify-content:center;flex:1;background:#0a1622;position:relative}
+.plot canvas{aspect-ratio:8/9;touch-action:none;cursor:crosshair}
+.poster{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px}
+.poster canvas{width:100%;border-radius:6px;background:#0d1824}
+.picture{position:relative}
+.picture small{position:absolute;bottom:6px;left:6px;padding:1px 4px;border-radius:4px;background:#08131fbe;color:white}
+#inspect{padding:9px 14px;flex:1}#frameDelta{font-size:24px;display:block;letter-spacing:.02em;padding:9px 0}#legend{font-size:12px;color:#b4c6db}.swatch:before{content:'';display:inline-block;width:12px;height:3px;vertical-align:middle;margin-right:5px;border-radius:3px;background:var(--c)}
+#topinfo{margin-bottom:8px}#tools2{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.qline{height:4px;background:#23374c;overflow:hidden;border-radius:4px;margin:9px 0 6px}
+.qline i{display:block;height:100%}.big{font-weight:650;font-size:22px}#bench b{font-size:20px}
+#trio .card,#bench .card{padding:12px 15px}
+#bench .metric{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:7px}
+#bench .metric div{display:flex;flex-direction:column}
+#note{margin:8px 0 0}#charts{width:100%;height:210px}
+mark{background:#18453f;color:#69ecd7;padding:2px 7px;border-radius:4px}
+#clip{max-width:210px}.chip{padding:2px 8px;border-radius:4px;background:#1e3448;color:#a3c4e1;font-size:12px}
+#caseList{max-height:490px;overflow:auto}#hover{min-height:20px}
+#screen, #eval, #fit{margin-top:10px}
+.invalid{color:#ffacb8}
+@media(max-width:1120px){#canvasGrid{grid-template-columns:repeat(3,minmax(0,1fr))}#cams{grid-column:1/-1;display:grid!important;grid-template-columns:1fr auto!important}#cams .poster{grid-template-columns:repeat(4,1fr);grid-column:1/-1}#cams .meta,#cams h3,#inspect{display:none!important}#bench .card{padding:9px}#bench b{font-size:17px}}
+@media(max-width:730px){#canvasGrid,#trio,#bench{grid-template-columns:1fr}#cams .poster{grid-template-columns:1fr 1fr} .plot canvas{max-width:350px}header{gap:9px}header button{font-size:12px}.wrap{padding-bottom:98px}}
+.footprint{display:grid;grid-template-columns:minmax(250px,360px) minmax(0,1fr);gap:24px;align-items:center}
+#coverage{display:block;width:100%;height:auto;border-radius:7px;background:#081525}
+#distribution{margin:14px 0}#distribution i{display:inline-block;height:8px}
+@media(max-width:850px){.footprint{grid-template-columns:1fr}#coverage{max-width:360px;margin:auto}}
+#models table{white-space:normal;min-width:820px}#models th,#models td{white-space:normal;text-align:left;vertical-align:top;padding:10px}
+#models td:first-child{width:8%;color:#8fcaff}#models td:nth-child(2){width:21%;font-weight:600}
+#models td:nth-child(3){width:31%}#models td:nth-child(4){width:30%;color:#b0c4d8}
+#models td a{white-space:nowrap;display:block;font-size:12px}
+#models tr:hover{background:#192c3d}#vehiclesPane h3{margin:7px 0}
+#models .scroll{max-height:65vh}#models thead th{position:sticky;top:0;background:#15273a;z-index:1}
+@media(min-width:1121px) and (max-height:990px){
+ #bench .card{padding:7px 13px}
+ #bench .qline{margin:5px 0 4px}
+ #bench .metric{margin-top:4px}
+ #bench .metric div{flex-direction:row;align-items:baseline;gap:6px;flex-wrap:wrap}
+ #bench b{font-size:17px}
+ #bench{margin:7px 0}
+ #canvasGrid .meta{min-height:32px;padding:6px 12px}
+}
+</style>
+<header>
+<div class="row"><svg width="28" height="23" viewBox="0 0 28 22"><path d="M1 20 7 2h2l5 9 5-9h2l6 18M8 20l3-7 3 6 3-6 3 7" fill="none" stroke="#40e6cb" stroke-width="2.3"/></svg><h1>METIS</h1><small class="desk">Town15</small></div>
+<button id="replay">同帧回放</button><button id="result">开发集评测</button><button id="training">整模训练</button><button id="calibration">相机标定</button><button id="vehicles">量产车对照</button>
+<a class="desk" id="raw" href="http://127.0.0.1:32785/">传感器 ↗</a>
+<a class="desk" href="http://127.0.0.1:32788/">上轮重建 ↗</a>
+<span class="right" id="live"></span></header>
+<div class="wrap"><div id="topinfo" class="row"><h2 id="title">车道查询 · 原生特征采样</h2><span id="badge" class="chip">读取进度</span><a id="download" class="right" href="/metrics.json" download hidden>导出配对报告 ↓</a></div>
+<div id="bench" class="cards"></div>
+<div id="waiting" class="card" hidden>回放将在首段完成后自动开放</div>
+<main id="screen" hidden>
+<div class="tools">
+<select id="clip" aria-label="录制片段"></select>
+<select id="versus" aria-label="与查询版比较"><option value="base">对照原版</option><option value="protected">对照零初始化版</option><option value="before">对照末次修正前</option></select>
+<select id="by" aria-label="跳转依据"><option value="true_edges">正确连接</option><option value="half">半米命中</option><option value="tp">命中车道</option></select>
+<button id="more" class="new">改善</button><button id="less" class="old">退步</button>
+<nav class="right"><button id="fused">地图融合</button><button id="direct">当前实测</button></nav>
+<button id="reset">复位</button><button id="copy">复制链接</button>
+</div>
+<div class="tools" style="margin-top:8px">
+<label><input id="reference" type="checkbox" checked>离线参考</label>
+<label><input id="lane" type="checkbox" checked>预测车道</label>
+<label><input id="join" type="checkbox" checked>有向连接</label>
+<label><input id="unknown" type="checkbox">待核连接</label>
+<label><input id="miss" type="checkbox" checked>漏接</label>
+<label><input id="samples" type="checkbox">查询采样点</label>
+<label><input id="van" type="checkbox" checked>自车</label>
+<small class="right" id="stamp"></small></div>
+<div id="canvasGrid">
+<article id="cams" class="card"><h3 class="row">四路相机<a class="right" id="original" href="http://127.0.0.1:32785/">点云 ↗</a></h3><div class="poster"></div>
+<div id="inspect"><small id="sub">同帧参考</small><span id="frameDelta"></span><p id="detail"></p></div><div class="meta" id="counts"></div></article>
+</div>
+<div class="row" id="legend"><span class="swatch" style="--c:#a4b6c7">参考中心线</span><span class="swatch" style="--c:#54eba3">正确连接</span><span class="swatch" style="--c:#fc7089">已知误接</span><span class="swatch" style="--c:#e4aaff">漏接</span><span class="swatch" style="--c:#938ca9">待核连接</span><span class="swatch" style="--c:#ffe6a9">查询中心点</span><span id="hover" class="right">车头向上 · 每格 4 m · 滚轮缩放</span></div>
+<p id="note"></p>
+<details><summary>车道查询、图层与评分说明</summary>
+<p>每条查询沿行驶方向取 12 个位置。在每个位置采样中心、左右边界以及中心两侧各 0.25 m、0.60 m 的原生特征。点位由模型的初始车道提议给出。几何分支沿切线和法线修正车道，连接分支比较上游末端与下游起点。放大后可查看侧向采样点。图中的采样点来自地图融合输出做最后一次修正之前的中心和边界。</p>
+<p>地图融合含历史与既有导航先验。当前实测分支不读取历史与地图。灰色虚线是评分用的参考中心线，不输入模型。漏接包括端点车道未配对的情况。待核连接包含端点无法配对或没有已知标注的连接，默认可通过图层开关查看。浅色中心线表示未在 1 米内配对的预测。</p>
+<p>选择改善或退步会跳到整套开发集的变化帧。查看末次修正时，第二列显示同一查询模型、同一帧的最终修正前输出。上游时序记忆保持不变。各图的平移和缩放保持同步。</p>
+</details>
+</main>
+<section id="eval" hidden>
+<div id="reviewTables"></div><div class="card box"><h3>逐段复核</h3><div class="scroll" id="caseList"></div></div>
+</section>
+<section id="vehiclesPane" hidden>
+<div class="cards">
+<div class="card box"><h3 class="new">同向 · 立体与多焦段</h3><p>双目测距需要公共视野，广角镜头可以补充边缘。前方有两路或三路，无法说明侧后方的共视面积。</p></div>
+<div class="card box"><h3 class="old">相邻 · 行车与泊车</h3><p>SuperVision 列出四路 100° 角部相机，另有四路 195° 近距相机。奔驰同样分组列出行车和泊车镜头。</p></div>
+<div class="card box"><h3 class="blue">周向 · 拼接和盲区</h3><p><a href="https://www.ti.com/jp/lit/wp/spry270a/spry270a.pdf#page=4" target="_blank" rel="noopener noreferrer">TI 参考设计 ↗</a> 在重叠区处理拼接。沃尔沃手册指出相机之间存在盲区。360° 画面不能证明处处共视。</p></div>
+</div>
+<div id="models" class="card box">
+<div class="row"><h3>行车感知与近距环视</h3><small id="entries">24 项</small>
+<select id="showFamily" class="right" aria-label="按证据筛选"><option value="">全部资料</option><option value="角度">公开镜头角度</option><option value="盲区">手册注明盲区</option><option value="前视">前视多目</option><option value="布局">感知配置</option><option value="环视">近距环视</option></select></div>
+<div class="scroll"><table><thead><tr><th>证据</th><th>车型或系统</th><th>公开配置</th><th>能判断的范围</th><th>来源</th></tr></thead>
+<tbody><tr data-kind="角度"><td>角度</td><td>极氪 001 · SuperVision</td><td>平台前向主摄 120°、窄角 28°，前后向角部各两路 100°，后向 60°，另有四路 195° 近距环视。</td><td>同向前摄可共享远处目标。195° 属于近距镜头，不能套到角部行车相机。具体车辆的镜头版本仍需核实。</td><td><a href="https://ir.mobileye.com/news-releases/news-release-details/mobileye-supervisiontm-pilot-functions-added-110000-zeekr" target="_blank" rel="noopener noreferrer">装车公告 ↗</a> <a href="https://ir.mobileye.com/static-files/245c9e7c-db18-443e-ba65-3613ad260873#page=18" target="_blank" rel="noopener noreferrer">传感器表 ↗</a></td></tr>
+<tr data-kind="角度"><td>角度</td><td>奔驰 S 级 / EQS · DRIVE PILOT</td><td>2023 财年资料列出前向立体相机 70°、后向相机 50°，泊车包四路各 180°。</td><td>立体测距需要前向共视。泊车与行车镜头分工不同，资料未给出有效地面交集。</td><td><a href="https://group.mercedes-benz.com/dokumente/investoren/praesentationen/mercedes-benz-ir-equityroadshowpresentation-fy-2023.pdf#page=80" target="_blank" rel="noopener noreferrer">厂商资料 ↗</a></td></tr>
+<tr data-kind="盲区"><td>盲区</td><td>沃尔沃 XC90 · PAC</td><td>格栅、后牌照上方、两侧后视镜各一路。</td><td>车主手册明确标出了相机视野之间的盲区。四画面合成后仍可能有物体看不见。</td><td><a href="https://www.volvocars.com/uk/support/car/xc90/21w22/article/3ecaabd4c7ea7793c0a81f6f0b7a9421_1d8dded48c2446fbc0a8cc7248022308_4b48936ac7ee3f2cc0a81f6f1d2bd796_3305be548e537218c0a801517a9cf4d3/" target="_blank" rel="noopener noreferrer">安装位置 ↗</a> <a href="https://www.volvocars.com/us/support/car/xc90/16w46/article/3ba5e843aab4cfe4c0a801e8008db80c/2a308afecd535c03c0a80151455290d2/bbeceac0df01e1f5c0a801513c14a1f7/" target="_blank" rel="noopener noreferrer">盲区说明 ↗</a></td></tr>
+<tr data-kind="前视"><td>前视</td><td>斯巴鲁 Crosstrek · 日规 EyeSight</td><td>新双目单元搭配一台前向广角单目相机。</td><td>双目在共同视野内测距，广角扩展低速侧前方识别。不能外推车身四角重叠。</td><td><a href="https://www.subaru.co.jp/pdf/news-en/en2022_0915_2_2022-09-14-174238.pdf#page=4" target="_blank" rel="noopener noreferrer">斯巴鲁 ↗</a></td></tr>
+<tr data-kind="前视"><td>前视</td><td>小鹏 G9 · 首发 XPILOT 4.0 方案</td><td>前向 800 万像素双目，另有 290 万像素侧向相机。</td><td>双目依赖前方共同视野，前侧交界位置没有完整参数。</td><td><a href="https://www.xpeng.com/news/017f633f682a7f4f58e62c9e206e0151" target="_blank" rel="noopener noreferrer">小鹏 ↗</a></td></tr>
+<tr data-kind="前视"><td>前视</td><td>比亚迪 秦 L DM-i 智驾版 / 夏</td><td>天神之眼 C 使用前视三目及 5R12V 配置。</td><td>三个前向镜头不能用来推算四角处同时可见的路面。</td><td><a href="https://www.news.cn/auto/20250211/08aa3e356c8340d19badebae13c0c138/c.html" target="_blank" rel="noopener noreferrer">架构 ↗</a> <a href="https://www.news.cn/auto/20250221/a5aa825e36f14bdfadbac61070943f69/c.html" target="_blank" rel="noopener noreferrer">车型 ↗</a></td></tr>
+<tr data-kind="前视"><td>前视</td><td>宝马 3 系 Touring · 2019 选装</td><td>Driving Assistant Professional 提供前视三焦相机。</td><td>多焦段服务于不同距离，无法据此判断与侧相机的重叠。</td><td><a href="https://www.press.bmwgroup.com/global/article/attachment/T0296372DE/437573#page=29" target="_blank" rel="noopener noreferrer">宝马 ↗</a></td></tr>
+<tr data-kind="布局"><td>布局</td><td>特斯拉 Model Y · 美版手册所示</td><td>风挡上方两路、门柱两路、前翼子板两路，前保险杠和后牌照上方各一路。</td><td>有多路前向与侧向视角。不同年份配置有差异，手册未量化相交区域。</td><td><a href="https://www.tesla.com/ownersmanual/modely/en_us/GUID-682FF4A7-D083-4C95-925A-5EE3752F4865.html" target="_blank" rel="noopener noreferrer">车主手册 ↗</a></td></tr>
+<tr data-kind="布局"><td>布局</td><td>问界 M9 纯电 · 2024 手册</td><td>手册分别标注前视、侧视、后视和全景环视相机。</td><td>侧视与环视需分开核对，不能把所有图像当作相同朝向和焦距。</td><td><a href="https://aito.auto/dam/content/dam/aito/cn/service/pdf/m9ev-product-manual-20240611.pdf#page=134" target="_blank" rel="noopener noreferrer">车主手册 ↗</a></td></tr>
+<tr data-kind="布局"><td>布局</td><td>极星 4 · 阿联酋版</td><td>驾驶辅助列出 11 台外部相机。环视画面使用前后及两个后视镜相机。</td><td>明确了四路环视来源，没有逐镜头视场和标定。</td><td><a href="https://www.polestar.com/en-ae/polestar-4/safety/" target="_blank" rel="noopener noreferrer">极星 ↗</a></td></tr>
+<tr data-kind="布局"><td>布局</td><td>小米 SU7 · 首发参数表</td><td>表列三个版本均有 11 个车外摄像头。</td><td>数量明确，表中未给出每一路的有效水平视场和安装姿态。</td><td><a href="https://s1.xiaomiev.com/activity-outer-assets/0328/env/SU7%E5%8F%82%E6%95%B0%E9%85%8D%E7%BD%AE%E8%A1%A8328.pdf#page=6" target="_blank" rel="noopener noreferrer">小米 ↗</a></td></tr>
+<tr data-kind="布局"><td>布局</td><td>蔚来 ET7 · 首发 Aquila</td><td>发布资料列出 11 台 800 万像素高清相机，并有 LiDAR 与雷达。</td><td>像素数和相机数无法确定车外地面共视面积。</td><td><a href="https://ir.nio.com/static-files/a69d7cd0-ef1e-43bf-a395-1e39f9c68a91#page=7" target="_blank" rel="noopener noreferrer">蔚来 ↗</a></td></tr>
+<tr data-kind="布局"><td>布局</td><td>理想 L9 · 首发 AD Max</td><td>6 台 800 万和 5 台 200 万像素相机，另含前向 LiDAR 等传感器。</td><td>整套传感器的周向检测能力无法折算为双相机共视比例。</td><td><a href="https://ir.lixiang.com/static-files/14e38a9f-8f95-429f-b385-f0696b69620f#page=3" target="_blank" rel="noopener noreferrer">理想 ↗</a></td></tr>
+<tr data-kind="布局"><td>布局</td><td>日产 ProPILOT 2.0</td><td>技术报告列出七台相机与五个雷达，给出传感器布局示意。</td><td>示意图可供检查方向，缺少逐像素有效范围和精确位姿。</td><td><a href="https://www2.nissan-global.com/EN/TECHNICALREVIEW/pdf/topic/NISSAN_TECHINICAL_REVIEW_87_En_SP1.pdf#page=5" target="_blank" rel="noopener noreferrer">日产技术报告 ↗</a></td></tr>
+<tr data-kind="布局"><td>布局</td><td>本田第十一代雅阁 · SENSING 360</td><td>前方感知相机水平视场约 100°，前中与四角共五个毫米波雷达。</td><td>周向感知包含雷达。单从这套描述无法认定环车存在相机间重叠。</td><td><a href="https://global.honda/en/tech/serial/ACCORD_50th_part03/?from=ACCORD_50th_part02" target="_blank" rel="noopener noreferrer">本田技术 ↗</a></td></tr>
+<tr data-kind="布局"><td>布局</td><td>Lucid Air · DreamDrive Pro</td><td>厂商列出的套件包括 14 台相机、1 台 LiDAR、5 个雷达和 12 个超声波传感器。</td><td>套件总数不等于可同时参与车外建图的路数。</td><td><a href="https://ir.lucidmotors.com/news-releases/news-release-details/lucid-announces-integration-its-proprietary-dreamdrive-pro" target="_blank" rel="noopener noreferrer">Lucid ↗</a></td></tr>
+<tr data-kind="环视"><td>环视</td><td>本田 Multi-View Camera System</td><td>车头、车尾、左右后视镜共四路。前方广角显示约 180°。</td><td>前方显示范围无法代表其余镜头的水平视场。</td><td><a href="https://global.honda/en/tech/Multi-View_Camera_System_MVCS/" target="_blank" rel="noopener noreferrer">本田技术 ↗</a></td></tr>
+<tr data-kind="环视"><td>环视</td><td>日产 Intelligent Around View Monitor</td><td>四路广角合成俯视图，部分版本支持前方 180° 画面。</td><td>只公开前方显示角，无法推算四路地面交集。</td><td><a href="https://www.nissan-global.com/EN/INNOVATION/TECHNOLOGY/ARCHIVE/IAVM/" target="_blank" rel="noopener noreferrer">日产技术 ↗</a></td></tr>
+<tr data-kind="环视"><td>环视</td><td>丰田 RAV4 · 2016 款 Bird’s Eye View</td><td>车头、两侧后视镜和车尾四路画面。</td><td>公开了安装区域，未提供完整光学参数。</td><td><a href="https://pressroom.toyota.com/2015-nyias-toyota-rav4-hybrid-reveal-release/" target="_blank" rel="noopener noreferrer">丰田 ↗</a></td></tr>
+<tr data-kind="环视"><td>环视</td><td>现代 IONIQ 5 N · SVM</td><td>一台前广角、两台外后视镜下方侧广角和一台后广角。</td><td>位置和数量明确，交界处共视面积未知。</td><td><a href="https://dmassets.hyundai.com/is/content/hyundaiautoever/IONIQ_5N_MY25pdf#page=442" target="_blank" rel="noopener noreferrer">用户手册 ↗</a></td></tr>
+<tr data-kind="环视"><td>环视</td><td>大众 Golf · Area View</td><td>四台相机合成车辆周围的画面。</td><td>拼接方式不能给出未裁切前的共视范围。</td><td><a href="https://www.volkswagen-newsroom.com/en/the-new-golf-world-premiere-18074/the-new-assist-systems-18078" target="_blank" rel="noopener noreferrer">大众 ↗</a></td></tr>
+<tr data-kind="环视"><td>环视</td><td>福特 F-150 · 2019 选装环视</td><td>四台相机组成低速前进与倒车使用的俯视画面。</td><td>无法由泊车画面推断高速行车相机的共视。</td><td><a href="https://www.ford.com/cmslibs/content/dam/brand_ford/en_us/brand/resources/general/pdf/brochures/19_F150_Accessiblity_full.pdf#page=12" target="_blank" rel="noopener noreferrer">福特 ↗</a></td></tr>
+<tr data-kind="环视"><td>环视</td><td>雪佛兰 HD Surround Vision</td><td>车辆后方、车头格栅或标志处以及左右后视镜共四路。</td><td>四路合成俯视图。资料未给出相邻镜头的交集。</td><td><a href="https://www.chevrolet.com/support/vehicle/driving-safety/mirrors-and-cameras/surround-vision" target="_blank" rel="noopener noreferrer">雪佛兰 ↗</a></td></tr>
+<tr data-kind="环视"><td>环视</td><td>马自达 CX-5 · 美版 2026</td><td>用户手册列出两侧镜位相机、前格栅区域相机和后相机。</td><td>车身安装示意未标注地面交叠尺度。</td><td><a href="https://www.mazdausa.com/siteassets/global-resources/vehicle-resources/owner-manuals/2026/cx-5/2026-cx-5-owners-manual.pdf" target="_blank" rel="noopener noreferrer">用户手册 ↗</a></td></tr></tbody></table></div>
+<p>下列 24 项包括量产车型配置和跨车型系统，覆盖中、美、欧、日、韩厂商。每行限定为所链接的版本。车型年款、市场和选装包会改变硬件。公开资料不足以覆盖所有量产车，也不足以按同一口径计算各车的真实路面重叠率。</p></div><div class="card box"><h3>方向重叠与路面面积</h3><p>只有已知有效水平视场、安装朝向并设定观察距离，角度比较才有物理意义。以下只作远处的方向示例，假设相邻光轴夹角 90°，光心平移可忽略，标称视场均为水平有效角。两个等角度视锥的相邻交集宽度在此例为 max(0, 视场角 − 90°)。105°、180° 和 195° 对应 15°、90°、105°。厂商表中的开角不一定指有效水平视场，鱼眼还需专门的畸变和裁切模型。这些推算不能换算为车型的地面重叠百分比。</p></div></section>
+<section id="optics" hidden>
+<div class="card box footprint">
+<canvas width="768" height="864" id="coverage" aria-label="核心区四相机地面投影与重叠区"></canvas>
+<div>
+<div class="row"><h2>四路相机 · 地面投影</h2><select id="angle" aria-label="假设水平视场"><option value="0">105° · 录制参数</option><option value="1">90° · 模拟</option><option value="2">80° · 模拟</option></select></div>
+<div id="distribution"></div><div id="radii" class="scroll"></div>
+<p>以车体原点计算距离。核心区前 28 米、后 8 米、左右各 16 米。颜色表示地面高度取零时能投影到的相机。黄色表示多路重叠，深色表示地面未覆盖。车辆、遮挡和地面起伏会改变实际可见范围。</p>
+<p>更换视场只模拟几何覆盖，保持相机安装位置和朝向。下方模型评测使用原始四路图像。</p></div>
+</div>
+<div class="card box"><h3>历史图像能补到哪里　<small>Town15 · 105° 录制参数 · 不随模拟视场改变</small></h3>
+<div class="scroll"><table><thead><tr><th>区域</th><th>回看</th><th>平均平移</th><th>同相机</th><th>其他相机</th><th>仅其他相机</th><th>当帧盲区有历史</th></tr></thead><tbody>
+<tr><td>核心区</td><td>0.1 s</td><td>0.38 m</td><td>99.47%</td><td>1.13%</td><td class="new">0.11%</td><td class="old">4.87%</td></tr>
+<tr><td>核心区</td><td>0.5 s</td><td>1.89 m</td><td>96.29%</td><td>6.36%</td><td class="new">2.05%</td><td class="old">18.76%</td></tr>
+<tr><td>核心区</td><td>1 s</td><td>3.76 m</td><td>90.23%</td><td>13.81%</td><td class="new">6.57%</td><td class="old">35.54%</td></tr>
+<tr><td>8 m 以内</td><td>0.1 s</td><td>0.38 m</td><td>95.57%</td><td>0.74%</td><td class="new">0.69%</td><td class="old">4.87%</td></tr>
+<tr><td>8 m 以内</td><td>0.5 s</td><td>1.89 m</td><td>79.61%</td><td>6.92%</td><td class="new">6.40%</td><td class="old">18.76%</td></tr>
+<tr><td>8 m 以内</td><td>1 s</td><td>3.76 m</td><td>69.27%</td><td>16.03%</td><td class="new">14.44%</td><td class="old">35.54%</td></tr>
+</tbody></table></div><p>43 段 9,598 帧中，9,168 帧可在同一段内同时回看三个时距。用轮速和陀螺仪恢复相对运动，按平地投影到历史相机。前三项覆盖率以当帧仅一路可投影的格为分母，同相机和其他相机可能同时覆盖。最后一项的分母是当帧四路都投不到的格。统计包含车体下方，未剔除遮挡或动态物体。</p></div>
+<div id="calTables"></div>
+</section>
+<section id="fit" hidden><div class="cards" id="trio"></div>
+<div class="box card"><h3>查询版整模批次损失　<small>最近 200 次更新</small></h3><canvas id="charts"></canvas></div>
+<div class="box card"><h3>训练与评测边界</h3>
+<p>查询版从零初始化门控第 54,784 步续训。逐批检查 256 个窗口、8 段、2,024 帧。第 55,040 步单独冻结，整模可继续更新。训练页展示活动进程，评测页只比较三份相同步数的权重。</p>
+<p>原始四路相机、DINOv3、LiDAR、原生 256 × 256 细节、时序与地图融合、车道几何和有向连接共同优化。几何和连接修正分别从零开始学习。开发集独立评测 43 段，共 9,598 帧，段内按时间连续更新，跨段清空记忆。</p>
+<p id="clock"></p></div></section>
+</div>
+<footer hidden><button id="back" aria-label="上一帧">‹</button><button id="play">▶ 播放</button><button id="next" aria-label="下一帧">›</button><small id="sec" class="desk"></small><input id="slider" type="range" min="0" max="1" value="0" aria-label="帧序号"><small id="count"></small><select id="speed" aria-label="速度"><option value="2">2 帧/秒</option><option value="5" selected>5 帧/秒</option><option value="10">10 帧/秒</option></select></footer>
+<script src="/van.js"></script><script src="/query.js"></script></html>

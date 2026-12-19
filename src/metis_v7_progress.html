@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS · V7 训练与遮挡溯源</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.65 system-ui,sans-serif;color:#142d46;background:#f2f6fa;margin:0}
+main{max-width:1240px;padding:22px;margin:auto}section{padding:20px 24px;margin:16px 0;border:1px solid #d9e2ed;background:white;border-radius:14px;overflow:auto}
+b{color:#075bbe}a{color:#075bbe;text-decoration:none}a:hover{text-decoration:underline}h1{font-size:26px;margin:12px 0}h2{font-size:19px;margin:0 0 8px}
+nav,.bar{display:flex;gap:16px;align-items:center;flex-wrap:wrap}nav strong{letter-spacing:3px}nav a:first-of-type{margin-left:auto}
+table{width:100%;white-space:nowrap;font-size:14px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:6px 11px;text-align:right;border-bottom:1px solid #e3edf7}th:first-child,td:first-child{text-align:left}
+th{background:#edf3f8;color:#415c7a;font-weight:500}tr:hover{background:#f0f8ff}
+button,select{border:1px solid #c9d7ea;font:inherit;color:#164575;background:white;padding:5px 10px;border-radius:7px;cursor:pointer}
+p{margin:8px 0;color:#47617b}.ok{background:#e0f4ef;color:#056c56}.miss{color:#a45232}#status{color:#046954}
+progress{width:100%;accent-color:#087c76}small{color:#496887}.scroll{overflow:auto;max-height:435px}
+</style>
+<main><nav><strong>METIS</strong> Town15　/　MetisMap V7 <a href="./" id="live" hidden>本轮相机与 BEV</a><a href="http://127.0.0.1:32777/?view=report">上轮 F 对照</a></nav>
+<h1>历史地图融合与跨帧身份关联</h1>
+<section><h2>训练进度</h2><p id="status">正在加载…</p><progress id="progress" max="7" value="0"></progress>
+<p>1,811 段 · 444,877 帧，另含 53,166 个模拟遮挡时刻。冻结 V6，训练历史几何修正与有向连接。只用 9,598 帧开发集选模。</p>
+<p id="params"></p><table id="loss"></table><p id="policy"></p></section>
+<section id="trace"><h2>全遮挡一秒 · 149 个窗口逐帧溯源</h2>
+<p>从 F 的 152 个零命中窗口中，选出最终几何找不齐两个不同候选的 149 个。按最后一次存在合格候选的阶段分组，次序不能证明因果。所有标注只用于离线复核。</p>
+<div class="bar"><select id="why" aria-label="失效阶段"></select><button id="prev">‹</button><select id="case" aria-label="窗口"></select><button id="next">›</button>
+<a id="video">原相机与 BEV</a><a id="new" hidden>本轮对比</a><a href="trace.json">原始记录</a></div>
+<p id="detail"></p><div class="scroll"><table id="timeline"></table></div>
+<p>数值为米。在全部参考有向边中取最佳的一对不同候选，显示两条车道平均点距中较大的一项。绿色表示两端均在 1 米内，悬停可查看候选和参考索引。每列独立匹配。遮挡十帧使用同一历史锚点，逐帧只更新里程计。F 仅在满一秒终点复算。</p></section>
+<section><h2>遮挡前的观测 · 最多追溯 3 秒</h2>
+<p>下表均对齐到满一秒终点，按从近到远排列。“直接”使用历史帧修正后的直接预测。“重叠”只要求同向且至少一侧有 6 个采样点距另一条线小于 1.15 米。它不等于车道命中。“原帧”还要求在当时帧命中对应的重叠车道。点击帧号可核对当时的相机与地图。</p>
+<div class="scroll"><table id="past"></table></div></section></main>
+<script>
+const $=k=>document.getElementById(k),q=new URLSearchParams(location.search);
+const why={absent:'未找到双端重叠',extent:'仅有局部重叠',history:'较早有候选，锚点未保留',anchor:'锚点写入或平滑',crop:'边界裁切或延伸',adjust:'V6 几何修正',merge:'合并',expire:'过期或长度过滤',revisit:'历史补回',fusion:'F 地图修正'};
+function table(k,h,v){$(k).innerHTML='<thead><tr>'+h.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+v.map(a=>'<tr>'+a.map(t=>'<td>'+t+'</td>').join('')+'</tr>').join('')+'</tbody>'}
+async function get(p){let r=await fetch(p,{cache:'no-store'});return r.ok?await r.json():null}
+let rows=[],list=[],ready=false;
+function show(){
+ const r=list[+$('case').value];if(!r)return;
+ const link='?set=held&clip='+r.clip+'&at='+r.at+'&phase=sweep&filter=all&left=guard&arm=';
+ $('video').href='http://127.0.0.1:32777/'+link+'fusion';$('new').href='./'+link+'v7h';
+ $('detail').textContent='终点帧 '+r.frame+'　·　'+r.target+' 条参考连接　·　'+why[r.reason]+'　·　锚点帧 '+r.history.at(-1).frame;
+ const gap=v=>v?'<span class="'+(v[0]<=1?'ok':'miss')+'" title="参考 '+v[1]+' → '+v[2]+'，候选 '+v[3]+' → '+v[4]+'">'+v[0].toFixed(3)+'</span>':'—';
+ table('timeline',['遮挡时长','帧号','参考边','刚体投影','裁切与延伸','修正','合并','过滤','历史补回','F'],r.steps.map((s,i)=>[s.dt.toFixed(2)+' s',s.frame,s.links,...s.gap.map(gap),i===9?gap(r.f):'—']));
+ table('past',['距锚点','帧号','直接车道','原帧','重叠','上游','直接','边界调整','地图投影'],[...r.history].reverse().map(s=>[s.dt.toFixed(2)+' s','<a href="http://127.0.0.1:32777/?set=held&clip='+r.clip+'&at='+s.at+'&left=guard&arm=fusion">'+s.frame+'</a>',s.observed,s.native?'是':'否',s.overlap?'是':'否',...[s.raw,s.direct,s.crop,s.map].map(gap)]));
+ history.replaceState(null,'','?frame='+r.frame+location.hash)
+}
+function select(frame){
+ list=rows.filter(r=>!$('why').value||r.reason===$('why').value);
+ $('case').innerHTML=list.map((r,i)=>'<option value="'+i+'">'+(i+1)+' / '+list.length+'　帧 '+r.frame+'</option>').join('');
+ $('case').value=Math.max(0,list.findIndex(r=>r.frame===frame));show()
+}
+async function refresh(){
+ const [s,t,p]=await Promise.all(['stage.json','training.json','chosen.json'].map(get));
+ $('status').textContent=s?.text||'准备中';
+ if(t){$('progress').value=t.curves.length;$('progress').max=t.epochs;
+ $('params').textContent=t.params.toLocaleString()+' 个可训练参数　·　'+t.counts[2].toLocaleString()+' 条车道　·　'+t.counts[3].toLocaleString()+' 对已知方向关系';
+ table('loss',['轮次','学习率','车道损失','连接损失','累计训练用时'],t.curves.map(a=>[a.epoch,a.lr.toFixed(6),...a.loss.map(v=>v.toFixed(5)),a.seconds+' s']))}
+ if(p)$('policy').textContent=p.summary;
+ ready=(await fetch('metrics.json',{method:'HEAD',cache:'no-store'})).ok;
+ $('live').hidden=$('new').hidden=!ready;
+ if(ready&&!location.pathname.endsWith('training.html'))location.replace('./training.html'+location.search+location.hash)
+}
+get('trace.json').then(v=>{rows=v.rows;$('why').innerHTML='<option value="">全部 149 窗</option>'+Object.entries(v.summary).map(([k,n])=>'<option value="'+k+'">'+why[k]+'　'+n+'</option>').join('');
+ $('why').onchange=()=>select();$('case').onchange=show;
+ for(let [k,d] of [['prev',-1],['next',1]])$(k).onclick=()=>{$('case').value=(+$('case').value+d+list.length)%list.length;show()};
+ select(+q.get('frame'));if(location.hash==='#trace')$('trace').scrollIntoView()
+});
+refresh();setInterval(refresh,12000)
+</script></html>

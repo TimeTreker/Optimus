@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS · 整模训练与回放</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#dfeaf6;background:#090f18;font:14px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums;--muted:#98aec4;--teal:#4ee3c5;--blue:#5bcdf9;--edge:#26384c}
+main,header,footer{max-width:1740px;margin:auto}main{padding:14px 22px 96px}
+a{color:var(--teal);text-decoration:none}header,.row,section h3,footer,.group{display:flex;align-items:center;gap:10px}
+header{border-bottom:1px solid var(--edge);height:58px;padding:0 22px;gap:26px}
+header strong{letter-spacing:.14em;color:white;font-size:18px}header b{font-size:14px;color:var(--teal);padding:17px 5px 14px;border-bottom:2px solid}
+small,.muted,summary{font-size:13px;color:var(--muted)}.push{margin-left:auto}
+.row{flex-wrap:wrap;margin:0 0 12px}.group{gap:14px;flex-wrap:wrap}
+section,.panel,footer{background:#101b29;border:1px solid var(--edge);border-radius:12px;overflow:hidden}
+.panel{padding:13px 16px;margin-bottom:13px}
+.cards,.studio,.ratios,.cams{display:grid;gap:12px}.cards{grid-template-columns:1fr 1fr 1fr 1.85fr;align-items:center}
+.cards div+div,.ratios div+div{border-left:1px solid var(--edge);padding-left:22px}
+.cards strong{font-size:24px;display:block;font-weight:580}.cards small{display:block}.cards .device strong{font-size:18px}
+.studio{grid-template-columns:.98fr 1fr 1fr;align-items:start}h3{margin:0;padding:12px 14px;font-size:15px;font-weight:550;background:#122031;border-bottom:1px solid var(--edge)}
+h3 small{font-size:12px;margin-left:auto}.cams{grid-template-columns:1fr 1fr;gap:5px;padding:8px}.cams>div{position:relative;line-height:0}
+canvas{width:100%;border-radius:5px}.cams span{position:absolute;bottom:6px;left:6px;padding:1px 6px;border-radius:4px;line-height:17px;font-size:12px;background:#071726cf}
+.chart,.bevs{width:100%;display:block;background:#0a1521}.chart{height:88px;background:none}.bevs{height:clamp(405px,calc(23vw + 196px),740px)}
+.side{padding:12px 15px;border-top:1px solid var(--edge)}.ratios{grid-template-columns:repeat(3,1fr);margin:7px 0}.ratios div+div{padding-left:12px}
+.ratios strong{display:block;font-weight:550;font-size:20px;white-space:nowrap}
+.hint{font-size:12px;background:#111f30;padding:10px 14px;color:#a3bacd}
+.teal,.good{color:var(--teal)}.blue{color:var(--blue)}.orange{color:#ffbb68}.bad{color:#ff8090}
+button,select{font:inherit;font-size:13px;background:#172638;padding:6px 12px;border:1px solid #304459;border-radius:7px;color:inherit;cursor:pointer}
+button:hover,select:hover{border-color:var(--teal)}
+button.primary{background:var(--teal);color:#031d24;font-weight:650;padding:6px 20px}
+label,summary{cursor:pointer;white-space:nowrap}label{font-size:13px}input{vertical-align:middle;accent-color:var(--teal)}
+footer{position:fixed;bottom:12px;z-index:5;left:22px;right:22px;padding:11px 14px;box-shadow:0 0 28px #02070f99;background:#101e2ef7}
+input[type=range]{flex:1;min-width:28px;cursor:pointer}
+details{margin-top:14px}summary{font-size:14px;color:#dfeaf6}
+table{border-collapse:collapse;width:100%;text-align:right}td,th{padding:7px;border-bottom:1px solid var(--edge)}td:first-child,th:first-child{text-align:left}th{color:var(--muted);font-weight:500}
+@media(max-width:1080px){.studio{grid-template-columns:1fr 1fr}.sensor{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.sensor h3{grid-column:1/-1}.sensor .side{grid-column:2}.cams{grid-row:2/4}.cards{grid-template-columns:1fr 1fr}.cards div+div{border:0;padding-left:0}.bevs{height:54vw}}
+@media(max-width:720px){header{gap:14px;padding:0 12px}header small,header span,header a:last-of-type,.group span.extra,#speed{display:none}
+main{padding:10px 10px 92px}.studio,.sensor{display:block}.bevs{height:103vw}section{margin-bottom:12px}footer{left:6px;right:6px;bottom:6px;gap:4px;padding:8px}footer button,button.primary{padding:6px 7px;font-size:12px}footer{font-size:12px}.cards strong{font-size:19px}.panel{padding:10px;overflow:auto}table{font-size:12px}header a{font-size:12px}}
+</style>
+<header><strong><svg width="26" height="21" viewBox="0 0 28 22" style="vertical-align:-3px"><path d="M1 20 7 2h2l5 9 5-9h2l6 18M8 20l3-7 3 6 3-6 3 7" fill="none" stroke="#40e6cb" stroke-width="2.3"/></svg> METIS</strong><small>Town15</small><b>整模训练</b><a id="library" hidden>开发者回放 ↗</a><a href="projection.html" id="proj">相机与点云投影 ↗</a><a href="projection.html?layout=desk" id="deskLink">地图联调 ↗</a><a href="http://127.0.0.1:32781/full/">上一轮全量回放 ↗</a><span class="push teal" id="stamp"></span></header>
+<main>
+<div class="panel cards">
+<div><small>当前轮次</small><strong id="epoch">—</strong><small id="epochs">读取上限中</small></div>
+<div><small>本轮已训练帧数</small><strong id="count">—</strong><small id="throughput">每轮 444,877 帧</small></div>
+<div><small>优化器更新</small><strong class="teal" id="updates">—</strong><small id="progress"></small></div>
+<div class="device"><small id="schedule">每 30 分钟检查 GPU</small><strong id="worker">读取训练状态…</strong><small id="usage"></small></div>
+</div>
+<div class="row">
+<select id="mode"><option value="pair">单帧感知与融合建图</option><option value="evolve">训练前后 · 融合建图</option><option value="source">单帧车道与历史支持</option></select>
+<select id="range"><option value="core">核心区 36 × 32 m</option><option value="all">全域候选 87 × 64 m</option></select>
+<label class="orange"><input type="checkbox" id="sd">SD 道路先验</label>
+<label style="color:#d299ff"><input type="checkbox" id="history">历史支持</label>
+<label style="color:#ff9ebe"><input type="checkbox" id="markers" checked>交通要素</label>
+<label class="teal"><input type="checkbox" id="space">占用与自由空间</label><label style="color:#ffaa80"><input type="checkbox" id="future">1 秒占用</label>
+<label style="color:#fff4ae"><input type="checkbox" id="divider">虚拟分隔线</label>
+<span class="push muted" id="sample"></span>
+</div>
+<div class="studio">
+<section class="sensor"><h3>四路相机　<label><input id="cameraOn" type="checkbox" checked>叠加感知</label> <small id="tag"></small></h3>
+<div class="cams" id="cams" style="cursor:zoom-in"></div><div class="hint" id="groundNote"></div>
+<div class="side"><div class="row">本帧正确连接 <small class="push" id="shift"></small></div>
+<div class="ratios" id="hit"></div><small id="explain"></small></div>
+<div class="side"><div class="row">联合训练损失 <span class="push teal" id="loss"></span></div>
+<svg class="chart" id="chart" viewBox="0 0 400 88" preserveAspectRatio="none"></svg><small id="step"></small></div></section>
+<section><h3 class="orange" id="la">单帧感知</h3><svg class="bevs" id="left"></svg><div class="hint" id="lh"></div></section>
+<section><h3 class="blue" id="ra">融合建图</h3><svg class="bevs" id="right"></svg><div class="hint" id="rh"></div></section>
+</div>
+<div class="row" style="margin-top:12px"><b>固定开发片段</b><small>32 帧 · 仅供训练观察，完整开发集共 9,598 帧</small></div>
+<div class="panel"><table><thead><tr><th>核心区输出</th><th>车道 F1</th><th>半米命中</th><th>正确连接</th><th>连接召回</th><th>已知误接</th></tr></thead><tbody id="metrics"></tbody></table>
+<small>一秒投影只用一秒前的融合图和里程计，不读取间隔内观测。开发片段未经过部署端的轨迹关联与合并。宽域候选单独显示，不计入核心区分数。</small></div>
+<details class="panel" open><summary>训练速度与耗时</summary><div id="timing" class="muted">载入分段计时…</div>
+<div id="pairSpeed"></div><small>同帧测速使用独立模型副本和相同的预热数据，包含读取、前向、反向与参数更新。实际长期速度还包括首次读盘、验证和保存。</small></details>
+<details class="panel" id="f1"><summary>车道 F1 退步分析 · 固定 32 帧</summary>
+<table><thead><tr><th>融合建图</th><th>预测数</th><th>匹配数</th><th>误检</th><th>漏检</th><th>车道 F1</th><th>正确连接</th></tr></thead>
+<tbody><tr><td>训练起点</td><td>532</td><td>153</td><td>379</td><td>81</td><td>39.95%</td><td>69</td></tr>
+<tr><td>第 51,200 次</td><td>661</td><td>134</td><td>527</td><td>100</td><td>29.94%</td><td>45</td></tr>
+<tr><td><a href="?step=51840&mode=evolve&at=7">第 51,840 次 ↗</a></td><td>644</td><td>143</td><td>501</td><td>91</td><td>32.57%</td><td>57</td></tr></tbody></table>
+<p>第 51,200 次保留了指标，逐帧复核使用第 51,840 次权重。用后一份权重复核时，501 条误检中有 491 条与最近参考的平均距离超过 1 米。提高门限至 0.65 后车道 F1 达到 44.24%，正确连接却只剩 44 条。训练继续沿用 0.35。</p>
+<a href="projection.html?step=51840&at=28">查看同帧相机与点云 ↗</a>　<small>此处是开发片段的诊断，尚不能代表完整开发集。</small></details>
+<details class="panel"><summary id="audittitle">梯度与更新核验</summary><table id="audit"></table></details>
+<details class="panel"><summary>完整开发集 · 逐轮验证</summary><div id="full"></div></details>
+</main>
+<footer><button id="prev" aria-label="上一帧">‹</button><button class="primary" id="play">▶ 播放</button><button id="next" aria-label="下一帧">›</button>
+<input id="pos" type="range" min="0" max="31" value="0" aria-label="帧位置"><span id="frame">—</span><button class="teal" id="plus" title="跳至下一处连接改善，连接相同时比较半米命中">改善 ↑</button><button class="bad" id="minus" title="跳至下一处连接退步，连接相同时比较半米命中">退步 ↓</button>
+<select id="speed"><option value="200">5 帧/秒</option><option value="100">10 帧/秒</option><option value="500">2 帧/秒</option></select></footer>
+<script src="projection.js?v=3"></script>
+<script>
+const $=k=>document.getElementById(k), num=n=>n.toLocaleString('zh-CN'),pct=n=>(n*100).toFixed(2)+'%',clock=t=>new Date(t*1000).toLocaleTimeString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'});
+const {egoMarker,tint,xy,overlay,line}=MapArt;
+const palette={center_line:'#ff83b2',lane_divider:'#a0d7ff',edge_line:'#75d2bd',crosswalk:'#f4c793',stop_line:'#ff5b82',direction_arrow:'#b3aaee',traffic_control_signal:'#fb7066'};
+function mapSVG(r,g,i,onlyHistory){
+ const all=$('range').value==='all', id=i?'right':'left';
+ const svg=$(id);svg.setAttribute('viewBox',all?'-320 -540 1280 1740':'0 0 640 720');
+ const dim=all?2:1;
+ let s='<defs><pattern id="grid'+i+'" width="100" height="100" patternUnits="userSpaceOnUse" x="20" y="60"><path d="M100 0H0V100" stroke="#213649" fill="none" stroke-width="'+dim+'"/></pattern></defs>';
+ s+='<rect x="-320" y="-540" width="1280" height="1740" fill="url(#grid'+i+')"/>';
+ if(all)s+='<rect width="640" height="720" fill="#347599" fill-opacity=".09" stroke="#49a6c4" stroke-width="3" stroke-dasharray="13 9"/>';
+ if($('space').checked)s+=overlay(r.free,64,'#2fc6b7',.17)+overlay(r.occupancy||r.occupied,64,'#ff617e',.67);
+ if($('future').checked)s+=overlay(r.future,64,'#ffaa80',.72);
+ if($('divider').checked)s+=overlay(r.divider,64,'#fff4ae',.78);
+ if($('sd').checked)s+=overlay(r.sd,32,'#ffb64f',.33);
+ if(onlyHistory||($('history').checked&&i))s+=overlay(r.history,32,'#bb8cff',.62);
+ if(all&&!onlyHistory)for(let v of r.wide)s+=line(v.p,v.join?'#f6bb5a':'#369583',2,'7 5',false);
+ if(!onlyHistory){
+ if($('markers').checked)for(let v of r.vectors)s+=line(v.points,palette[v.kind]||'#ddd',dim*1.9,'5 3');
+ let lanes=new Map(g.lanes.map(v=>[v.id,v.p]));
+ for(let v of g.lanes)s+=line(v.p,tint[i],dim*3.1,'',true);
+ for(let [a,b] of g.edges){
+  let p=lanes.get(a).at(-1),q=lanes.get(b)[0],at=xy(q);
+  s+=line([p,q],'#b499ff',dim*3.8,'',true)+'<circle cx="'+at[0]+'" cy="'+at[1]+'" r="'+dim*4+'" fill="#e2c9ff"/>';
+ }}
+ const tx=all?-292:16, ty=all?-493:30;
+ s+=egoMarker(all)+'<g fill="#a4bcd2" font-size="'+dim*18+'"><text x="'+tx+'" y="'+ty+'">↑ 前 '+(all?55:28)+' m</text><text x="'+tx+'" y="'+(all?1175:700)+'">5 m / 格</text><text text-anchor="end" x="'+(all?928:624)+'" y="'+(all?1175:700)+'">后 '+(all?32:8)+' m</text></g>';
+ svg.innerHTML=s;
+}
+let fullACS=false,experiment='',clockScore=null;
+const sensorTitle=['前视','左视','右视','后视','LiDAR'];
+function traceFrame(r){
+ const e=r.events;
+ if(!e)return;
+ const arrivals=e.versions.flatMap(v=>v.arrivals.map(([m,t])=>({m,t,p:v.pub})));
+ const part=sensorTitle.map((name,m)=>{
+  const versions=arrivals.filter(a=>a.m===m), latest=versions.at(-1);
+  const tone=!latest?'bad':latest.t>e.read?'orange':'teal';
+  return '<span class="'+tone+'">'+name+' '+(latest?'+'+(latest.p/1000).toFixed(1)+' ms':'未发布')+(versions.some(v=>v.t>e.read)?' · 补写':'')+'</span>'
+ });
+ $('clockFrame').innerHTML='<b>受控异步</b>　'+part.join('　')+'<small class="push">相对采集时刻 · 读取 +'+(e.read/1000)+' ms · 图像显示原始录制</small>';
+}
+async function clockSummary(s){
+ const c=s.event_counts||{};
+ $('clockCounts').textContent='累计写入 '+num(c.writes||0)+' 批 · 历史补写事件 '+num(c.delayed||0)+' 条 · 跨相机配对 '+num(c.mv||0)+' · 时序静态格 '+num(c.temp||0)+' · 遮蔽恢复格 '+num(c.mask||0);
+ if(!clockScore)clockScore=await get('clock-sample').catch(()=>null);
+ if(!clockScore)return;
+ $('clockResults').innerHTML='<p>同一权重 · 第 '+num(clockScore.async.step)+' 步 · dev-308 固定 32 帧 · 仅作诊断</p><table><thead><tr><th>观测调度</th><th>车道 F1</th><th>半米命中</th><th>连接召回</th><th>已知误接</th></tr></thead><tbody>'+
+ [['ideal','完整同步输入'],['sync','模拟延迟 · 定时写入'],['async','模拟延迟 · 异步写入']].map(([k,title])=>{
+ const v=clockScore[k].fused;
+ return '<tr><td>'+title+'</td><td>'+pct(v.f1)+'</td><td>'+num(v.half)+'</td><td>'+pct(v.successor_recall)+'</td><td>'+v.fp_known+'</td></tr>'
+ }).join('')+'</tbody></table>'
+}
+let snap=new URLSearchParams(location.search).get('step'),archived=['64','51840'].includes(snap);
+let before=null,current=null,paused=true,at=0,ticket=0,timer=null,images=new Map();
+let libraryURL='';
+function libraryLink(step,frame){
+ if(libraryURL){
+  $('library').href=libraryURL+'?clip='+(step===51840?'model-51840':'model-live')+'&at='+frame;
+  $('library').hidden=false
+ }
+}
+Projection.json('library.json').then(({url})=>{
+ if(/^http:\/\/127\.0\.0\.1:\d+\/$/.test(url))libraryURL=url;
+ libraryLink(current?.step,at)
+}).catch(()=>{});
+const cams=['front','rear','left','right'];
+$('cams').innerHTML=cams.map((c,i)=>'<div><canvas id="cam'+i+'" width="480" height="270"></canvas><span>'+['前视','后视','左视','右视'][i]+'</span></div>').join('');
+function src(r){
+ if(!images.has(r.tag))images.set(r.tag,Promise.all(cams.map(c=>{let im=new Image();im.src=r.tag+'-'+c+'.jpg';return im.decode().then(()=>im)})));
+ return images.get(r.tag)
+}
+function pair(k){
+ const a=$('mode').value==='evolve', r=current.frames[k], l=a?before.frames[k]:r;
+ return [l,r,a?l.fused:l.lanes,r.fused,l.scores[a?1:0],r.scores[1]];
+}
+async function draw(k=at){
+ if(!current)return;
+ const t=++ticket; k=(k+32)%32;
+ const [l,r,a,b,p,q]=pair(k),enabled=$('cameraOn').checked&&!!r.occupancy;
+ const [pics,points]=await Promise.all([src(r),enabled?Projection.get(r.tag):null]);
+ if(t!==ticket)return;
+ traceFrame(r);
+ at=k; $('pos').value=k; $('frame').textContent=(k+1)+' / 32';$('tag').textContent='帧 '+r.frame;
+ const projectionLink='projection.html?at='+k+(snap==='51840'||!r.occupancy?'&step=51840':'');
+ libraryLink(current.step,k);$('proj').href=projectionLink;$('deskLink').href=projectionLink+'&layout=desk';
+ $('groundNote').innerHTML=enabled?'<a href="'+projectionLink+'">放大核验 ↗</a>　<span style="color:#ffca57">道路边界</span> · <span style="color:#ff7189">占用</span> · <span class="teal">自由空间</span>':r.occupancy?'相机原图 · 点击任一相机核验点云':'当前快照仅存原图 · <a href="projection.html?step=51840&at='+k+'">查看第 51,840 次投影 ↗</a>';
+ pics.forEach((im,i)=>{
+  const c=$('cam'+i),ctx=c.getContext('2d');
+  if(enabled)Projection.draw(ctx,cams[i],r,points,{road:true,free:true,occ:true,paint:$('markers').checked},im);
+  else ctx.drawImage(im,0,0);
+  c.onclick=()=>{location.href=projectionLink+'&view='+cams[i]};
+ });
+ src(current.frames[(k+1)%32]);
+ const evolve=$('mode').value==='evolve',hist=$('mode').value==='source';
+ mapSVG(l,a,0,false);mapSVG(r,b,1,hist);
+ const caption=g=>'<small>'+g.lanes.length+' 条车道 · '+g.edges.length+' 条连接</small>';
+ $('la').innerHTML=(evolve?'更新前 · 融合建图':'单帧感知 · 车道候选')+caption(a);
+ $('ra').innerHTML=hist?'历史观测支持 <small>对齐后 · 本帧写入前</small>':(evolve?'更新后':'融合建图')+caption(b);
+ const w=$('range').value==='all';
+ $('lh').textContent=w?'全域 '+l.wide.length+' 个候选 · 金色连接，绿色片段':evolve?'训练起点 · 与右侧使用相同时间和传感器':'相机与 LiDAR · 虚线是本帧预测的交通要素';
+ $('rh').textContent=hist?'紫色表示历史支持强度，不含 SD 或当前帧':w?'全域 '+r.wide.length+' 个候选 · 宽域候选未经跨帧合并':'融合单帧、时序特征、历史和 SD · 紫色为有向连接';
+ let delta=q.true_edges-p.true_edges;
+ $('shift').textContent=(delta>0?'+':'')+delta+' 条';
+ $('hit').innerHTML=[['正确连接','true_edges'],['半米命中','half'],['已知误接','fp_known']].map(([label,v])=>'<div><small>'+label+'</small><strong><span class="orange">'+p[v]+'</span> → <span class="blue">'+q[v]+'</span></strong></div>').join('');
+ $('explain').textContent=(evolve?'训练起点 → 所选快照':'单帧 → 融合')+' · 参考 '+q.target_lanes+' 条车道、'+q.target_edges+' 条连接';
+ if(!paused){clearTimeout(timer);timer=setTimeout(()=>draw(at+1),Number($('speed').value))}
+}
+function pause(){paused=true;clearTimeout(timer);$('play').textContent='▶ 播放'}
+$('play').onclick=()=>{if(paused){paused=false;$('play').textContent='Ⅱ 暂停';draw(at+1)}else pause()};
+function jump(n){pause();draw(n)}
+$('prev').onclick=()=>jump(at-1);$('next').onclick=()=>jump(at+1);$('pos').oninput=e=>jump(+e.target.value);
+for(let id of ['cameraOn','mode','range','sd','history','space','future','divider','markers'])$(id).onchange=()=>draw();
+document.addEventListener('keydown',e=>{if(e.target.matches('select,input,button'))return;if(e.key==='ArrowRight')jump(at+1);else if(e.key==='ArrowLeft')jump(at-1);else if(e.key===' '){e.preventDefault();$('play').click()}});
+function find(delta){
+ pause();
+ for(let i=1;i<=32;i++){
+ let k=(at+i)%32,[,,,,p,q]=pair(k);
+ if(((q.true_edges-p.true_edges)||q.half-p.half)*delta>0)return jump(k)}
+ $('shift').textContent='片段内暂无对应帧';
+}
+$('plus').onclick=()=>find(1);$('minus').onclick=()=>find(-1);
+function table(){
+ const rows=[['初始融合',before.fused],['本轮单帧',current.direct],['本轮融合',current.fused],['一秒投影 · '+current.projected.frames+' 帧',current.projected]];
+ $('metrics').innerHTML=rows.map(([name,m])=>'<tr><td>'+name+'</td><td>'+pct(m.f1)+'</td><td>'+m.half+' / '+m.target_lanes+'</td><td>'+m.true_edges+' / '+m.target_edges+'</td><td>'+(m.target_edges?pct(m.successor_recall):'—')+'</td><td>'+m.fp_known+'</td></tr>').join('');
+ if(fullACS){$('sample').textContent='开发集预览 · '+experiment+' 第 '+num(current.step)+' 次更新';return}
+ $('sample').innerHTML=(archived?'固定回放 · ':'回放 · ')+'第 '+num(current.step)+' 次更新　<a href="'+(archived?'./':'?step=64&mode=evolve&at=0')+'">'+(archived?'回到最新':'第 64 次快照')+' ↗</a>';
+}
+const names={patch:'图像分块',first:'DINOv3 首层',last:'DINOv3 末层',cameras:'跨相机注意力',lidar:'LiDAR 查询',lift:'相机到 BEV',spatial:'共享空间编码',temporal:'时序配准',native:'原生 256 网格',hint:'全域上下文',wide:'全域特征',wide_score:'全域置信度',wide_shape:'全域几何',memory:'历史保留',map:'地图门控',map_read:'地图融合',shared:'交通要素融合',vectors:'交通要素',lanes:'车道几何',confidence:'车道置信度',links:'有向连接',topology:'拓扑栅格',space:'自由空间',fine:'细节融合',occupancy:'占用',forecast:'未来 1 秒',divider:'虚拟分隔线'};
+async function get(k){
+ let response=await fetch(k+'.json',{cache:'no-store'});
+ if(!response.ok)throw Error('尚未发布 '+k);
+ return await response.json()
+}
+async function update(){
+ const [d,s,tm,pc,pg]=await Promise.all([get('device'),get('live'),get('throughput').catch(()=>null),get('paired-cpu').catch(()=>null),get('paired-cuda').catch(()=>null)]);
+ $('pairSpeed').innerHTML=([pc,pg].filter(Boolean).map(v=>'<p>'+v.device.toUpperCase()+' 整步 · '+v.batch*v.steps+' 帧　'+v.old.fps.toFixed(2)+' → '+v.new.fps.toFixed(2)+' 帧/秒　平均准备与传输 '+v.old.data_ms.toFixed(1)+' → '+v.new.data_ms.toFixed(1)+' ms　最大损失差 '+v.max_loss_delta.toFixed(5)+'</p>').join(''))+(!pg?'<small>GPU 新旧整步对照尚未完成。</small>':'');
+ if(tm)$('timing').textContent=tm.device.toUpperCase()+' · 最近 '+tm.n+' 次更新 · '+tm.fps.toFixed(2)+' 帧/秒（不含验证和保存） · 平均等待数据 '+tm.queue_wait_ms+' ms · 整步更新 '+tm.update_ms+' ms · 抽样前向 '+(tm.forward_ms||'—')+' ms · 损失 '+(tm.loss_ms||'—')+' ms · 反向 '+(tm.backward_ms||'—')+' ms';
+ const phase={profile:'整步测速',sample:'抽样核验',dev:'完整开发集验证',switch:'断点续训',train:'训练中',done:'已完成',stopped:'已停止',error:'任务中断'};
+ $('stamp').textContent='北京时间 '+clock(s.updated);$('epoch').textContent=Math.min(s.epoch,s.limit)+' / '+s.limit;
+ $('epochs').textContent='完成 '+s.completed+' 轮 · 连续 8 轮无提升时停止';
+ $('count').textContent=num(s.frames)+' / '+num(s.total);
+ $('throughput').textContent=pct(s.frames/s.total)+' · '+s.speed.toFixed(2)+' 帧/秒';
+ $('updates').textContent=num(s.steps)+' 次';$('progress').textContent=s.clip||'初始化';
+ $('schedule').textContent=d.next?'每 30 分钟检查 GPU · 下次 '+clock(d.next):'最近检查 '+clock(d.checked);
+ $('worker').textContent=(phase[d.device]||((d.device==='cuda'?'GPU':'CPU')+' · '+phase[s.phase]))+(d.device==='cpu'&&!d.allowed?'　等待 GPU 空闲':'');
+ $('usage').textContent=d.error?'显卡查询失败 · 暂用 CPU':'上次检查可用 '+(d.free/1024).toFixed(1)+' GiB · 其他计算进程 '+d.foreign.length+' 个';
+ if(fullACS){
+  $('pairSpeed').hidden=true;
+  $('acsProgress').innerHTML='<b class="teal">'+experiment+(experiment==='E7'?' · 异步记忆与自监督':' · 跨模态蒸馏')+'</b>　每轮 1,811 段 · 规模采集 321,046 帧 ＋ 专家采集 123,831 帧　<span class="push">累计训练 '+num(s.completed*s.total+s.frames)+' 帧 · 已用图像与点云配对 '+num(s.teacher_points||0)+' 次</span>';
+  if(experiment==='E7')await clockSummary(s);
+  if(s.phase==='done')$('count').textContent=num(s.completed*s.total)+' 帧累计';
+  if(s.phase==='done')$('throughput').textContent='最佳轮次 '+s.best;
+ }
+ const v=s.curve.map(p=>p[1]),lo=Math.min(...v),hi=Math.max(...v);
+ $('loss').textContent=v.length?v.at(-1).toFixed(3):'—';
+ $('chart').innerHTML='<path d="M0 20H400M0 44H400M0 68H400" stroke="#20364a"/><polyline stroke="#55e2c0" stroke-width="2" fill="none" points="'+v.map((n,i)=>[i*399/Math.max(1,v.length-1),80-72*(n-lo)/Math.max(.0001,hi-lo)]).join(' ')+'"/>';
+ $('step').textContent='最近 '+v.length+' 次更新 · 各批场景不同，损失会波动';
+ $('full').textContent=s.history.length?s.history.map(m=>'第 '+m.epoch+' 轮　F1 '+pct(m.fused.f1)+'　连接召回 '+pct(m.fused.successor_recall)).join(' ｜ '):'首轮结束后发布完整结果';
+ if(fullACS&&s.history.length){
+  $('full').innerHTML='<table><thead><tr><th>轮次</th><th>车道 F1</th><th>半米命中</th><th>连接召回</th><th>误接</th><th>一秒投影连接召回</th></tr></thead><tbody>'+s.history.map(h=>'<tr><td>'+h.epoch+(s.best===h.epoch?' ★':'')+'</td><td>'+pct(h.fused.f1)+'</td><td>'+num(h.fused.half)+'</td><td>'+pct(h.fused.successor_recall)+'</td><td>'+num(h.fused.fp_known)+'</td><td>'+pct(h.projected.successor_recall)+'</td></tr>').join('')+'</tbody></table>';
+ }
+ if(!current||(!archived&&current.step!==s.preview)){
+  [before,current]=await Promise.all([before||get('junction-before'),get(archived?'junction-'+snap:'junction')]);
+  table();await draw()
+ }
+}
+async function start(){
+ const a=await get('pilot');
+ if(['e6-full','e7-full'].includes(a.arm)){
+  experiment=a.arm.slice(0,2).toUpperCase();
+  if(experiment==='E7'){
+   $('sample').parentElement.insertAdjacentHTML('afterend','<div id="clockFrame" class="panel row"></div>');
+   $('metrics').closest('.panel').insertAdjacentHTML('afterend','<div class="panel" style="margin-top:12px"><b>ACS-BEV · 受控异步回放</b><p id="clockCounts"></p><small>核心记忆 36 × 32 m · 32 × 32 格　细节 256 × 256 格　外围候选 87 × 64 m。合并窗口 5 ms，模拟写入耗时 3 ms。补写表示更早采集的观测在本周期发布。</small><div id="clockResults"></div></div>');
+   Object.assign(names,{delay:'采集延迟编码',representation:'自监督投影头'});
+  }
+  fullACS=true;archived=false;snap=null;
+  document.title='METIS '+experiment+' · Town15 全量训练';
+  document.querySelector('header b').textContent=experiment+' 全量训练';
+  const link=document.querySelector('header a:last-of-type');
+  if(experiment==='E7'){
+   link.href='http://127.0.0.1:32793/';link.textContent='E6 对照 ↗';
+  }else{
+   link.href='http://127.0.0.1:32792/';link.textContent='E4 / E6 短对照 ↗';
+  }
+  $('f1').hidden=true;
+  $('pairSpeed').parentElement.querySelector('small').hidden=true;
+  Object.assign(names,{points:'逐点编码器',distill:'跨模态蒸馏',pillar:'点柱特征',write:'分来源写入',query:'历史网格查询',sample:'图像键值',read:'记忆读出',fine_gate:'高分辨率门控'});
+  const note=document.createElement('div');note.className='panel row';note.id='acsProgress';
+  document.querySelector('main').prepend(note);
+  note.textContent='正在读取 '+experiment+' 全量训练状态';
+ }
+ $('audittitle').textContent='参数更新核验 · '+Object.keys(a.groups).length+' 组通过 · '+num(a.trainable)+' 个可训练参数';
+ $('audit').innerHTML='<tr><th>组件</th><th>裁剪后梯度范数</th><th>小样更新幅度</th></tr>'+Object.entries(a.groups).map(([k,v])=>'<tr><td>'+names[k]+'</td><td>'+v.grad.toExponential(3)+'</td><td>'+v.change.toExponential(3)+'</td></tr>').join('');
+ const query=new URLSearchParams(location.search);if(location.hash==='#f1')$('f1').open=true;
+ if(['pair','evolve','source'].includes(query.get('mode')))$('mode').value=query.get('mode');
+ if(query.get('range')==='all')$('range').value='all';
+ at=Number(query.get('at'))||0;
+ async function tick(){try{await update()}catch(e){$('sample').textContent=e.message}finally{setTimeout(tick,10000)}}
+ tick()
+}
+start();
+</script></html>

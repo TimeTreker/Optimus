@@ -51,6 +51,7 @@ class LearnedCameraLift(nn.Module):
     def __init__(self, views, size, calibration_hint=False, high_res_detail=False):
         super().__init__()
         self.size = size
+        self.keep_view_context=False
         self.texture = nn.Sequential(nn.Conv2d(3, 12, 5, stride=2, padding=2),
             nn.GroupNorm(4, 12), nn.SiLU(),
             nn.Conv2d(12, 16, 3, stride=2, padding=1), nn.GroupNorm(4, 16), nn.SiLU())
@@ -89,7 +90,7 @@ class LearnedCameraLift(nn.Module):
         return self.image_tokens(torch.cat((semantic,texture),dim=1))
 
     def forward(self, images, image_features, lidar, views, return_detail, camera_calibration=None,
-                calibration_target=None):
+                calibration_target=None, view_features=None):
         texture = self.texture(images)
         tokens = self.pooled_image_grid(image_features,texture).flatten(2).transpose(1,2)
         appearance = tokens.reshape(len(lidar),views,-1,DIM)
@@ -97,8 +98,18 @@ class LearnedCameraLift(nn.Module):
         by_camera = self.view_norm(tokens.flatten(0,1))
         summaries = F.avg_pool2d(by_camera.transpose(1,2).reshape(-1,DIM,*IMAGE_TOKENS),2)
         summaries = summaries.flatten(2).transpose(1,2).reshape(len(lidar),views,-1,DIM)
-        neighbors = summaries[:,self.other_views].flatten(0,1).flatten(1,2)
+        if view_features is None:
+            neighbors = summaries[:,self.other_views].flatten(0,1).flatten(1,2)
+        else:
+            # The camera-map experiment keeps the pooled context local to each sensor.
+            neighbors = summaries.flatten(0,1)
         interaction, _ = self.view_attention(by_camera,neighbors,neighbors,need_weights=False)
+        if view_features is not None:
+            local=self.token_norm(tokens + interaction.reshape_as(tokens))
+            view_features.append(local)
+            if self.keep_view_context:
+                neighbors=summaries[:,self.other_views].flatten(0,1).flatten(1,2)
+                interaction,_=self.view_attention(by_camera,neighbors,neighbors,need_weights=False)
         tokens = self.token_norm((tokens + interaction.reshape_as(tokens)).flatten(1,2))
         query = self.lidar_query(lidar).flatten(2).transpose(1,2) + self.bev_position
         keys = tokens

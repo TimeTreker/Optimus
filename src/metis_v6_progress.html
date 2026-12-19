@@ -1,0 +1,31 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>METIS · Town15 训练进度</title>
+<style>
+body{background:#eff4f8;color:#142b41;font:15px/1.7 system-ui;margin:6vh auto;width:min(92%,940px)}
+main{background:white;border-radius:15px;padding:26px 5%;box-shadow:0 2px 8px #2233440a}
+header{letter-spacing:2px;color:#005daf;font-weight:700}h1{font-size:25px}small{color:#526b7e}
+progress{width:100%;height:15px;accent-color:#0766bd}
+table{width:100%;text-align:right;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:9px 5px;border-bottom:1px solid #e7ecf1}th{color:#53647b;font-weight:500}
+td:first-child,th:first-child{text-align:left}a{color:#045eb4}.pill{color:#08776b}
+</style>
+<main><header>METIS　/　TOWN15</header><h1>MetisMap V6 · 历史几何与拓扑校验训练进度</h1>
+<div id="label">正在构建有向车道图，准备第 1 轮训练。</div>
+<progress max="12" value="0" id="bar"></progress>
+<p id="stats">几何与连接联合训练 12 轮。保留 22 条选模路径、22 条复核路径和 36 段额外验证录制。</p>
+<table><thead><tr><th>轮次</th><th>训练损失</th><th>验证损失</th><th>学习率</th></tr></thead><tbody id="rows"></tbody></table>
+<p><small>每 10 秒刷新。复核完成后将自动载入相机和 BEV 回放。　<a href="http://127.0.0.1:32775/">上一轮对照</a></small></p></main>
+<script>
+async function refresh(){
+ const ready=await fetch('metrics.json',{method:'HEAD',cache:'no-store'});
+ if(ready.ok){location.reload();return}
+ const r=await fetch('training.json',{cache:'no-store'});if(!r.ok)return;
+ const t=await r.json(),n=t.curve.length;
+ document.getElementById('bar').value=n;
+ document.getElementById('label').textContent=n===12?'训练完成，正在复核同帧指标。':'已完成 '+n+' / 12 轮，正在训练第 '+(n+1)+' 轮。';
+ document.getElementById('stats').textContent='每轮 '+t.frames.toLocaleString()+' 个有效时刻。'+(t.selected?'本次最低验证损失在第 '+t.selected+' 轮。':'');
+ document.getElementById('rows').innerHTML=[...t.curve].reverse().map(x=>'<tr class="'+(x.epoch===t.selected?'pill':'')+'"><td>'+x.epoch+'</td><td>'+x.train[0].toFixed(5)+'</td><td>'+x.validation[0].toFixed(5)+'</td><td>'+x.lr.toFixed(6)+'</td></tr>').join('')
+}
+refresh();setInterval(refresh,10000)
+</script></html>

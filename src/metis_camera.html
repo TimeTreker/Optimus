@@ -1,0 +1,114 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>METIS · 相机与历史地图</title>
+<link rel="stylesheet" href="/review.css">
+<style>
+#canvasGrid{grid-template-columns:1.04fr repeat(4,minmax(0,1fr))}
+#bench,#trio{grid-template-columns:repeat(4,minmax(0,1fr))}
+#bench .card{padding:10px 13px}
+#bench .metric{display:flex;gap:9px;justify-content:space-between;flex-wrap:wrap}
+#bench b{font-size:clamp(15px,1.18vw,24px)}
+#bench .metric div{flex-direction:column;gap:1px}
+#bench .qline{margin:6px 0}
+#canvasGrid .meta{padding:7px 10px}
+#canvasGrid .row,#bench h3{flex-wrap:wrap;gap:4px}
+#readout{margin:10px 0}
+#patches{margin-top:9px}
+#patches summary{cursor:pointer;color:#94e8e1}
+#patches .patchrow{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:12px}
+#patchImage{width:min(100%,410px);height:auto;border-radius:8px}
+#neighbors{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;max-width:240px}
+#neighbors span{border-radius:4px;display:grid;place-items:center;padding:13px 8px;min-width:66px}
+#description{max-width:540px;flex:1;min-width:220px}
+#cell{font-size:17px;color:var(--new)}
+#patches select{margin-right:8px}
+#patches p{margin:6px 0}
+#patches h3{padding:0}
+#patches .hint{color:#9fb7cb}
+#readout table{width:100%}
+#readout td,#readout th{padding:5px 12px}
+#readout .row{margin-bottom:9px;flex-wrap:wrap}
+.muted{color:var(--mute)}
+#trace{margin-left:6px}
+#legend .heatbar{height:8px;display:inline-block;width:53px;background:linear-gradient(90deg,#103143,#16d4ed);border-radius:2px}
+@media(max-width:1380px){
+ #bench .card{padding:8px}#canvasGrid h3{font-size:13px}
+ #bench .metric b{font-size:15px}
+ #canvasGrid .meta{font-size:11px}
+}
+@media(max-width:1120px){
+ #canvasGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #bench,#trio{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #bench .metric div{flex-direction:row;gap:5px}
+}
+@media(max-width:910px){#canvasGrid{grid-template-columns:1fr 1fr}}
+@media(max-width:730px){#bench,#trio{grid-template-columns:1fr}#bench .qline{display:none}#bench .metric{margin-top:3px}#canvasGrid .right{margin:0}#canvasGrid .meta{font-size:12px}#canvasGrid h3{padding:8px}#canvasGrid{gap:6px}#frameDelta{font-size:24px}#canvasGrid canvas{width:100%}}
+</style>
+<header>
+<div class="row"><svg width="28" height="23" viewBox="0 0 28 22"><path d="M1 20 7 2h2l5 9 5-9h2l6 18M8 20l3-7 3 6 3-6 3 7" fill="none" stroke="#40e6cb" stroke-width="2.3"/></svg><h1>METIS</h1><small class="desk">Town15</small></div>
+<button id="replay">同帧回放</button><button id="result">开发集评测</button><button id="training">整模训练</button><button id="calibration">相机标定</button>
+<a class="desk" id="raw" href="http://127.0.0.1:32785/">传感器 ↗</a>
+<a class="desk" href="http://127.0.0.1:32789/?tab=calibration">共视区域 ↗</a>
+<span class="right" id="live"></span></header>
+<div class="wrap"><div id="topinfo" class="row"><h2 id="title">历史地图与相机对齐</h2><span id="badge" class="chip">读取进度</span><a id="download" class="right" href="/metrics.json" download hidden>导出配对报告 ↓</a></div>
+<div id="bench" class="cards"></div>
+<div id="waiting" class="card" hidden>回放将在首段完成后自动开放</div>
+<main id="screen" hidden>
+<div class="tools">
+<select id="clip" aria-label="录制片段"></select>
+<select id="versus" aria-label="共享上下文加地图的对照"><option value="camera">对照独立相机＋地图</option><option value="query">对照高分辨率查询</option><option value="base">对照原版</option><option value="without_read">对照本帧关闭新增读取</option></select>
+<select id="by" aria-label="跳转依据"><option value="true_edges">正确连接</option><option value="half">半米命中</option><option value="tp">命中车道</option></select>
+<button id="more" class="new">改善</button><button id="less" class="old">退步</button>
+<nav class="right"><button id="fused">地图融合</button><button id="direct">仅当前帧</button></nav>
+<button id="reset">复位</button><button id="copy">复制链接</button>
+</div>
+<div class="tools" style="margin-top:8px">
+<label><input id="reference" type="checkbox" checked>离线参考</label>
+<label><input id="lane" type="checkbox" checked>预测车道</label>
+<label><input id="join" type="checkbox" checked>有向连接</label>
+<label><input id="unknown" type="checkbox">待核连接</label>
+<label><input id="miss" type="checkbox" checked>漏接</label>
+<label><input id="heat" type="checkbox" checked>历史读取</label><select id="viewpoint" aria-label="读取热图视角"><option value="all">全部视角</option><option value="0">前视</option><option value="1">左视</option><option value="2">右视</option><option value="3">后视</option></select>
+<label><input id="van" type="checkbox" checked>自车</label>
+<small class="right" id="stamp"></small></div>
+<div id="canvasGrid">
+<article id="cams" class="card"><h3 class="row">四路相机<a class="right" id="original" href="http://127.0.0.1:32785/">点云 ↗</a></h3><div class="poster"></div>
+<div id="inspect"><small id="sub">同帧参考</small><span id="frameDelta"></span><p id="detail"></p></div><div class="meta" id="counts"></div></article>
+</div>
+<div class="row" id="legend"><span class="swatch" style="--c:#a4b6c7">参考中心线</span><span class="swatch" style="--c:#54eba3">正确连接</span><span class="swatch" style="--c:#fc7089">已知误接</span><span class="swatch" style="--c:#e4aaff">漏接</span><span class="swatch" style="--c:#938ca9">待核连接</span><span class="heatbar"></span> 历史读取 0 → 1<span id="hover" class="right">车头向上 · 每格 4 m · 滚轮缩放</span></div>
+<p id="note"></p>
+<details id="patches" class="card box">
+<summary>点选 BEV 格子，查看相机采样和 3 × 3 历史邻域</summary>
+<div class="patchrow">
+<canvas id="patchImage" width="960" height="540" aria-label="相机图像特征采样位置"></canvas>
+<div id="neighbors" aria-label="对应的九格历史注意力"></div>
+<div id="description">
+<select id="patchArm" aria-label="查看哪一个模型"><option value="context">共享上下文＋地图</option><option value="camera">独立相机＋地图</option></select>
+<span id="patchCam"></span>
+<p id="cell"></p><p id="reading"></p>
+<p class="hint">图像上的黄色标记是双线性采样点，细框标出参与插值的特征格。九格上方是车头方向，中格与当前查询同位置。数字为量化后的注意力权重。</p>
+</div></div></details>
+<div id="readout" class="box card">
+<div class="row"><h3>同帧偏航角　<small>单位 °</small></h3><select id="condition" aria-label="输入标定条件"><option value="1">偏航 ±1°</option><option value="0">标定无扰动</option><option value="2">综合扰动</option></select><small id="trace" class="right"></small></div>
+<div class="scroll" id="yawTable"></div>
+<p>旧模型显示内部位置提示，新模型显示有界的标定建议。灰色数值表示观测支持不足，沿用输入。切换扰动只影响此表，车道回放使用录制参数。</p></div>
+<details><summary>如何读图和对照</summary>
+<p>两种新模型都让各路相机单独读取历史 MetisMap。独立版仅使用自身图像摘要，共享版还保留了旧编码器的四路场景摘要。比较这两列可以检验共享摘要是否有用。点击改善或退步可查看共享版相对所选版本变化较大的帧。</p>
+<p>青色表示每个地面格点分给历史邻域的注意力之和，已扣除放弃读取的权重。全部视角取最大值。颜色不代表标定正确率或真实深度。每段首帧没有历史。仅当前帧模式不使用这条路径。选择本帧关闭新增读取，第三列会显示同一份共享版权重的消融结果。</p>
+<p>地图融合含历史与既有导航先验。当前实测分支不读取历史与地图。灰色虚线是评分用的参考中心线，不输入模型。漏接包括端点车道未配对的情况。待核连接包含端点无法配对或没有已知标注的连接，默认可通过图层开关查看。浅色中心线表示未在 1 米内配对的预测。</p>
+</details>
+</main>
+<section id="eval" hidden>
+<div id="reviewTables"></div><div class="card box"><h3>逐段复核</h3><div class="scroll" id="caseList"></div></div>
+</section>
+<section id="optics" hidden><div id="calTables"></div></section>
+<section id="fit" hidden>
+<div class="cards" id="trio"></div>
+<div class="box card"><h3>共享上下文＋地图 · 整模批次损失　<small>最近 200 次更新</small></h3><canvas id="charts"></canvas></div>
+<div id="validation"></div>
+<div class="box card"><h3>比较范围</h3>
+<p>高分辨率查询版和两种新模型从同一份第 54,784 步的权重继续训练，固定 256 次更新、8 段、2,024 帧。原版按原训练轨迹到同一步。四份评测副本均冻结在第 55,040 步。上方显示各训练进程最近一次记录。</p>
+<p>相机 DINOv3、LiDAR、MetisBEV、原生细节、几何和有向连接共同更新。新模型增加逐相机历史地图读取与标定损失。43 段开发集不参与训练，跨段清空记忆。标定建议只用于新增分支的对齐。</p>
+<p id="clock"></p></div></section>
+</div>
+<footer hidden><button id="back" aria-label="上一帧">‹</button><button id="play">▶ 播放</button><button id="next" aria-label="下一帧">›</button><small id="sec" class="desk"></small><input id="slider" type="range" min="0" max="1" value="0" aria-label="帧序号"><small id="count"></small><select id="speed" aria-label="速度"><option value="2">2 帧/秒</option><option value="5" selected>5 帧/秒</option><option value="10">10 帧/秒</option></select></footer>
+<script src="/van.js"></script><script src="/camera.js"></script><script src="/query.js"></script></html>
