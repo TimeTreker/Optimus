@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS · ACS-BEV 训练与回放</title>
+<style>
+:root{color-scheme:dark;--bg:#080f18;--panel:#101c2a;--edge:#263747;--soft:#98aec2;--mint:#52e3c4;--blue:#5ecffe;--amber:#ffc277}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:14px/1.5 system-ui,"Noto Sans CJK SC",sans-serif;color:#e9f1f9;font-variant-numeric:tabular-nums}
+header,footer,.row,.bar,.tabs{display:flex;align-items:center;gap:14px}
+header{padding:0 2vw;background:#0c1622;border-bottom:1px solid var(--edge);height:58px}
+header strong{font-size:19px;letter-spacing:3px}header svg{width:29px}
+nav{display:flex;align-self:stretch;margin-left:15px;gap:20px}
+a{color:var(--soft);text-decoration:none}
+nav a{display:grid;align-items:center;border-bottom:2px solid transparent}
+nav a:hover,a:hover{color:var(--mint)}
+nav a:first-child{color:var(--mint);border-color:currentColor}
+.push{margin-left:auto}small,.hint{color:var(--soft);font-size:12px}
+small{display:block}.mint{color:var(--mint)}.amber{color:var(--amber)}.blue{color:var(--blue)}
+main{margin:auto;width:min(96%,1680px);padding:16px 0 100px}
+section,article,footer{background:var(--panel);border:1px solid var(--edge);border-radius:12px;overflow:hidden}
+.bar{padding:12px 16px;justify-content:space-between;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:17px;font-weight:630}h2{font-size:14px}
+#phase{color:var(--mint);margin-left:8px}
+.badge{padding:4px 8px;background:#17293a;border-radius:5px;font-size:12px}
+.stats{display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:0;border-top:1px solid var(--edge)}
+.stats>div{padding:12px 16px}.stats>div+div{border-left:1px solid var(--edge)}
+b{font-weight:610} .big{font-size:24px;line-height:1.35;display:block;letter-spacing:.2px}
+.meter{margin:7px 0 0;height:4px;background:#293f51;border-radius:10px}
+.meter span{height:100%;display:block;background:var(--mint);border-radius:inherit}
+.middle{display:grid;grid-template-columns:1.28fr 1fr;gap:14px;margin-top:14px}
+.title{padding:11px 14px;border-bottom:1px solid var(--edge);min-height:52px}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:9px}
+.view{position:relative;background:#0a141f;overflow:hidden;border-radius:6px}
+.view img{display:block;width:100%;aspect-ratio:16/9}
+.view label{position:absolute;left:8px;bottom:8px;background:#071524d9;padding:2px 7px;border-radius:4px;font-size:12px}
+#scene{padding:0 12px 10px}
+#scene span,.legend span{display:inline-flex;align-items:center;gap:6px}
+#scene span:before,.legend span:before{content:'';width:7px;height:7px;background:currentColor;border-radius:50%}
+.chart{padding:11px 14px;border-top:1px solid var(--edge)}
+canvas{display:block;width:100%}#loss{height:65px;margin-top:8px}
+button,select{cursor:pointer;background:#19283a;color:#d4e1f1;border:1px solid #314456;border-radius:6px;padding:6px 11px;font:inherit;font-size:13px}
+button:hover,button[aria-pressed=true]{color:var(--mint);background:#15363c;border-color:#33645e}
+#play{color:#06281f;background:var(--mint);font-weight:bold;border:0;min-width:76px}
+.tabs{gap:4px}.tabs button{padding:4px 9px}
+.mapgrid{display:grid;grid-template-columns:1.18fr 1fr;min-height:300px}
+.mapgrid>div:first-child{display:flex;align-items:center;background:#091320;border-right:1px solid var(--edge)}
+.mapgrid>div:last-child{display:flex;flex-direction:column}
+#bev{max-height:clamp(430px,38vw,635px);object-fit:contain}
+#zoom{background:#0c1826;max-height:380px;object-fit:contain}
+#distance{padding:12px 14px}#distance div{padding:5px 0;display:flex;align-items:center;justify-content:space-between;gap:5px}
+.legend{border-top:1px solid var(--edge);padding:10px 13px;flex-wrap:wrap}
+#scale{height:6px;width:74px;background:linear-gradient(90deg,#223e67,#4091bc,#50ebca,#ffdc83);border-radius:3px}
+footer{position:fixed;left:2%;right:2%;bottom:12px;z-index:5;padding:11px 14px;box-shadow:0 0 0 12px var(--bg),0 -12px 40px #08111e80}
+input{min-width:30px;flex:1;accent-color:var(--mint);cursor:pointer}
+details{border-top:1px solid var(--edge);padding:11px 15px}
+summary{cursor:pointer}p{color:#b4c8d9;font-size:13px;margin-top:8px}
+#diag{margin-top:14px}
+#signals{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:0 15px 12px}
+#signals div{border-radius:7px;padding:10px;background:#0b1624}
+#signals b{font-size:17px;display:block}
+@media(min-width:1001px){
+ :root{--viz:clamp(398px,calc(100vh - 435px),635px)}
+ .views{grid-template-columns:1fr 1fr}.view img{height:min(calc((var(--viz) - 96px) / 2),15.2vw);object-fit:contain}
+ #bev{max-height:var(--viz)}#zoom{height:calc(var(--viz) - 193px)}
+ #distance{padding:9px 12px}#distance div{padding:4px 0}#loss{height:44px}
+ .legend{gap:10px}
+}
+#context p{padding:0 15px 14px;margin:0}#context{margin-top:14px}
+#bars{display:grid;gap:12px;grid-template-columns:repeat(4,1fr);padding:0 15px 12px}
+#bars b{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
+#bars .meter{height:7px}#bars .meter span{background:var(--blue)}
+@media(max-width:1000px){.middle{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}#bev{max-height:580px}#signals{grid-template-columns:repeat(3,1fr)}#scene{flex-wrap:wrap}#zoom{max-height:315px}.big{font-size:20px}nav a:nth-child(n+2){display:none}}
+@media(max-width:620px){#bars{grid-template-columns:1fr 1fr}header{gap:8px}nav{display:none}main{width:95%}.stats>div{padding:9px}.title{flex-wrap:wrap;gap:6px;padding:10px}.big{font-size:18px}.row{gap:8px}.title small{font-size:11px}footer{gap:4px;padding:9px 6px}footer button,footer select{padding:6px}#play{min-width:55px}#signals{grid-template-columns:1fr 1fr}.bar{padding:10px;gap:6px}.views{padding:5px;gap:3px}.view label{left:3px;bottom:3px}#distance{padding:5px 8px}#distance div{font-size:11px}#distance b{font-size:12px}.mapgrid{grid-template-columns:1fr 1fr}#time{display:none}#scene{font-size:11px}#counter{font-size:11px}.legend{font-size:11px}}
+[hidden]{display:none!important}
+</style>
+<header><svg viewBox="0 0 32 26" fill="none" stroke="#55e7cd" stroke-width="3" stroke-linejoin="round"><path d="M2 24L8 3h3l5 10 5-10h3l6 21M9 24l3-9 4 8 4-8 3 9"/></svg><strong>METIS</strong><span class="hint">Town15</span>
+<nav><a href="#top">训练与回放</a><a id="navlink" hidden href="log/nav-v1/">首轮坐标对照</a><a href="log/epochs/">逐轮报告</a><a hidden id="designlink" href="log/nav-v1/design.html">设计与方案</a><a href="#diag">速度与损失</a><a href="http://127.0.0.1:32805/?clip=model-live&at=5">旧版建图库 ↗</a><a href="http://127.0.0.1:32806/">独立定位 ↗</a></nav>
+<span class="push mint" id="time"></span><b id="device" class="badge">加载中</b></header>
+<main id="top">
+<section>
+<div class="bar"><h1>ACS-BEV V1.1　<span class="hint">全图查询 · 整模联合训练</span></h1><span id="resource" class="hint"></span></div>
+<div class="stats">
+<div><small>本轮训练帧 <span id="phase"></span></small><b class="big mint" id="frames">—</b><div class="meter"><span id="progress"></span></div><small id="ratio">等待进度</small></div>
+<div><small id="rlabel">已更新权重</small><b class="big" id="step">—</b><small id="rate"></small></div>
+<div><small>当前窗口损失</small><b class="big blue" id="ll">—</b><small id="tag"></small></div>
+<div><small>完整开发集 · 9,598 帧</small><b class="big" id="dev">待评估</b><small id="devhint">每轮结束统计有效轨迹</small></div>
+</div></section>
+<section hidden id="navreview" style="margin-top:12px;padding:10px 15px" class="row">
+<a href="log/nav-v1/" class="mint"><b>首轮坐标复核　·　完整回放 ↗</b></a><small id="navscope"></small>
+<span id="navdiff"></span>
+<a class="push" id="improved">改善片段 ↗</a><a style="color:#ff9fa5" id="degraded">退步片段 ↗</a><a href="log/epochs/">逐轮报告 ↗</a>
+</section>
+<div class="middle">
+<article>
+<div class="row title"><h2>四路相机</h2><span class="badge" id="clip">固定开发片段</span><small class="push" id="camera">准备图像</small></div>
+<div id="views" class="views"></div>
+<div id="scene" class="row hint"></div>
+<div class="chart"><div class="row"><h2>训练损失</h2><small class="push" id="trend"></small></div>
+<canvas id="loss"></canvas><small>各窗口的有效监督不同，曲线仅用于排查训练异常。</small></div>
+</article>
+<article>
+<div class="row title"><h2>BEV 记忆</h2><small>80 × 40 m</small><div class="tabs push"><button id="heat" aria-pressed="true">特征强度</button><button id="age" aria-pressed="false">观测年龄</button></div></div>
+<div class="mapgrid"><div><canvas id="bev" width="440" height="880"></canvas></div><div>
+<canvas id="zoom" width="420" height="480"></canvas>
+<div id="distance"><h2>轨迹对照</h2><p>等待模型回放</p></div></div></div>
+<div class="row legend hint"><span class="mint">模型轨迹</span><span class="amber">记录轨迹</span><span style="color:#83a1b7">暗底为未知</span><i id="scale"></i><small id="unit">弱 → 强</small></div>
+</article>
+</div>
+<section id="diag">
+<div class="stats">
+<div><small>单轮训练用时估算</small><b class="big mint" id="duration">采样中</b><small id="scope"></small></div>
+<div><small>最近窗口用时</small><b class="big" id="batch">—</b><small id="platform"></small></div>
+<div><small>反向传播</small><b class="big" id="engine">—</b><small id="profile"></small></div>
+<div><small>估算范围</small><b class="big">444,877 帧</b><small>未计入回放、存盘、等待和开发集</small></div>
+</div><div class="bar"><h2>联合损失与有效样本</h2><small>当前训练窗口 · 无有效配对的项不参与反传</small></div><div id="signals"></div>
+<details><summary>如何读图与核对训练边界</summary>
+<p id="model"></p><p>速度按当前设备最近 64 个训练窗口滚动统计，包含读数据时的等待、前向、反向和优化器更新。设备切换后从头计时，跳过两个预热窗口。CPU 并行模式下学生负责训练，教师单独计算本窗口的监督目标。</p>
+<p>每个相机事件都让 20,000 个 BEV 格子查询这路图像的 112 个上下文特征。高分辨率局部采样使用 32 × 56 个图像块，按标定、姿态与可见性限制新观测写入。观测年龄按最后一个有效来源计算。特征强度为各格通道标准差，按单帧有效区域第 5 至 95 百分位显示，不能当作占用概率。</p>
+<p>实时预览使用固定开发片段 dev-308 的前 32 帧。四路显示原始记录，绿色圆点表示当帧该路输入已赶上截止时间。开发集由 PID 跟车记录组成，轨迹指标只作离线参考。每条轨迹为 0.5 到 3 秒的六个预测点，ADE 为各点平均距离误差，FDE 为末点距离误差。仅完整且可用的轨迹参与统计。</p>
+<p>每轮训练含 321,046 帧规模数据与 123,831 帧专家数据。两者按覆盖情况参与自监督，只有时间有效的专家目标参与轨迹监督。预览和开发集均不更新模型。</p></details>
+</section>
+<section id="gpu" style="margin-top:14px">
+<div class="bar"><h2>RTX 5090 · 训练计时</h2><small id="gpuState">等待设备</small></div>
+<div class="stats">
+<div><small>最近 GPU 实测速度</small><b id="gpuSpeed" class="big mint">待测</b><small id="gpuSpan">切换后预热两个训练窗口</small></div>
+<div><small>按实测速度估算一轮</small><b class="big" id="gpuEst">待测</b><small>仅 444,877 帧训练窗口</small></div>
+<div><small>纯 GPU 整轮实测</small><b id="gpuEpoch" class="big blue">待完成</b><small id="gpuWhich">不计跨设备或中断的轮次</small></div>
+<div><small>含开发集的整轮实测</small><b id="gpuCycle" class="big">待完成</b><small id="gpuDev">另含 9,598 帧开发集</small></div>
+</div></section>
+<section id="paired" hidden style="margin-top:14px">
+<div class="bar"><h2>CPU 同窗口测速</h2><small id="benchMeta"></small></div>
+<div class="stats">
+<div><small>原版 · 8 线程</small><b class="big" id="refTime"></b><small id="refRate"></small></div>
+<div><small>并行版 · 24 + 7 线程</small><b class="big mint" id="optTime"></b><small id="optRate"></small></div>
+<div><small>吞吐倍数</small><b class="big blue" id="factor"></b><small>含读取、反向传播和权重更新</small></div>
+<div><small>梯度余弦相似度</small><b class="big" id="gradCos"></b><small id="parity"></small></div>
+</div></section>
+<section id="context" hidden>
+<div class="bar"><h2>全图查询核验 <span class="hint">　初始权重 · 固定 32 帧</span></h2><small>每路每次参与查询 20,000 格 · 蓝条表示平均写入量</small></div>
+<div id="bars"></div><p id="delta"></p>
+</section>
+</main>
+<footer><button id="prev" aria-label="上一帧">‹</button><button id="play">▶ 播放</button><button id="next" aria-label="下一帧">›</button><input type="range" min="0" max="31" value="0" id="seek" aria-label="帧序号"><span id="counter">— / —</span><select id="fps" aria-label="播放速度"><option value="2">2 帧/秒</option><option value="5" selected>5 帧/秒</option><option value="10">10 帧/秒</option></select></footer>
+<script>
+'use strict'
+const $=id=>document.getElementById(id), put=(id,v)=>$(id).textContent=v,
+ num=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'—', fmt=(n,d=3)=>Number.isFinite(n)?n.toFixed(d):'—',
+ clock=t=>new Date(t*1000).toLocaleTimeString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'}),
+ colors=['#57ebc5','#ffc271'], names=['front','left','right','rear'], labels=['前视','左视','右视','后视','激光雷达']
+let paired, context, sample, current=0, play=false, mode='heat', ticket=0, pilot, last, timer
+const cache=new Map()
+async function get(file){
+ const res=await fetch('log/'+file+'.json',{cache:'no-store'})
+ return res.ok?res.json():null
+}
+function line(c,a,b,color,width=1){
+ c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()
+}
+function van(c,x,y,k){
+ c.save();c.translate(x,y);c.scale(k,k)
+ function box(a,b,w,h,r,col){c.fillStyle=col;c.beginPath();c.roundRect(a,b,w,h,r);c.fill()}
+ for(const s of [-1,1]){
+  for(const b of [-1.65,1])box(s*1.03-.11,b,.22,.75,.07,'#010813')
+  box(s*1.13-.17,-1.6,.34,.24,.09,'#9cb4ce')
+ }
+ box(-1.04,-2.58,2.08,5.16,.35,'#abc8df')
+ box(-.95,-2.5,1.9,4.91,.26,'#f2fbff')
+ box(-.91,-1.96,1.82,1.3,.2,'#123650')
+ box(-.7,-1.11,1.4,.82,.13,'#d8eff9')
+ box(-.88,-.44,1.76,2.7,.14,'#bbd9ec')
+ for(let x=-.65;x<=.66;x+=.32)box(x,-.31,.08,2.4,.04,'#f5ffff')
+ for(const x of [-.85,.49]){box(x,-2.46,.36,.2,.08,'#fff2ac');box(x,2.28,.36,.2,.08,'#ff7561')}
+ c.restore()
+}
+function heatmap(img){
+ let b=document.createElement('canvas');b.width=100;b.height=200
+ let ctx=b.getContext('2d');ctx.drawImage(img,0,0)
+ let im=ctx.getImageData(0,0,100,200),d=im.data
+ const palette=[[34,62,103],[64,145,188],[80,235,202],[255,220,131]]
+ for(let i=0;i<d.length;i+=4){
+  if(!d[i]){d[i+3]=0;continue}
+  let z=(d[i]-1)*3/254,j=Math.min(2,Math.floor(z))
+  for(let k=0;k<3;k++)d[i+k]=palette[j][k]+(z-j)*(palette[j+1][k]-palette[j][k])
+  d[i+3]=198
+ }
+ ctx.putImageData(im,0,0);return b
+}
+function map(id,row,img){
+ const el=$(id),c=el.getContext('2d'),w=el.width,h=el.height,wide=id==='bev'
+ const forward=Math.max(10,...row.target.map(p=>p[0]),...row.xy.map(p=>p[0]))
+ const k=wide?w/40:Math.min(w/12,h*.73/(forward+1)),origin=wide?h*.75:h*.8
+ const P=([x,y])=>[w*.5-y*k,origin-x*k]
+ c.fillStyle='#081521';c.fillRect(0,0,w,h)
+ if(wide){c.imageSmoothingEnabled=false;c.drawImage(heatmap(img),0,0,w,h)}
+ let g=wide?5:2
+ for(let i=-60;i<=60;i+=g){
+  line(c,P([i,-25]),P([i,25]),i?'#89b2d52a':'#a6daff69',1.3)
+  line(c,P([-30,i]),P([65,i]),i?'#89b2d52a':'#a6daff69',1.3)
+ }
+ const [x,y]=P([0,0])
+ if(wide)van(c,x,y,k)
+ else{c.save();c.globalAlpha=.32;van(c,x,y,k);c.restore()}
+ function draw(points,color,ok,dashed){
+  let start=[x,y]
+  points.forEach((q,i)=>{
+   if(!ok[i]){start=null;return}
+   const p=P(q)
+   if(start){
+    if(dashed)c.setLineDash([9,6])
+    line(c,start,p,'#071722cc',wide?7:9);line(c,start,p,color,wide?3.6:5);c.setLineDash([])
+   }
+   c.beginPath();c.arc(...p,wide?3.8:6,0,Math.PI*2);c.fillStyle=color;c.fill()
+   c.strokeStyle='#0a1620';c.lineWidth=1.4;c.stroke()
+   start=p
+  })
+ }
+ draw(row.target,colors[1],row.mask,true)
+ if(row.active)draw(row.xy,colors[0],Array(6).fill(true),false)
+ c.fillStyle='#091521db';c.fillRect(0,0,w,42);c.fillRect(0,h-39,w,39)
+ c.font='21px system-ui,sans-serif';c.fillStyle='#b9d3eb'
+ c.fillText(wide?'↑ 前方 60 m':'近景 · 每 0.5 秒一点',14,28)
+ c.fillText(wide?'后方 20 m　 ·　5 m / 格':'自车坐标　 ·　2 m / 格',14,h-12)
+}
+function chart(s){
+ let el=$('loss'),c=el.getContext('2d'),w=el.width=el.clientWidth*2,h=el.height=130
+ const a=s.curve||[],hi=Math.max(.001,...a.map(p=>p[1]))
+ for(let v=0;v<4;v++)line(c,[0,8+v*37],[w,8+v*37],'#253c4f')
+ const xy=i=>[8+(w-16)*i/Math.max(1,a.length-1),118-110*a[i][1]/hi]
+ for(let i=1;i<a.length;i++)line(c,xy(i-1),xy(i),'#51cbef',3)
+ if(a.length){
+  c.fillStyle=colors[0];c.beginPath();c.arc(...xy(a.length-1),6,0,7);c.fill()
+  put('trend','第 '+a[0][0]+' 至 '+a.at(-1)[0]+' 步　最高 '+fmt(hi))
+ }else{put('trend','等待首次更新')}
+}
+function load(src){
+ if(!cache.has(src)){
+  let i=new Image();i.src=src
+  cache.set(src,i.decode().then(()=>i).catch(e=>{cache.delete(src);throw e}))
+ }
+ return cache.get(src)
+}
+async function show(index){
+ if(!sample)return
+ let rid=++ticket
+ current=(index+sample.rows.length)%sample.rows.length
+ const i=current,r=sample.rows[i],frame=r.meta.frame
+ const paths=f=>names.map(n=>'log/preview/'+f+'-'+n+'.jpg')
+ const images=await Promise.all([...paths(frame),'data:image/png;base64,'+r[mode]].map(load))
+ if(rid!==ticket)return
+ $('views').replaceChildren(...[0,3,1,2].map(k=>{
+  let item=document.createElement('div'),lab=document.createElement('label')
+  lab.textContent=labels[k];images[k].alt=labels[k]+' '+frame
+  item.className='view';item.append(images[k],lab);return item
+ }))
+ put('clip',sample.tag+' · 第 '+sample.step+' 步'+(sample.protocol?' · 坐标已统一':' · 旧任务点'))
+ put('camera','帧 '+frame+'　'+fmt(r.speed,1)+' m/s')
+ $('scene').innerHTML=r.live.map((ok,k)=>'<span class="'+(ok?'mint':'hint')+'">'+labels[k]+'</span>').join('')+'<small class="push">截止时已到达</small>'
+ map('bev',r,images[4]);map('zoom',r,images[4])
+ const full=r.active&&r.mask.every(Boolean),err=r.xy.map(([x,y],k)=>Math.hypot(x-r.target[k][0],y-r.target[k][1]))
+ const entry=(label,val)=>'<div><span class="hint">'+label+'</span><b>'+val+'</b></div>'
+ $('distance').innerHTML='<h2>本帧 · '+(r.active?'轨迹误差':'无有效预测')+'</h2>'+
+ entry('平均 ADE',full?fmt(err.reduce((a,b)=>a+b,0)/6,2)+' m':'—')+
+ entry('末点 FDE',full?fmt(err[5],2)+' m':'—')+
+ entry('已知格子',fmt(r.cells/200,1)+'%')+
+ entry('记忆版本',r.meta.version)+
+ '<small>片段 ADE '+fmt(sample.ade,2)+' m · 有效 '+sample.complete+'/'+sample.n+' 帧</small>'
+ put('counter',(i+1)+' / '+sample.rows.length)
+ $('seek').value=i
+ paths(sample.rows[(i+1)%sample.rows.length].meta.frame).forEach(p=>load(p).catch(()=>{}))
+}
+function stop(){play=false;clearTimeout(timer);put('play','▶ 播放')}
+async function tick(){
+ if(!play)return
+ await show(current+1)
+ if(play)timer=setTimeout(tick,1000/Number($('fps').value))
+}
+$('play').onclick=()=>{if(play)return stop();if(sample){play=true;put('play','Ⅱ 暂停');tick()}}
+$('prev').onclick=()=>{stop();show(current-1)}
+$('next').onclick=()=>{stop();show(current+1)}
+$('seek').oninput=e=>{stop();show(Number(e.target.value))}
+for(const id of ['heat','age'])$(id).onclick=()=>{
+ mode=id
+ for(const k of ['heat','age'])$(k).setAttribute('aria-pressed',k===id)
+ put('unit',id==='age'?'新 → 1.2 秒':'弱 → 强');show(current)
+}
+document.addEventListener('keydown',e=>{
+ if(['SELECT','INPUT','BUTTON'].includes(e.target.tagName))return
+ const act={ArrowLeft:'prev',ArrowRight:'next',' ':'play'}[e.key]
+ if(act){e.preventDefault();$(act).click()}
+})
+async function refresh(){
+ try{
+  let [d,s,p,cx,trial,gpu]=await Promise.all([get('device'),get('live'),pilot||get('pilot'),context||get('context-0'),paired||get('cpu-benchmark'),get('gpu-timing')])
+  const activeGPU=d?.device==='cuda'&&s?.device==='cuda'&&s.phase!=='switch'
+  const timing=activeGPU&&s.rate?.device==='cuda'?s.rate:gpu?.rate
+  const measured=gpu?.full_epochs?.at(-1)
+  const hms=seconds=>Math.floor(seconds/3600)+' 时 '+Math.floor(seconds/60%60)+' 分 '+Math.floor(seconds%60)+' 秒'
+  put('gpuState',activeGPU?(s.rate?'正在使用 GPU':'切换后预热中'):d?.device==='cpu'?'每 5 分钟检查 · 下次 '+clock(d.next):d?.device==='cuda'?'恢复断点中':'等待设备')
+  if(timing){
+    put('gpuSpeed',fmt(timing.fps,3)+' 帧/秒')
+    put('gpuSpan',num(timing.n)+' 帧 · '+fmt(timing.seconds,2)+' 秒'+(activeGPU&&s.rate?'':' · 上次记录'))
+    put('gpuEst',fmt(timing.epoch_hours,2)+' 小时')
+  }
+  if(measured){
+    put('gpuEpoch',hms(measured.training_seconds))
+    put('gpuWhich','第 '+measured.epoch+' 轮 · 含回放和存盘')
+    put('gpuCycle',hms(measured.cycle_seconds))
+    put('gpuDev','开发集用时 '+hms(measured.dev_seconds))
+  }
+  if(!paired&&trial?.length===2){
+   const [a,b]=trial
+   put('benchMeta',a.tag+' · 相同权重 · 连续 '+a.frames+' 帧 · 单次对照')
+   put('refTime',fmt(a.seconds,2)+' 秒');put('optTime',fmt(b.seconds,2)+' 秒')
+   put('refRate',fmt(a.fps,3)+' 帧/秒');put('optRate',fmt(b.fps,3)+' 帧/秒')
+   put('factor',fmt(b.speedup,2)+' ×');put('gradCos',fmt(b.grad_cosine,7))
+   put('parity','损失差 '+fmt(Math.abs(a.loss-b.loss),6)+' · 时间戳一致')
+   $('paired').hidden=false
+   paired=trial
+  }
+  if(cx&&!context){
+   context=cx
+   $('context').hidden=false
+   $('bars').innerHTML=names.map((key,i)=>{
+    const n=cx.mean_writes[key]
+    return '<div><b>'+labels[i]+'<span class="blue">'+num(Math.round(n))+' 格</span></b><div class="meter"><span style="width:'+n/200+'%"></span></div></div>'
+   }).join('')
+   put('delta','同一初始权重下，全图查询的 ADE 为 '+fmt(cx.all.ade,4)+' m，仅局部查询为 '+fmt(cx.local.ade,4)+' m，恒速直行参考为 '+fmt(cx.all.linear,4)+' m。两版预测点平均相差 '+fmt(cx.mean_displacement*1000,2)+' mm。无新观测而发生写入的格子为 '+cx.counts.unsupported_changes+' 个。此处为坐标修正前的初始诊断，只验证信息传递，完整开发集结果请看页首。')
+  }
+  if(p){pilot=p;put('model','可训练参数 '+num(p.params)+' 个。学生编码器在训练与推理时处理输入，教师编码器冻结，仅提供训练目标。全图关联分支与 DINOv3 的 '+p.checks.at(-1).blocks.filter(x=>x>0).length+' 层均已通过梯度检查。')}
+  if(d){
+   put('device',d.device==='cuda'&&!activeGPU?'正在切换 GPU':({cuda:'GPU · CUDA',cpu:'CPU',error:'任务异常',stopped:'已停止',done:'已完成'})[d.device]||'准备中')
+   put('resource',d.switching?'正在保存断点并切换设备':d.device==='cpu'?(d.foreign?.length?'其他进程正在用 GPU':'GPU 暂不可用')+' · 下次检查 '+clock(d.next):d.device==='cuda'?'GPU 资源检查 '+clock(d.checked):'')
+  }
+  if(s){
+   last=s
+   const phase={sample:'生成回放',train:'训练中',dev:'开发集评估',done:'已完成',switch:'已保存进度'}
+   put('phase',(d?.device==='error'||d?.device==='stopped')?'暂停':(s.phase==='sample'&&sample?.step===s.steps?'训练中':phase[s.phase]||''))
+   put('time','北京时间 '+clock(s.updated)+' 更新')
+   put('frames',num(s.frames)+' / '+num(s.total))
+   const ratio=s.frames/s.total*100
+   $('progress').style.width=ratio+'%'
+   put('ratio','第 '+Math.min(s.epoch,s.limit)+' / '+s.limit+' 轮 · '+fmt(ratio,3)+'%')
+   put('step',num(s.steps)+' 步')
+   const speed=s.rate?.fps??s.fps
+   const workers=(s.threads||8)+(s.teacher_threads?' + '+s.teacher_threads:'')
+   put('rlabel','已更新权重　·　'+(s.device==='cuda'?'GPU':workers+' 个 CPU 线程'))
+   put('rate',fmt(speed,3)+' 帧/秒　累计 '+num(s.trained)+' 帧')
+   const rate=s.rate
+   const duration=h=>h>48?fmt(h/24,1)+' 天':fmt(h,1)+' 小时'
+   put('duration',rate?duration(rate.epoch_hours):'采样中')
+   put('scope',rate?'按最近 '+num(rate.n)+' 帧估算，仅含训练窗口':'切换设备后先预热两个窗口')
+   put('batch',rate?fmt(rate.last_seconds,2)+' 秒':'—')
+   put('platform',s.device==='cuda'?'GPU 训练 · 峰值分配 '+fmt((rate?.peak_mb||0)/1000,1)+' GB':s.teacher_threads?'学生 '+s.threads+' 线程 · 教师 '+s.teacher_threads+' 线程':'CPU 训练 · '+(s.threads||8)+' 个线程')
+   put('engine',s.fast?(s.device==='cuda'?'保留视觉特征':'保留中间结果'):'按需重算')
+   put('profile',s.fast?'整模反传，超长输入自动回退':'整模反传，优先节省内存')
+   put('ll',fmt(s.last.loss,5));put('tag',s.tag||'初始化 · 无训练帧')
+   if(s.history.length){
+    const h=s.history.at(-1)
+    put('dev','ADE '+fmt(h.ade,3)+' m')
+    put('devhint','第 '+h.epoch+' 轮 · FDE '+fmt(h.fde,3)+' m · '+num(h.complete)+' 帧'+(h.protocol?'':' · 旧坐标'))
+   }
+   if(s.phase==='dev')put('devhint','正在评估 '+num(s.dev_frames||0)+' / 9,598')
+   chart(s)
+   $('signals').innerHTML=Object.entries({plan:'专家轨迹点',cl:'点云蒸馏',mv:'多视角对齐',temp:'静态时序',mask:'遮蔽恢复'}).map(([k,t])=>'<div><small>'+t+'</small><b>'+fmt(s.last.terms?.[k],5)+'</b><small>有效 '+num(s.last.counts?.[k]||0)+'</small></div>').join('')
+   if(!sample||s.preview>sample.step||s.phase==='sample'&&s.steps>sample.step){
+    const data=await get('sample')
+    if(data&&data.step!==sample?.step){
+     cache.clear();sample=data;$('seek').max=sample.rows.length-1;await show(current)
+    }
+   }
+  }
+ }catch(e){put('time','读取失败 · 重试中');console.error(e)}
+ finally{setTimeout(refresh,6000)}
+}
+async function loadComparison(){
+ const result=await get('nav-v1/summary')
+ if(!result||!result.clips.length)return
+ const [a,b,cv]=result.scores
+ put('navscope',result.clips.length+' 段　'+num(result.n)+' 帧')
+ put('navdiff','原 ADE '+fmt(a.ade)+' m　→　修正后 '+fmt(b.ade)+' m　·　匀速 '+fmt(cv.ade)+' m')
+ const win=result.clips.reduce((x,y)=>x.gain>y.gain?x:y)
+ const loss=result.clips.reduce((x,y)=>x.loss<y.loss?x:y)
+ $('improved').href='log/nav-v1/#'+win.tag+'/'+win.best
+ $('degraded').href='log/nav-v1/#'+loss.tag+'/'+loss.worst
+ $('degraded').hidden=loss.loss>=0
+ for(const k of ['navreview','navlink','designlink'])$(k).hidden=false
+}
+loadComparison().catch(()=>{})
+window.addEventListener('resize',()=>{if(last)chart(last)})
+refresh()
+</script></html>

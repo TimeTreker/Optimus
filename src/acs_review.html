@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS · ACS 同帧实验室</title>
+<style>
+*{box-sizing:border-box}body{--a:#50e2c3;--b:#80cfff;--y:#ffc17a;--m:#a3b9ce;--l:#283a50;--p:#111e2e;background:#080f19;color:#e0edf9;font:14px/1.55 system-ui,"Noto Sans CJK SC",sans-serif;margin:0 0 88px;font-variant-numeric:tabular-nums}
+nav,.row,.rail,header,footer{display:flex;align-items:center;gap:11px;flex-wrap:wrap}nav,.rail{background:#101c2b;border-bottom:1px solid var(--l)}nav{padding:0 2.1vw;gap:25px;min-height:56px}nav b{letter-spacing:3px;font-size:19px;color:white}nav a{text-decoration:none;padding:15px 0;color:#a7bfd4}nav a:first-of-type{color:var(--a);font-weight:650;border-bottom:2px solid var(--a)}a,.a{color:var(--a)}.b{color:var(--b)}.y{color:var(--y)}.grow{margin-right:auto}main{width:min(97%,1710px);margin:15px auto}small,.dim{color:var(--m);font-size:13px}
+h1,h2,p{margin:0}h1{font-size:20px}h2{font-size:15px}button,select{background:#172638;border:1px solid #30445c;border-radius:6px;padding:6px 10px;color:#d9e6f4;cursor:pointer;font:inherit}button:hover{border-color:var(--a)}input{accent-color:var(--a)}.cards,.work,.cameras{display:grid;gap:12px}.cards{grid-template-columns:repeat(4,minmax(0,1fr));margin:14px 0}section,article,details{background:var(--p);border:1px solid var(--l);border-radius:11px;overflow:hidden;min-width:0}article{padding:11px 15px}article strong{display:block;font-size:22px;margin:2px 0}progress{display:block;width:100%;height:8px;accent-color:var(--a);margin-top:6px;border:none;background:#29354c}progress::-moz-progress-bar{background:var(--a)}
+.work{grid-template-columns:.99fr 1fr 1fr;margin:10px 0}.work header{padding:10px 12px;border-bottom:1px solid var(--l);min-height:56px;font-size:13px}.cameras{grid-template-columns:1fr 1fr;padding:9px;gap:6px}figure{margin:0;position:relative}img{width:100%;aspect-ratio:16/9;display:block;border-radius:5px;background:#07111b}figcaption{position:absolute;left:4px;bottom:4px;background:#07111dcc;font-size:11px;padding:1px 6px;border-radius:4px}
+canvas{width:100%;display:block;background:#0c1724}.map{max-height:65vh;object-fit:contain}.row{margin:11px 0}.pad{padding:10px 14px}.well{border-top:1px solid var(--l);padding:12px 14px}#swing{font-size:28px;font-weight:700;margin:5px 0}.rail{position:fixed;bottom:10px;left:1.5%;width:97%;padding:10px 14px;border:1px solid #35465c;border-radius:10px;box-shadow:0 3px 16px #0008;z-index:5}#play{background:var(--a);color:#071721;font-weight:650;min-width:84px}#seek{flex:1;min-width:56px}details{margin-top:13px;padding:12px 14px}summary{cursor:pointer;font-weight:650}table{width:100%;text-align:right;border-collapse:collapse;font-size:14px;white-space:nowrap}th,td{padding:9px;border-bottom:1px solid #293a4c}th,.sub{font-weight:500;color:var(--m)}th:first-child,td:first-child{text-align:left}.scroll{overflow:auto}
+#loss{height:94px;margin-top:7px}#note{color:var(--m)}#msg{color:var(--y)}[hidden]{display:none!important}#key{font-size:13px}.legend{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}#pilot{line-height:1.8}#compare label{white-space:nowrap}
+@media(max-width:970px){.work{grid-template-columns:1fr 1fr}.work section:first-child{grid-column:1/-1}.cameras{grid-template-columns:repeat(4,1fr)}.cards{grid-template-columns:1fr 1fr}nav{gap:12px}.well{padding:7px 11px}.hide{display:none}}
+@media(max-width:615px){main{padding:0 6px}nav{font-size:13px;padding:3px 11px}nav .dim{display:none}.work{gap:5px}.work header{font-size:11px;gap:2px;padding:6px}article{padding:8px}.cards{gap:7px}article strong{font-size:17px}.rail{padding:6px;gap:6px;bottom:6px}.rail #speed{display:none}#play{min-width:55px}.cameras{grid-template-columns:1fr 1fr}.work h2{font-size:12px}button,select{padding:5px;font-size:13px}h1{font-size:17px}small,.dim{font-size:12px}nav b{font-size:16px}}
+</style>
+<nav><b><svg width="27" height="22" viewBox="0 0 30 24" style="vertical-align:middle"><path fill="none" stroke="#54e3c9" stroke-linejoin="round" stroke-width="2.6" d="M2 22 8 3 15 15 22 3 28 22M8 22 11 14 15 21 19 14 22 22"/></svg> METIS</b><span class="dim">Town15</span><a href="/">训练与回放</a><a href="/design">方案评审</a><a class="grow" href="http://127.0.0.1:32791/">旧版对照 ↗</a><span id="state" class="a">正在连接</span></nav>
+<main>
+<header><h1 class="grow">跨模态自监督能否帮助找回车道连接？</h1><span class="dim" id="updated"></span><a class="dim" href="/progress.json">查看数据 ↗</a></header>
+<div class="cards">
+<article><small>同步训练 · 每组窗口</small><strong id="win" class="a">—</strong><progress id="pw" value="0" max="256"></progress></article>
+<article><small>每组新增训练帧</small><strong id="samples">—</strong><small id="step">公共起点 54,784 步</small></article>
+<article><small>教师配对 · 点与图像</small><strong id="pairs" class="b">—</strong><small id="cache">冻结 DINOv3</small></article>
+<article><small>正式同帧评测</small><strong id="eval">—</strong><small id="completed">第 55,040 步冻结后进行</small></article>
+</div>
+<div id="msg"></div>
+<div class="row" id="compare"><select id="clip" aria-label="选择录制"></select><select id="left" aria-label="左侧模型"></select><span>对照</span><select id="right" aria-label="右侧模型"></select>
+<label><input type="checkbox" id="truth" checked>参考车道</label><label><input type="checkbox" id="links" checked>连接</label><label><input type="checkbox" id="sources" checked>观测来源</label>
+<span class="grow"></span><button class="a" id="gain">连接改善</button><button class="y" id="lost">连接退步</button></div>
+<p id="note">等待可回放的检查点</p>
+<div class="work" id="work" hidden>
+<section><header><h2 class="grow">四路相机</h2><span id="stamp"></span></header><div class="cameras" id="cams"></div>
+<div class="well"><small>本帧正确连接</small><div id="swing"></div><div id="diff"></div></div>
+<div class="well"><small>训练中的主任务损失 · 不含蒸馏</small><canvas id="loss"></canvas><div id="lossnote"></div></div></section>
+<section><header><h2 class="grow y" id="nameL"></h2><span id="countsL"></span></header><canvas class="map" id="mapL" width="800" height="900"></canvas></section>
+<section><header><h2 class="grow a" id="nameR"></h2><span id="countsR"></span></header><canvas class="map" id="mapR" width="800" height="900"></canvas></section>
+</div>
+<div class="row dim" id="key"><span>核心区 · 前 28 米，后 8 米，左右各 16 米</span><span>虚线为参考车道</span><span class="b">■ 相机候选</span><span class="a">■ 有点云回波</span><span style="color:#f599da">━ 有向连接</span><span class="grow">格子颜色表示当帧候选来源，不代表真实深度或通行性。</span></div>
+<section class="pad"><header><h2 class="grow" id="title">正式评测尚未开始</h2><small>只比较已完成的同一组帧</small></header><div class="scroll"><table><thead><tr><th>模型</th><th>车道 F1</th><th>半米命中</th><th>正确连接 / 参考</th><th>召回</th><th>已知误接</th><th>换号 / 两帧命中</th></tr></thead><tbody id="metrics"></tbody></table></div><p id="ci" class="dim"></p></section>
+<section id="findings" class="pad" hidden style="margin-top:12px"><h2 class="a" id="verdict"></h2>
+<p class="dim">探索性筛选采用保守条件。相对原版，连接召回差值的 95% 区间下限大于零，车道 F1 和半米命中无下降，已知误接数与换号率无增加。若两组均满足，优先检查召回较高的一组。只给出复核建议，不自动替换权重。</p>
+<div class="scroll"><table><thead><tr><th>按录制重采样的 95% 区间 · 百分点</th><th>连接召回</th><th>半米命中率</th><th>车道 F1</th></tr></thead><tbody id="intervals"></tbody></table></div></section>
+<details open><summary>如何判断哪个方案更好</summary><p id="pilot"></p>
+<p class="dim">E4 和 E6 共用相同的可学习记忆、四路图像、点云、训练窗口和主任务。E6 额外使用冻结教师，在点柱池化前蒸馏。优先看连接召回、半米命中和车道 F1，同时检查误接与换号。损失下降无法证明开发集表现更好。对比早期预览时请注意训练步数。</p>
+<p class="dim">本实验只验证同步感知与建图。完整开发集包含 43 段，六处隔离点保留。<a href="/design">查看来源核查、两种查询方向与时间演示 →</a></p></details>
+</main>
+<div class="rail" id="rail" hidden><button id="prev" aria-label="上一帧">‹</button><button id="play">▶ 播放</button><button id="next" aria-label="下一帧">›</button><input type="range" id="seek" min="0" value="0" aria-label="播放进度"><span id="frame"></span><select id="speed" aria-label="回放速度"><option value="200">5 帧/秒</option><option value="100">10 帧/秒</option><option value="500">2 帧/秒</option></select></div>
+<script src="/van.js"></script>
+<script>
+const $=k=>document.getElementById(k),fmt=n=>n.toLocaleString('zh-CN'),pc=n=>(100*n).toFixed(2)+'%',put=(k,s)=>$(k).textContent=s
+const names={base:'原版',protected:'零初始化门控',guarded:'几何保护',e4:'E4 同步记忆',e6:'E6 同步＋蒸馏'}
+let pack=null,index=0,serial=0,loadId=0,running=false,timer=null,last='',curve=[],currentClip=''
+const angles=['front','rear','left','right']
+$('cams').innerHTML=angles.map((n,i)=>'<figure><img id="cam-'+n+'" alt="'+['前','后','左','右'][i]+'视"><figcaption>'+['前','后','左','右'][i]+'视</figcaption></figure>').join('')
+function trace(){
+ const el=$('loss'),w=el.clientWidth*2,h=188
+ el.width=w;el.height=h;if(!curve.length)return
+ let ctx=el.getContext('2d'),v=curve.flatMap(x=>[x.e4.supervised,x.e6.supervised]),lo=Math.min(...v),hi=Math.max(...v)
+ for(let [a,color] of [['e4','#ffc17a'],['e6','#50e2c3']]){
+ ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath()
+ curve.forEach((r,j)=>ctx.lineTo(7+(w-14)*j/Math.max(1,curve.length-1),h-10-(h-20)*(r[a].supervised-lo)/(hi-lo||1)))
+ ctx.stroke()}
+ let r=curve.at(-1);$('lossnote').innerHTML='<span class="y">E4 '+r.e4.supervised.toFixed(4)+'</span>　<span class="a">E6 '+r.e6.supervised.toFixed(4)+'</span>'
+}
+function plot(side,g,row,col){
+ const ctx=$('map'+side).getContext('2d')
+ const arm=$(side==='L'?'left':'right').value
+ put('name'+side,names[arm]);put('counts'+side,g.p.length+' 条车道 · '+g.edges.length+' 条连接')
+ ctx.fillStyle='#0a1623';ctx.fillRect(0,0,800,900)
+ if($('sources').checked){
+ const bits=atob(row.sources)
+ for(let i=0;i<1024;i++){let b=bits.charCodeAt(i);if(!b)continue
+ ctx.fillStyle=b&16?'#154745':'#122c44';ctx.fillRect((i%32)*25,(31-(i>>5))*28.125,25,28.3)}
+ }
+ ctx.strokeStyle='#304254';ctx.lineWidth=1;ctx.beginPath()
+ for(let i=-15;i<=15;i+=5){ctx.moveTo(400+i*25,0);ctx.lineTo(400+i*25,900)}
+ for(let i=-5;i<28;i+=5){ctx.moveTo(0,700-i*25);ctx.lineTo(800,700-i*25)}
+ ctx.stroke()
+ const xy=([x,y])=>[400+y/4,700-x/4]
+ function line(points,color,width,arrow){
+ ctx.strokeStyle=ctx.fillStyle=color;ctx.lineWidth=width;ctx.beginPath()
+ const path=points.map(xy);for(let p of path)ctx.lineTo(...p);ctx.stroke()
+ if(arrow){const i=Math.floor(path.length/2),[x,y]=path[i],[a,b]=path[i-1];let d=Math.atan2(y-b,x-a)
+ ctx.save();ctx.translate(x,y);ctx.rotate(d);ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(-7,6);ctx.lineTo(-7,-6);ctx.fill();ctx.restore()}}
+ if($('truth').checked){ctx.setLineDash([10,8]);for(let p of row.truth)line(p,'#a9bcd3',3);ctx.setLineDash([])}
+ for(let p of g.p)line(p,col,3.6,true)
+ if($('links').checked)for(let [a,b] of g.edges)line([g.p[a].at(-1),g.p[b][0]],'#f599da',3,true)
+ MetisVan.draw(ctx,([x,y])=>[400+y*25,700-x*25,1])
+ ctx.fillStyle='#b7cbe2';ctx.font='22px sans-serif';ctx.fillText('↑ 前方 28 m',15,31);ctx.fillText('5 m / 格',15,880)
+}
+function draw(){
+ if(!pack)return;const r=pack.rows[index],l=r.graphs[$('left').value],h=r.graphs[$('right').value]
+ plot('L',l,r,'#ffc17a');plot('R',h,r,'#50e2c3')
+ $('swing').innerHTML='<span class="y">'+l.counts.true_edges+'</span> → <span class="a">'+h.counts.true_edges+'</span>'
+ put('diff','半米命中 '+l.counts.half+' → '+h.counts.half+'　已知误接 '+l.counts.fp_known+' → '+h.counts.fp_known)
+ put('frame',(index+1)+' / '+pack.rows.length);put('stamp',pack.tag+' · 帧 '+r.frame);$('seek').value=index
+}
+function stop(){clearTimeout(timer);running=false;put('play','▶ 播放')}
+async function show(i){
+ if(!pack)return
+ const id=++serial;i=(i+pack.rows.length)%pack.rows.length
+ const imgs=angles.map(a=>{const im=new Image();im.src='/camera/'+pack.tag+'/'+i+'/'+a+'.jpg';im.id='cam-'+a;im.alt=$(im.id).alt;return im})
+ try{await Promise.all(imgs.map(im=>im.decode()))}catch{if(id===serial){stop();put('msg','图像读取失败，保留上一个完整画面')}return}
+ if(id!==serial)return
+ imgs.forEach(im=>$(im.id).replaceWith(im));index=i;draw()
+ if(running){clearTimeout(timer);timer=setTimeout(()=>show(index+1),+$('speed').value)}
+}
+function jump(sign){
+ if(!pack)return;stop()
+ for(let i=1;i<=pack.rows.length;i++){
+ const k=(index+i)%pack.rows.length,r=pack.rows[k].graphs
+ if(sign*(r[$('right').value].counts.true_edges-r[$('left').value].counts.true_edges)>0){put('msg','');show(k);return}}
+ put('msg','该片段中没有符合条件的帧。')
+}
+async function loadClip(){
+ const id=++loadId;stop();serial++;const k=$('clip').value
+ const data=await (await fetch(k==='preview'?'/preview.json':'/result/'+k+'.json')).json()
+ if(id!==loadId)return;pack=data;currentClip=k;put('msg','')
+ for(let n of ['left','right']){
+ const v=$(n).value;$(n).innerHTML=Object.keys(pack.rows[0].graphs).map(a=>'<option value="'+a+'">'+names[a]+'</option>').join('')
+ $(n).value=Object.hasOwn(pack.rows[0].graphs,v)?v:n==='left'?'e4':'e6'}
+ put('note',(k==='preview'?'训练中预览 · 只看画面，不能代表全部开发集':'正式配对评测')+'　｜　第 '+fmt(pack.step)+' 步　｜　'+pack.rows.length+' 帧')
+ $('seek').max=pack.rows.length-1;$('work').hidden=$('rail').hidden=false;trace();await show(0)
+}
+$('play').onclick=()=>{if(running)stop();else{running=true;put('play','Ⅱ 暂停');show(index+1)}}
+$('prev').onclick=()=>{stop();show(index-1)};$('next').onclick=()=>{stop();show(index+1)}
+$('seek').oninput=()=>{stop();show(+$('seek').value)}
+$('gain').onclick=()=>jump(1);$('lost').onclick=()=>jump(-1)
+for(const k of ['truth','links','sources','left','right'])$(k).onchange=draw
+$('clip').onchange=loadClip
+async function refresh(){
+ const s=await (await fetch('/progress.json',{cache:'no-store'})).json(),t=s.targets,r=s.pair,d=s.device,b=s.scores
+ if(s.failed||d?.device==='error')put('msg','任务异常，请检查训练日志。')
+ put('state',d?.stage==='done'?'评测完成':d?.device==='error'?'任务异常':(d?.device||'').toUpperCase()+' · '+(d?.stage==='score'?'开发集评测':r?.phase==='trained'?'训练完成':'整模训练中'))
+ if(r){
+ put('updated','最近更新 '+new Date((s.partial?.at||r.updated)*1000).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai'})+' 北京时间')
+ put('win',r.windows+' / 256');$('pw').value=r.windows
+ put('samples',fmt(r.frames)+' / 2,024');put('step','当前 '+fmt(r.step||54784)+' 步 · 目标 55,040')
+ curve=r.curve;trace()}
+ if(t){put('pairs',fmt(t.pairs));put('cache',fmt(t.frames)+' 帧 · '+t.empty+' 个空批次')}
+ if(s.pilot)put('pilot','小样本验证已通过，E6 共 '+fmt(s.pilot.params)+' 个可训练参数。两组起点相同，六处隔离点均未使用。')
+ let count=b?.frames||0
+ put('eval',fmt(count)+' / 9,598')
+ if(b)put('completed',b.clips.length+' / 43 段已对齐')
+ let clips=[...(b?.clips||[]),...(s.preview?['preview']:[])]
+ if(currentClip==='preview'&&!running&&pack&&s.preview?.step>pack.step&&!b?.frames)await loadClip()
+ if(clips.length&&clips.join()!=last){
+ last=clips.join();$('clip').innerHTML=clips.map(k=>'<option value="'+k+'">'+(k==='preview'?'训练预览 · '+s.preview.tag:k)+'</option>').join('')
+ if(currentClip&&clips.includes(currentClip)&&!(currentClip==='preview'&&b?.clips?.length&&!running))$('clip').value=currentClip;else await loadClip()}
+ const q=b||s.preview
+ if(q){
+ put('title',b?(b.complete?'完整开发集':'已完成片段')+' · '+fmt(q.frames)+' 帧':'预览统计 · 第 '+fmt(q.step)+' 步，'+q.frames+' 帧')
+ $('metrics').innerHTML=Object.entries(q.summary).map(([arm,v])=>'<tr><td>'+names[arm]+'</td><td>'+pc(v.f1)+'</td><td>'+fmt(v.half)+'</td><td>'+fmt(v.true_edges)+' / '+fmt(v.target_edges)+'</td><td>'+pc(v.successor_recall)+'</td><td>'+v.fp_known+'</td><td>'+v.switches+' / '+fmt(v.both)+'</td></tr>').join('')
+ if(b?.complete)compareResults(b)
+ if(b?.complete)put('ci','E6 相对 E4 连接召回差值的 95% 区间为 '+b.ci['e6-e4'].connection.join(' 至 ')+' 个百分点。逐个参考连接配对，新增 '+b.reasons.gained+' 条，丢失 '+b.reasons.lost+' 条。')
+ }}
+function compareResults(b){
+ const rows=['e6-e4','e4-base','e6-base','e4-protected','e6-protected']
+ const intervals=['connection','half_rate','lane'],fmtRange=v=>v.map(x=>x.toFixed(3)).join(' 至 ')
+ $('intervals').innerHTML=rows.map(key=>'<tr><td>'+key.split('-').map(x=>names[x]).join(' 相对 ')+'</td>'+
+ intervals.map(f=>'<td>'+fmtRange(b.ci[key][f])+'</td>').join('')+'</tr>').join('')
+ const accepted=['e4','e6'].filter(arm=>{
+  const model=b.summary[arm],base=b.summary.base
+  return b.ci[arm+'-base'].connection[0]>0 && model.half>=base.half && model.f1>=base.f1 &&
+    model.fp_known<=base.fp_known && model.both>0 && base.both>0 && model.switches/model.both<=base.switches/base.both
+ }).sort((a,c)=>b.summary[c].successor_recall-b.summary[a].successor_recall)
+ put('verdict', accepted.length?'优先复核 '+names[accepted[0]]+'。该候选满足本次开发集筛选条件。':'目前没有候选同时满足本次筛选条件，建议保留原版作对照。')
+ $('findings').hidden=false
+}
+function update(){refresh().catch(e=>{last='';put('msg','正在重新连接数据服务');console.error(e)}).finally(()=>setTimeout(update,6000))}
+update()
+</script></html>

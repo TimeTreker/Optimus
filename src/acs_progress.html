@@ -1,0 +1,73 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ACS-BEV · Town15 训练</title><style>
+:root{color-scheme:dark;--muted:#97b0c7;--line:#273e54;--mint:#5de3c6;--gold:#ffbe72;--blue:#65c8ff}
+*{box-sizing:border-box}body{margin:0;background:#08111c;color:#edf4ff;font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main,nav{max-width:1320px;margin:auto;padding:20px 32px}nav,header,.row{display:flex;align-items:center;gap:22px;flex-wrap:wrap}nav{padding-block:17px}
+nav strong{letter-spacing:2px;font-size:19px}nav a{font-size:14px}a{color:var(--mint);text-decoration:none}a:hover{text-decoration:underline}
+header{background:#0d1826;border-bottom:1px solid var(--line)}header nav{width:100%}small,.sub,p,th{color:var(--muted);font-weight:400}
+#stamp,.push{margin-left:auto}h1{font-size:26px;letter-spacing:-.6px;margin:10px 0 4px}h2{font-size:18px;font-weight:600;margin:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}.wide{grid-column:1/-1}
+section{background:#0e1b2a;border:1px solid var(--line);border-radius:14px;padding:22px;min-width:0}
+.top{color:var(--mint);font-size:12px;letter-spacing:2px;font-weight:600}.blue{color:var(--blue)}
+b{font-weight:600}p{font-size:14px;margin:8px 0}button{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:7px;background:#0d1a2a;color:var(--muted);padding:6px 13px}
+button.active{color:var(--mint);background:#143838;border-color:#2f625d}
+.track{height:8px;overflow:hidden;border-radius:6px;background:#23374b;margin:14px 0 10px}.track i{display:block;height:100%;background:var(--mint);transition:width .3s}
+.track #ebar{background:var(--blue)}.values{display:flex;gap:22px;margin:19px 0 8px;justify-content:space-between}.values b{font-size:23px;display:block}
+table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{border-bottom:1px solid var(--line);text-align:right;padding:10px 6px}td:first-child,th:first-child{text-align:left}td:nth-child(2){color:var(--mint)}td:nth-child(3){color:var(--gold)}.table{overflow:auto}
+#status{margin-top:12px;color:var(--mint)}#ev{color:var(--blue);margin-top:12px}#plot{display:block;width:100%;height:170px;margin-top:8px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}main,nav{padding:14px}.values b{font-size:18px}nav,.row{gap:12px}section{padding:15px}#stamp{margin:0}h1{font-size:22px}}
+</style>
+<header><nav><strong>OPTIMUS</strong><span class="sub">Town15</span><a href="@E7@?mode=evolve">整模训练 ↗</a><a href="@LIB@?clip=model-live&at=5">四相机与点云 ↗</a><a href="@LOCATION@">定位对照 ↗</a><small id="stamp"></small></nav></header>
+<main><h1>ACS-BEV　训练与验证</h1><span class="sub">两条训练线独立保存权重。P1 检查跨模态对应，E7 观察建图表现。</span>
+<div class="grid">
+<section><div class="top">V1.1　/　P1</div><h2>原生网格 · 逐点蒸馏</h2>
+<div id="status">正在读取记录</div>
+<div class="values"><div><small>已读取样本</small><b id="pn">—</b></div><div><small>唯一训练配对</small><b id="pp">—</b></div><div><small>已完成轮次</small><b id="pe">—</b></div></div>
+<div class="track"><i id="pbar"></i></div><small id="pcap"></small>
+<p>前 60 m、后 20 m、左右各 20 m。0.4 m 点柱汇聚为 200 × 100 格、128 通道。蒸馏在汇聚前完成。冻结四路共享的 DINOv3，仅训练点编码器和投影层。</p>
+<p>复用 480 × 270 录制，缩放补边到 896 × 512。每条路径取中间一帧，336 条训练，48 条独立校验。</p></section>
+<section><div class="top blue">全量　/　E7</div><h2>已有主干 · 整模续训</h2>
+<div id="ev">正在读取记录</div><div class="values"><div><small>本轮训练帧</small><b id="en">—</b></div><div><small>优化器更新</small><b id="es">—</b></div><div><small>当前轮次</small><b id="ee">—</b></div></div>
+<div class="track"><i id="ebar"></i></div><small id="ecap"></small>
+<p>每轮遍历 1,811 个片段，受控异步写入与跨模态自监督共同训练。连续 8 轮无改善时早停。</p>
+<p>核心记忆 36 × 32 m，沿用原有细节与外围分支。固定预览只有 32 帧，完整 9,598 帧开发集在每轮结束后评分。</p><a href="@E7@projection.html?layout=desk&at=7">查看相机投影与建图 ↗</a></section>
+<section class="wide"><div class="row"><h2>正确配对能否优于帧内错配</h2><button class="push active" id="fit">独立校验 · 48 路径</button><button id="pilot">小样 · 2 路径</button></div>
+<p id="note"></p><canvas id="plot"></canvas><div class="table"><table><thead><tr><th>阶段</th><th>正确配对</th><th>循环错位</th><th>相似度差</th><th>通道标准差</th><th>训练损失</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p>先按点投影取得冻结教师特征，再对同帧内的目标循环平移半个序列。两组都变高时，重点看相似度差和特征方差。这里的表征指标无法说明车道精度或驾驶表现。</p></section></div>
+</main>
+<script>
+let $=id=>document.getElementById(id),fmt=x=>x.toLocaleString('zh-CN'),put=(id,t)=>$(id).textContent=t;
+let sample='fit',data
+function scores(){
+ if(!data)return
+ let a=data[sample],v=[]
+ for(let k of ['pilot','fit'])$(k).className=(k==='fit'?'push ':'')+(sample===k?'active':'')
+ if(a.initial)v.push(['训练前',a.initial])
+ for(let m of a.history)v.push(['第 '+m.epoch+' 轮',m])
+ if(!a.history.length&&a.metrics)v.push(['训练中',a.metrics])
+ $('rows').innerHTML=v.map(([k,r])=>'<tr><td>'+k+'</td>'+[r.cosine,r.shuffled,r.gap,r.channel_std,r.train].map(x=>'<td>'+(x==null?'—':x.toFixed(5))+'</td>').join('')+'</tr>').join('')
+ put('note',v.length?'每条路径等权。绿色为正确配对，橙色为错位配对。':'正在计算独立校验集教师特征。可切换到已完成的小样结果。')
+ let el=$('plot'),w=el.clientWidth,h=el.clientHeight,d=devicePixelRatio;el.width=w*d;el.height=h*d;let c=el.getContext('2d');c.scale(d,d)
+ if(!v.length){c.fillStyle='#90abc2';c.fillText('等待校验数据',20,80);return}
+ let left=Math.min(112,w*.28),W=w-left-55,step=h/v.length
+ c.font='13px system-ui';v.forEach(([k,r],i)=>{let y=(i+.5)*step;c.fillStyle='#d3e4ef';c.fillText(k,4,y+4)
+ ;[r.cosine,r.shuffled].forEach((n,j)=>{let l=Math.max(0,n)*W;c.fillStyle=['#5de3c6','#ffbe72'][j];let b=y-10+j*12;c.fillRect(left,b,l,8);c.fillText(n.toFixed(3),left+l+6,b+8)})})
+}
+async function load(){
+ try{
+  let r=await fetch('state',{cache:'no-store'});if(!r.ok)throw Error('尚未就绪');data=await r.json()
+  const {fit:p,e7:e,device:g}=data
+  put('stamp','更新于 '+new Date().toLocaleTimeString('zh-CN'))
+  put('pn',p.sampled+' / '+(p.training+p.validation));put('pp',fmt(p.pairs));put('pe',p.epoch+' / 5')
+  put('status',({done:'已完成',train:'第一轮 · 同步提取与训练',training:'准备训练',cal:'提取验证集教师特征',epoch:'复用缓存配对训练'})[p.phase]||'准备输入')
+  put('pcap','已读取 '+Math.min(p.sampled,p.validation)+' 个校验样本 · 优化器更新 '+fmt(p.updates)+' 次')
+  $('pbar').style.width=p.sampled*100/(p.training+p.validation)+'%'
+  put('en',fmt(e.frames));put('es',fmt(e.steps));put('ee',e.epoch+' / '+e.limit);$('ebar').style.width=e.frames*100/e.total+'%'
+  put('ev',g.device.toUpperCase()+' · '+({train:'训练中',sample:'抽样验证',done:'已完成',dev:'开发集验证',switch:'保存断点'})[e.phase]+' · '+e.speed.toFixed(2)+' 帧/秒')
+  put('ecap',(e.frames*100/e.total).toFixed(3)+'%　每轮 '+fmt(e.total)+' 帧　'+(g.next?'下次 GPU 检查 '+new Date(g.next*1000).toLocaleTimeString('zh-CN'):''))
+  scores()
+ }catch(e){put('stamp','暂未更新 · '+e.message)}
+}
+for(let k of ['fit','pilot'])$(k).onclick=()=>{sample=k;scores()}
+load();setInterval(load,6000);window.onresize=scores
+</script></html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>METIS · ACS-BEV 接入评审</title>
+<style>
+*{box-sizing:border-box}body{--a:#54e3c9;--b:#91c5ff;--f:#ffbd77;--m:#a8bbd1;--hr:#283b50;--card:#101f2f;margin:0;background:#09121e;color:#ebf2fe;font:15px/1.72 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+main,nav{max-width:1160px;margin:auto;padding:0 28px}nav,header,.line{display:flex;align-items:center;gap:19px;flex-wrap:wrap}nav{min-height:64px}header{margin:34px 0 23px}header>div{flex:1 1 560px}header>span{color:var(--a);font-weight:650;border:1px solid #286359;background:#112f32;padding:6px 14px;border-radius:8px}.strip{border-bottom:1px solid var(--hr);background:#0d1926}a{color:var(--a);text-underline-offset:4px;text-decoration-thickness:1px}nav a{text-decoration:none}nav strong{font-size:20px;letter-spacing:3px}.spacer{margin-right:auto}small,aside,.muted{font-size:13px;color:var(--m)}strong{font-weight:650}svg{vertical-align:middle}h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,3vw,35px);line-height:1.35;margin:7px 0 9px;letter-spacing:.02em}h2{font-size:21px;line-height:1.4;margin:32px 0 14px}h2 em{font-size:13px;color:var(--a);margin-right:14px;letter-spacing:2px;font-style:normal}h3{font-size:16px;margin-bottom:6px}p{color:#c5d3e4;max-width:93ch}article,details,.panel{background:var(--card);border:1px solid var(--hr);border-radius:12px}article{padding:17px 20px}.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}.val{display:block;margin:2px 0 8px;line-height:1.27;font-size:30px;font-variant-numeric:tabular-nums}.a{color:var(--a)}.b{color:var(--b)}.f{color:var(--f)}.cols p{font-size:14px}.panel{padding:20px}.flow{border:1px dashed #5a8099;border-radius:10px;padding:17px;display:grid;grid-template-columns:1fr 34px 1.28fr 34px 1fr;align-items:center;gap:6px}.node{background:#172b40;border-radius:8px;padding:15px}.node p,.node span{font-size:14px}.node span{display:block;color:var(--m)}.next{font-size:22px;color:#8aa7bf;text-align:center}.mid .node{border-left:3px solid var(--a)}.mid .node+.node{margin-top:10px;border-color:var(--b)}.return{grid-column:1/-1;text-align:center;color:var(--a);font-size:14px;margin:10px 0 0;padding-top:9px;border-top:1px solid #335769}.hint{margin-top:13px}.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}button{font:inherit;font-size:14px;border:1px solid #324d62;border-radius:7px;color:var(--m);background:#132437;padding:6px 15px;cursor:pointer}button[aria-pressed=true]{color:#071f20;border-color:var(--a);background:var(--a);font-weight:650}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--f);outline-offset:3px}#decision{color:white;font-size:17px;margin:4px 0}#clock{width:100%;accent-color:var(--a)}.bar{width:100%;height:7px;background:#25374a;border-radius:4px;margin:12px 0}.bar i{display:block;height:7px;background:var(--a);border-radius:4px}.table{overflow-x:auto;border:1px solid var(--hr);border-radius:11px}table{border-collapse:collapse;width:100%;font-size:14px;text-align:left;background:var(--card)}td,th{padding:11px 16px;border-bottom:1px solid var(--hr);vertical-align:top}th{color:#aabece;background:#132437}td:first-child,.numbers td{white-space:nowrap}tr:last-child td{border-bottom:0}.numbers td,.numbers th{font-variant-numeric:tabular-nums;text-align:right}.numbers td:first-child,.numbers th:first-child{text-align:left}details{margin-top:10px;padding:12px 18px}summary{cursor:pointer;font-weight:600}details[open] summary{margin-bottom:10px}li{margin:5px 0;color:#d5e2f1}ul,ol{margin:6px 0;padding-left:21px}code{color:#a3d9fc;overflow-wrap:anywhere;font:13px/1.6 monospace}footer{margin:26px 0;padding:20px 0;border-top:1px solid var(--hr)}.tabs~aside{margin-top:8px}.tag{font-size:13px;letter-spacing:1px;color:#84a6c8}aside a{white-space:nowrap}.wide{max-width:none}
+@media(max-width:770px){main,nav{padding:0 15px}nav{gap:10px;font-size:13px}nav small{display:none}header{margin:22px 0 14px;gap:10px}.cols,.flow{grid-template-columns:1fr}.next{transform:rotate(90deg);line-height:26px}.panel,article{padding:15px}.flow{padding:10px}.table table{min-width:670px}button{padding:6px 9px}.val{font-size:26px}}
+@media print{body{background:#fff;color:#111;--a:#12604e;--b:#205ca0;--f:#994f00;--m:#354757;--card:#fff;--hr:#bbc9d8}p,.cols p,li,#decision{color:#253445}.node,th,.strip,header>span{background:#eef4f8;color:#15334c}details,article,tr,.panel{break-inside:avoid}.tabs,#clock{display:none}}
+</style>
+<div class="strip"><nav><strong><svg width="30" height="24" viewBox="0 0 30 24" aria-hidden="true"><path fill="none" stroke="#54e3c9" stroke-linejoin="round" stroke-width="2.6" d="M2 22 8 3 15 15 22 3 28 22M8 22 11 14 15 21 19 14 22 22"/></svg> METIS</strong><small class="spacer">Town15　/　设计评审　/　2026.12.17</small><a href="/">新实验 ↗</a><a href="#flow">特征读写</a><a href="#timing">时间验证</a><a href="#test">训练设计</a><a href="http://127.0.0.1:32791/?tab=result">旧版回放 ↗</a></nav></div>
+<main><header><div><p class="tag">ACS-BEV V1.1　×　OPTIMUS</p><h1>让地图记住每条证据来自哪里、采于何时</h1><p>优先给四路相机和 LiDAR 分别记录观测时间与有效性。再验证点云能否从图像中学到可用于车道配对的特征。保留当前训练作为对照。</p></div><span>已启动两组配对训练</span></header>
+<div class="cols">
+<article><small>旧几何保护版相对原版丢失的连接</small><strong class="val f">357 / 359</strong><p>至少有一端车道未匹配。优先检查车道几何、发布置信度和身份关联。只有 2 条在两端都命中时漏连。</p></article>
+<article><small>写入格中没有同格 LiDAR 回波的比例</small><strong class="val a">55.51%</strong><p>图像仍可提供外观。需要把外观支持与几何支持分开，避免新画面为旧深度续期。</p></article>
+<article><small>核心区候选点中有多路投影的比例</small><strong class="val b">2.69%</strong><p>分母为至少落入一路相机视场的核心区 LiDAR 点。已做稀疏深度初筛，仍不能保证看见同一表面。</p></article>
+</div>
+<h2 id="flow"><em>01</em>对比两种记忆更新方法</h2>
+<div class="panel">
+<div class="flow"><div class="node"><h3>当前传感器</h3><p>相机各自保留局部 patch，现有四路同帧交互继续提供场景上下文。</p><span>LiDAR 独立记录几何和可见性。</span></div><div class="next">→</div>
+<div class="mid"><div class="node"><h3 class="a">旧版　·　图像查询历史</h3><p>当前图像和可用点云作 Q，已对齐的旧地图作 K、V。允许无匹配。</p></div>
+<div class="node"><h3 class="b">新实验　·　地图查询当前观测</h3><p>旧地图格作 Q，按粗标定和采集时位姿查询新传感器 K、V。只能写入本次有证据的观测。</p></div></div><div class="next">→</div>
+<div class="node"><h3>提交新版本</h3><p>来源特征、年龄和有效权重一起提交。实测车道和方向另存。SD 在后续融合中提供先验。</p><span>时刻 t 的融合结果不能充当 t+1 的新观测。</span></div>
+<div class="return">↶　新实验中，五个来源读取同一份旧状态，再共同提交本帧。上图两种方法分别运行。</div></div>
+<p class="hint">新实验在生成车道之前融合历史，允许模型修正整条车道及连接分数。旧版的最后一步只允许沿法向移动中段，无法修复缺失端点。两版也有其他结构差异，不能把整组成绩差异归因于查询方向。</p></div>
+<h2 id="timing"><em>02</em>消息采到了，什么时候才能使用？</h2>
+<div class="panel"><p>附件第 5.2 节的模拟时间线，单位为毫秒。拖动读取时刻查看当时可用的观测。</p>
+<div class="table hint"><table class="numbers"><thead><tr><th>来源</th><th>采集</th><th>就绪</th><th>更新</th><th>发布</th><th>读取时年龄</th></tr></thead><tbody>
+<tr><td>前相机</td><td>20</td><td>95</td><td>100</td><td>108</td><td id="ca"></td></tr>
+<tr><td>LiDAR</td><td>50</td><td>65</td><td>70</td><td>78</td><td id="li"></td></tr></tbody></table></div>
+<input type="range" id="clock" min="50" max="160" value="100" aria-label="读取时刻">
+<div class="tabs"><button id="before">100 ms</button><button id="after">120 ms</button><strong class="a" id="when"></strong></div>
+<p id="decision" aria-live="polite"></p>
+<aside>只有已经发布的版本可读。年龄按采集时刻算，延迟写入不能让旧观测变新。Town15 的 43 段开发记录中，9,555 个相邻间隔都是 100 ms，五路采集时间差为零。没有就绪和发布时间，因此不能用这些数据宣称异步更快。</aside></div>
+<details><summary>为什么改变写入频率会影响旧记忆？</summary><p>若同一静止格未收到新观测，旧特征每次更新乘 0.94。每秒更新 10、20、50 次，一秒后分别保留 53.86%、29.01%、4.53%。新实验按实际间隔 Δt 衰减，系数为 0.94 的 Δt / 100 ms 次方，5 路分别过期。首轮暂设相机 1 秒、LiDAR 1.2 秒。空间插值取参与格的较老年龄。这描述最近接纳记录，不能证明混合特征内已清除所有历史成分。</p></details>
+<h2 id="test"><em>03</em>优先比较车道和有向连接</h2>
+<div class="table"><table><thead><tr><th>比较对象</th><th>要回答的问题</th><th>证据边界</th></tr></thead><tbody>
+<tr><td>原版、零初始化门控版、几何保护版</td><td>历史地图是否提高实际命中？</td><td>沿用第 55,040 步完整开发集结果。原版 F1 为 49.80%，半米命中 23,329，连接召回 22.95%。几何保护版 F1 为 50.07%，半米命中 23,290，连接召回 22.58%。</td></tr>
+<tr><td class="a">E4 同步记忆</td><td>把几何证据和图像外观分开是否有利？</td><td>沿用零初始化门控版预训练主干。旧 BEV 格查询四个高度的图像候选和独立点柱。保留四路场景上下文、原生 256² 细节、外围候选及单独虚拟分隔线。</td></tr>
+<tr><td class="b">E6 同步记忆＋蒸馏</td><td>相同训练预算下，冻结的 DINOv3 教师能否帮点云补充语义？</td><td>同一起点和相同输入。仅训练时增加 0.10 倍跨模态余弦损失，逐点编码结果同时参与主干点柱聚合。监督目标不会输入推理。</td></tr>
+<tr><td>后续 E5 / E7</td><td>异步更新是否优于同步？</td><td>同一事件日志对照，控制采集、就绪、发布、截止时刻和读取相位，同时看年龄、覆盖率和过期比例。尚未运行。</td></tr></tbody></table></div>
+<p class="hint">E4、E6 沿用附件的对照编号，仅验证感知和建图部分。第 54,784 步起每组 256 个窗口、2,024 帧，完整验证在第 55,040 步进行。43 段按录制配对重采样 5,000 次，比较车道 F1、半米命中、连接召回、误接和相邻帧换号。若召回提高而几何或误接变差，保留原版继续分析。六处隔离点不参与。</p>
+<details open><summary>原始观测核查和限制</summary><ul><li>全开发集共 29,811,646 个原始点。排除自车并做稀疏深度初筛后，核心区至少落入一路视野的点有 16,293,823 个，其中 438,615 个可以投到两路。前后两路、左右两路均无共视候选。相邻视角仍有少量有效区域。</li>
+<li>核心区按车前 28 米、车后 8 米、左右各 16 米统计。相机原始分辨率 480 × 270，水平视场 105°。同一图像 4 × 4 像素块保留最近深度加 0.25 米以内的候选。此方法无法排除所有遮挡。</li>
+<li>逐帧读取旧版 32 × 32 写入图。四路量化权重之和至少 13 / 255 的 7,581,697 个格次中，4,208,816 个没有同格 LiDAR 回波，权重占 35.49%。这不是误写率。旧分支的高位回波会否决地面候选，图像可写入外观。</li>
+<li>本轮没有模拟整段遮挡恢复、学习新外参、切换规划头或执行闭环。后续遮蔽对照必须在构造原生栅格、外围缓存、跨视角上下文和预热记忆前移除目标传感器。投影误差和动态残影分别核查。</li></ul></details>
+<details><summary>论文与本实验的区别</summary><p><a href="https://www.ecva.net/papers/eccv_2022/papers_ECCV/html/694_ECCV_2022_paper.php">BEVFormer</a> 提供时空查询的设计参考。<a href="https://arxiv.org/abs/2203.16258">SLidR</a> 在分割和检测任务验证二维到点云的蒸馏。<a href="https://proceedings.iclr.cc/paper_files/paper/2026/hash/2b31e6fdd87368cb1e838219deb153d3-Abstract-Conference.html">AsyncBEV</a> 研究异步检测的动态对齐。以上研究均不能直接给出 Town15 车道连接召回。</p></details>
+<footer><small>依据用户提供的《异步跨模态自监督 BEV 记忆与端到端驾驶规划技术方案》V1.1、Town15 同帧数据、METIS 几何保护版配对记录。仅限仿真开发集。</small></footer></main>
+<script>
+const $=id=>document.getElementById(id)
+function sync(){
+ const t=+$('clock').value
+ $('before').setAttribute('aria-pressed',t===100)
+ $('after').setAttribute('aria-pressed',t===120)
+ $('when').textContent='读取时刻 '+t+' ms'
+ for(const [id,cap,pub] of [['ca',20,108],['li',50,78]]){
+ const td=$(id);td.textContent=t>=pub?t-cap+' ms':'尚未发布';td.className=t>=pub?'a':'f'
+ }
+ $('decision').textContent=t<78?'两个来源都还不能读取。':t<108?'此时只能使用 LiDAR。':'两个来源均已发布，可读取各自的观测。'
+}
+$('clock').oninput=sync
+for(const [name,value] of [['before',100],['after',120]])$(name).onclick=()=>{$('clock').value=value;sync()}
+sync()
+</script></html>
