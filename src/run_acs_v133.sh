@@ -27,7 +27,7 @@ v115=/mnt/DATA/optimus-town15/acs-v115-hAuwIeSR
 v19=/mnt/DATA/optimus-town15/acs-v19-mLsI38oB
 image=optimus-local:bev-dinov3
 name=optimus-$(basename "$work")
-mode=${1:?test train cuda prepare audit report iotest build serve replay}
+mode=${1:?test train cuda prepare references audit report iotest build serve replay}
 case "$mode" in
  build)
     docker run --rm --pull never --network none --read-only --user "$(id -u):$(id -g)" \
@@ -45,10 +45,11 @@ case "$mode" in
     exit 0 ;;
  train)
     test -f "$work/web/preflight.json"
+    if [[ ! -s "$work/web/references.json" ]]; then bash "$0" references; fi
     exec systemd-run --user --collect --unit="$name" --working-directory="$PWD" \
       --setenv="ACS133_RUN=$work" --property=TimeoutStopSec=360 --property=KillMode=mixed \
       /usr/bin/python3 -Bu "$PWD/src/monitor_acs_v133.py" ;;
- test|prepare|audit|report|replay|cuda|iotest)
+ test|prepare|references|audit|report|replay|cuda|iotest)
     flags=(-e NVIDIA_VISIBLE_DEVICES=void -e CUDA_VISIBLE_DEVICES=)
     network=(--network none)
     resources=(--cpus 14 --memory 30g)
@@ -68,7 +69,10 @@ case "$mode" in
     if [[ "$mode" == iotest ]]; then args=(pipeline_acs_v133.py test); fi
     if [[ "$mode" == report ]]; then args=(report_acs_v133.py "${2:?4 or 45}"); fi
     if [[ "$mode" == audit ]]; then args=(audit_acs_v133.py "${2:?4 or 45}"); fi
+    if [[ "$mode" == references ]]; then args=(references_acs_v133.py); fi
     if [[ "$mode" == cuda ]]; then
+      test -s "$work/web/references.json"
+      labels=$work/reference-index
       python3 -B -c 'import sys; sys.path.insert(0,"src");from monitor_metis_joint import probe;sys.exit(0 if probe()["allowed"] else 75)'
       args=(train_acs_v133.py cuda)
       if [[ -s "$work/web/io-checked.json" && ! -e "$work/serial-only" ]]; then args=(pipeline_acs_v133.py cuda); fi
