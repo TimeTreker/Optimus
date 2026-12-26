@@ -44,11 +44,11 @@ def classify(gpu, processes, own=None):
 
 def idle_desktop_pid(pid,name,size):
     # Idle desktop windows can hold C+G contexts. Fail closed without telemetry.
-    if not (os.getenv('ACS132_RUN') or os.getenv('ACS131_RUN') or os.getenv('ACS130_RUN') or os.getenv('ACS117_RUN') or os.getenv('ACS116_RUN') or os.getenv('ACS115_RUN') or os.getenv('ACS114_RUN') or os.getenv('ACS113_RUN') or os.getenv('ACS112_RUN') or os.getenv('ACS111_RUN') or os.getenv('ACS110_RUN') or os.getenv('ACS19_RUN') or os.getenv('ACS18_RUN') or os.getenv('ACS16_RUN')):
+    if not (os.getenv('ACS133_RUN') or os.getenv('ACS132_RUN') or os.getenv('ACS131_RUN') or os.getenv('ACS130_RUN') or os.getenv('ACS117_RUN') or os.getenv('ACS116_RUN') or os.getenv('ACS115_RUN') or os.getenv('ACS114_RUN') or os.getenv('ACS113_RUN') or os.getenv('ACS112_RUN') or os.getenv('ACS111_RUN') or os.getenv('ACS110_RUN') or os.getenv('ACS19_RUN') or os.getenv('ACS18_RUN') or os.getenv('ACS16_RUN')):
         return False
     if name.startswith('/usr/lib/claude-desktop/claude-desktop --type=gpu-process '):
         limit=128
-    elif (os.getenv('ACS132_RUN') or os.getenv('ACS131_RUN')) and name in ('/usr/bin/nautilus','/usr/bin/papers'):
+    elif (os.getenv('ACS133_RUN') or os.getenv('ACS132_RUN') or os.getenv('ACS131_RUN')) and name in ('/usr/bin/nautilus','/usr/bin/papers'):
         # NVIDIA reports these GTK windows as compute clients. Verify each binary.
         if Path('/proc',str(int(pid)),'exe').resolve()!=Path(name):
             return False

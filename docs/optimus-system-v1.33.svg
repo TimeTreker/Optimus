@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 1100" role="img" aria-labelledby="title desc">
+<title id="title">Optimus 与 METIS V1.33 空间记忆架构</title>
+<desc id="desc">相机和点云独立写入按自车运动对齐的记忆。长期 SD 地图只在读取时参与融合。方向差异仅供离线复核。第一个阶段联合训练感知主干和输出头。</desc>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0d1c30"/><stop offset="1" stop-color="#08111d"/></linearGradient>
+<pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M0 28V0H28" fill="none" stroke="#243d54" opacity=".28"/></pattern>
+<style>text{font-family:Inter,"Noto Sans CJK SC","Microsoft YaHei",sans-serif} .h{font-weight:700} .line{stroke-linejoin:round;stroke-linecap:round;stroke-width:2.2;fill:none}</style>
+<marker id="m" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto"><path d="M0 0L10 5 0 10 2 5Z" fill="#5be5c8"/></marker>
+<marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto"><path d="M0 0L10 5 0 10 2 5Z" fill="#6cc5ff"/></marker>
+<marker id="v" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto"><path d="M0 0L10 5 0 10 2 5Z" fill="#bca1ff"/></marker>
+<marker id="o" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto"><path d="M0 0L10 5 0 10 2 5Z" fill="#ffbd72"/></marker>
+<marker id="s" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto"><path d="M0 0L10 5 0 10 2 5Z" fill="#91acbf"/></marker>
+<marker id="white" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto"><path d="M0 0L10 5 0 10 2 5Z" fill="#f1f7ff"/></marker>
+</defs><rect width="1560" height="1100" fill="url(#bg)"/><rect width="1560" height="1100" fill="url(#grid)"/>
+<text x="42" y="51" font-size="19" fill="#5be5c8" class="h">OPTIMUS   /   METIS     +     TOWN15</text>
+<text x="42" y="100" font-size="38" fill="#f1f7ff" class="h">异步感知与空间记忆</text>
+<text x="550" y="90" font-size="18" fill="#91acbf">80 × 40 m    ·    200 × 100 格    ·    前 60 m / 后 20 m    ·    车体坐标系</text>
+<text x="1320" y="51" font-size="19" fill="#6cc5ff" class="h">V1.33    /    2026.12</text>
+<text x="1320" y="90" font-size="17" fill="#f1f7ff">阶段一　联合训练感知</text>
+<rect x="286" y="275" width="1234" height="701" rx="22" fill="#0d1d2b" stroke="#5be5c8" stroke-width="2" stroke-dasharray="10 7"/>
+<text x="314" y="316" font-size="23" fill="#5be5c8" class="h">METIS   /   端到端模型</text>
+<text x="625" y="315" font-size="18" fill="#91acbf">记忆为 Query　·　观测为 Key 和 Value</text>
+<text x="1186" y="315" font-size="17" fill="#91acbf">读取截止时间　采集后 75 ms</text>
+<rect x="40" y="139" width="424" height="103" rx="13" fill="#112438" stroke="#91acbf" stroke-opacity=".42"/><rect x="55" y="159" width="4" height="17" rx="2" fill="#91acbf"/>
+<text x="69" y="175" font-size="20" fill="#91acbf" class="h">Location Service　定位服务</text>
+<text x="58" y="206" font-size="16" fill="#f1f7ff">相对位姿、运动与协方差　·　因果对齐</text>
+<rect x="516" y="139" width="358" height="103" rx="13" fill="#112438" stroke="#91acbf" stroke-opacity=".42"/><rect x="531" y="159" width="4" height="17" rx="2" fill="#91acbf"/>
+<text x="545" y="175" font-size="20" fill="#91acbf" class="h">导航与车体状态</text>
+<text x="534" y="206" font-size="16" fill="#f1f7ff">局部目标、车速、IMU、里程计</text>
+<rect x="920" y="139" width="600" height="103" rx="13" fill="#112438" stroke="#6cc5ff" stroke-opacity=".42"/><rect x="935" y="159" width="4" height="17" rx="2" fill="#6cc5ff"/>
+<text x="949" y="175" font-size="20" fill="#6cc5ff" class="h">SDMap　长期道路拓扑 · 只读</text>
+<text x="938" y="206" font-size="16" fill="#f1f7ff">道路方向、车道数、限速、静态设施与转向约束　·　32 个分块</text>
+<path d="M464 192H516" class="line" stroke="#91acbf" marker-end="url(#s)"/>
+<path d="M919 192H875" class="line" stroke="#6cc5ff" marker-end="url(#b)"/>
+<path d="M250 243V259H588V388H620" class="line" stroke="#91acbf" marker-end="url(#s)"/>
+<path d="M715 243V255H1130V353" class="line" stroke="#91acbf" marker-end="url(#s)"/>
+<path d="M1190 243V353" class="line" stroke="#6cc5ff" marker-end="url(#b)"/>
+<path d="M400 139V121H933V139" class="line" stroke="#6cc5ff" marker-end="url(#b)"/>
+<text x="42" y="319" font-size="18" fill="#6cc5ff" class="h">01　异步观测</text>
+<rect x="40" y="355" width="216" height="125" rx="13" fill="#112438" stroke="#6cc5ff" stroke-opacity=".42"/><rect x="55" y="375" width="4" height="17" rx="2" fill="#6cc5ff"/>
+<text x="69" y="391" font-size="20" fill="#6cc5ff" class="h">四路 RGB</text>
+<text x="58" y="422" font-size="16" fill="#f1f7ff">前、后、左、右</text>
+<text x="58" y="449" font-size="16" fill="#91acbf">各自的采集时刻</text>
+<rect x="40" y="550" width="216" height="125" rx="13" fill="#112438" stroke="#ffbd72" stroke-opacity=".42"/><rect x="55" y="570" width="4" height="17" rx="2" fill="#ffbd72"/>
+<text x="69" y="586" font-size="20" fill="#ffbd72" class="h">LiDAR</text>
+<text x="58" y="617" font-size="16" fill="#f1f7ff">三维点与反射强度</text>
+<text x="58" y="644" font-size="16" fill="#91acbf">按发布时刻可用</text>
+<rect x="316" y="355" width="230" height="125" rx="13" fill="#112438" stroke="#6cc5ff" stroke-opacity=".42"/><rect x="331" y="375" width="4" height="17" rx="2" fill="#6cc5ff"/>
+<text x="345" y="391" font-size="20" fill="#6cc5ff" class="h">DINOv3 + 细节</text>
+<text x="334" y="422" font-size="16" fill="#f1f7ff">单路图像独立编码</text>
+<text x="334" y="449" font-size="16" fill="#91acbf">不读取点云深度</text>
+<rect x="316" y="550" width="230" height="125" rx="13" fill="#112438" stroke="#ffbd72" stroke-opacity=".42"/><rect x="331" y="570" width="4" height="17" rx="2" fill="#ffbd72"/>
+<text x="345" y="586" font-size="20" fill="#ffbd72" class="h">点云独立编码</text>
+<text x="334" y="617" font-size="16" fill="#f1f7ff">点特征、柱状几何</text>
+<text x="334" y="644" font-size="16" fill="#91acbf">8 个高度层的回波</text>
+<path d="M256 418H315" class="line" stroke="#6cc5ff" marker-end="url(#b)"/>
+<path d="M256 612H315" class="line" stroke="#ffbd72" marker-end="url(#o)"/>
+<path d="M546 418H620" class="line" stroke="#6cc5ff" marker-end="url(#b)"/>
+<path d="M546 612H568V480H620" class="line" stroke="#ffbd72" marker-end="url(#o)"/>
+<rect x="621" y="355" width="277" height="151" rx="13" fill="#112438" stroke="#5be5c8" stroke-opacity=".42"/><rect x="636" y="375" width="4" height="17" rx="2" fill="#5be5c8"/>
+<text x="650" y="391" font-size="20" fill="#5be5c8" class="h">02　MetisBEV 写入</text>
+<text x="639" y="422" font-size="16" fill="#f1f7ff">按采集位姿对齐观测</text>
+<text x="639" y="449" font-size="16" fill="#91acbf">局部采样与全图上下文</text>
+<text x="639" y="476" font-size="16" fill="#91acbf">仅已发布观测推进时间戳</text>
+<rect x="621" y="563" width="277" height="135" rx="13" fill="#112438" stroke="#bca1ff" stroke-opacity=".42"/><rect x="636" y="583" width="4" height="17" rx="2" fill="#bca1ff"/>
+<text x="650" y="599" font-size="20" fill="#bca1ff" class="h">局部静态特征</text>
+<text x="639" y="630" font-size="16" fill="#f1f7ff">32 通道，最长 12 秒</text>
+<text x="639" y="657" font-size="16" fill="#91acbf">历史支持随时间衰减</text>
+<rect x="621" y="735" width="277" height="135" rx="13" fill="#112438" stroke="#ffbd72" stroke-opacity=".42"/><rect x="636" y="755" width="4" height="17" rx="2" fill="#ffbd72"/>
+<text x="650" y="771" font-size="20" fill="#ffbd72" class="h">短期运动与几何</text>
+<text x="639" y="802" font-size="16" fill="#f1f7ff">图像 1 秒，点云 1.2 秒</text>
+<text x="639" y="829" font-size="16" fill="#91acbf">运动传播与分层几何分开</text>
+<path d="M760 506V563" class="line" stroke="#bca1ff" marker-end="url(#v)"/>
+<path d="M660 506V531H600V801H621" class="line" stroke="#ffbd72" marker-end="url(#o)"/>
+<path d="M621 632H576V717H433V747" class="line" stroke="#bca1ff" marker-end="url(#v)"/>
+<path d="M621 836H547" class="line" stroke="#ffbd72" marker-end="url(#o)"/>
+<rect x="316" y="747" width="230" height="123" rx="13" fill="#112438" stroke="#5be5c8" stroke-opacity=".42"/><rect x="331" y="767" width="4" height="17" rx="2" fill="#5be5c8"/>
+<text x="345" y="783" font-size="20" fill="#5be5c8" class="h">下一次观测</text>
+<text x="334" y="814" font-size="16" fill="#f1f7ff">独立片段状态</text>
+<text x="334" y="841" font-size="16" fill="#91acbf">按位姿传播，断点重置</text>
+<path d="M316 810H302V518H601V451H621" class="line" stroke="#5be5c8" marker-end="url(#m)" stroke-dasharray="7 6"/>
+<rect x="953" y="355" width="260" height="151" rx="13" fill="#112438" stroke="#6cc5ff" stroke-opacity=".42"/><rect x="968" y="375" width="4" height="17" rx="2" fill="#6cc5ff"/>
+<text x="982" y="391" font-size="20" fill="#6cc5ff" class="h">03　统一读取</text>
+<text x="971" y="422" font-size="16" fill="#f1f7ff">先验与观测分开存放</text>
+<text x="971" y="449" font-size="16" fill="#91acbf">共享注意力与多尺度读取</text>
+<text x="971" y="476" font-size="16" fill="#91acbf">局部 SD 仅在此处参与</text>
+<path d="M898 430H953" class="line" stroke="#5be5c8" marker-end="url(#m)"/>
+<path d="M898 632H921V477H953" class="line" stroke="#bca1ff" marker-end="url(#v)"/>
+<path d="M898 803H935V496H953" class="line" stroke="#ffbd72" marker-end="url(#o)"/>
+<rect x="1256" y="355" width="238" height="151" rx="13" fill="#112438" stroke="#5be5c8" stroke-opacity=".42"/><rect x="1271" y="375" width="4" height="17" rx="2" fill="#5be5c8"/>
+<text x="1285" y="391" font-size="20" fill="#5be5c8" class="h">04　道路与可通行区</text>
+<text x="1274" y="422" font-size="16" fill="#f1f7ff">道路、边界、自由空间</text>
+<text x="1274" y="449" font-size="16" fill="#91acbf">虚拟分隔线、交通要素</text>
+<text x="1274" y="476" font-size="16" fill="#91acbf">高度与独立占用</text>
+<rect x="1256" y="562" width="238" height="147" rx="13" fill="#112438" stroke="#ffbd72" stroke-opacity=".42"/><rect x="1271" y="582" width="4" height="17" rx="2" fill="#ffbd72"/>
+<text x="1285" y="598" font-size="20" fill="#ffbd72" class="h">空间占用</text>
+<text x="1274" y="629" font-size="16" fill="#f1f7ff">静态、动态、运动未定</text>
+<text x="1274" y="656" font-size="16" fill="#91acbf">可移动性、速度、分层</text>
+<text x="1274" y="683" font-size="16" fill="#91acbf">未来 1 / 2 / 3 / 4 秒</text>
+<path d="M1213 428H1256" class="line" stroke="#5be5c8" marker-end="url(#m)"/>
+<path d="M1176 506V635H1256" class="line" stroke="#ffbd72" marker-end="url(#o)"/>
+<rect x="953" y="741" width="260" height="129" rx="13" fill="#112438" stroke="#bca1ff" stroke-opacity=".42"/><rect x="968" y="761" width="4" height="17" rx="2" fill="#bca1ff"/>
+<text x="982" y="777" font-size="20" fill="#bca1ff" class="h">独立方向读出</text>
+<text x="971" y="808" font-size="16" fill="#f1f7ff">只读观测与局部历史</text>
+<text x="971" y="835" font-size="16" fill="#91acbf">与 SD 方向比较，离线复核</text>
+<path d="M847 506V524H912V727H1067V741" class="line" stroke="#bca1ff" marker-end="url(#v)"/>
+<rect x="1256" y="741" width="238" height="129" rx="13" fill="#112438" stroke="#91acbf" stroke-opacity=".42"/><rect x="1271" y="761" width="4" height="17" rx="2" fill="#91acbf"/>
+<text x="1285" y="777" font-size="20" fill="#91acbf" class="h">规划接口　冻结</text>
+<text x="1274" y="808" font-size="16" fill="#f1f7ff">导航、记忆与感知输出</text>
+<text x="1274" y="835" font-size="16" fill="#91acbf">本轮不训练或评估</text>
+<path d="M1370 709V741" class="line" stroke="#91acbf" marker-end="url(#s)" stroke-dasharray="7 6"/>
+<path d="M1495 430H1506V803H1494" class="line" stroke="#91acbf" marker-end="url(#s)" stroke-dasharray="7 6"/>
+<text x="315" y="929" font-size="18" fill="#5be5c8" class="h">训练范围</text>
+<text x="425" y="929" font-size="18" fill="#f1f7ff">图像与点云编码器、时序写入、局部空间记忆、统一读取和感知输出头　·　规划、控制和闭环保持不变</text>
+<rect x="40" y="751" width="216" height="158" rx="13" fill="#112438" stroke="#91acbf" stroke-opacity=".42"/><rect x="55" y="771" width="4" height="17" rx="2" fill="#91acbf"/>
+<text x="69" y="787" font-size="20" fill="#91acbf" class="h">仅离线监督</text>
+<text x="58" y="818" font-size="16" fill="#f1f7ff">深度与分层回波</text>
+<text x="58" y="845" font-size="16" fill="#91acbf">语义与地图标注</text>
+<text x="58" y="872" font-size="16" fill="#91acbf">未来观测不进入模型</text>
+<path d="M1080 870V899H1360V1009" class="line" stroke="#bca1ff" marker-end="url(#v)" stroke-dasharray="7 6"/>
+<text x="40" y="1025" font-size="18" fill="#91acbf">虚线边界内为 METIS。实线表示本轮信息流，虚线箭头表示跨步反馈或设计接口。</text>
+<text x="40" y="1060" font-size="17" fill="#91acbf">可移动类别与当下是否移动分开。没有可靠运动参考的格子单独报告。</text>
+<rect x="934" y="1010" width="586" height="79" rx="13" fill="#112438" stroke="#bca1ff" stroke-opacity=".42"/><rect x="949" y="1030" width="4" height="17" rx="2" fill="#bca1ff"/>
+<text x="963" y="1046" font-size="20" fill="#bca1ff" class="h">地图差异候选　·　只生成本地复核记录</text>
+<text x="952" y="1077" font-size="16" fill="#f1f7ff">方向差、时刻、定位误差与地图指纹　·　不回写、不外发</text>
+</svg>
