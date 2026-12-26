@@ -1,0 +1,119 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS · 第 004 组几何回放</title>
+<style>
+:root{color-scheme:dark;--muted:#a2b5cc;--line:#273c51;--bg:#09121d;--card:#111e2e;--mint:#55e8c9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eaf3fd;font:14px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,.row,h2,footer,label{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{min-height:56px;border-bottom:1px solid var(--line);padding:10px 2vw;background:#101d2a;gap:20px}
+header b{font-size:19px;letter-spacing:2px}a{color:var(--mint);text-decoration:none}.push{margin-left:auto}a:hover{text-decoration:underline}
+main{padding:14px 2vw 104px;margin:auto;max-width:1760px}.box,footer{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+select,button{cursor:pointer;font:inherit;padding:7px 10px;border:1px solid #37516b;background:#192c40;border-radius:7px;color:inherit}
+input{accent-color:var(--mint);cursor:pointer}label{gap:5px}button:hover{border-color:var(--mint)}
+#dash{display:grid;grid-template-columns:.93fr 1fr 1fr;gap:13px;margin:14px 0}
+h2{margin:0;font-size:14px;border-bottom:1px solid var(--line);min-height:46px;padding:10px 13px;justify-content:space-between}
+.pad{padding:10px 13px}small,p,.sub{color:var(--muted);font-size:13px}
+#photos{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:8px}
+#photos div{position:relative}img{width:100%;display:block;aspect-ratio:16/9;border-radius:4px}
+#photos b{position:absolute;left:5px;bottom:5px;font-size:12px;font-weight:400;background:#08121dbd;padding:2px 6px;border-radius:4px}
+.map{display:flex;flex-direction:column}canvas{display:block;width:100%;height:clamp(410px,56vh,780px);flex:1;min-height:410px;background:#0b1723}
+.cyan{color:#6fd5ff}.warm{color:#ffbf72}.green{color:var(--mint)}
+h1{font-size:18px;margin:4px 0 10px}.stat{display:flex;justify-content:space-between;gap:10px}.stat strong{font-size:23px}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:13px;white-space:nowrap}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500}td:first-child,th:first-child{text-align:left}tr:last-child td{border:0}
+footer{position:fixed;bottom:12px;left:2vw;right:2vw;padding:10px 14px;box-shadow:0 0 22px #08121d}
+#play{background:var(--mint);color:var(--bg);font-weight:650}#bar{flex:1;min-width:80px}.scroll{overflow:auto}
+@media(max-width:950px){#dash{grid-template-columns:1fr 1fr}#side{grid-column:1 / -1;display:grid;grid-template-columns:1fr 1fr}#side h2{grid-column:1 / -1}}
+@media(max-width:620px){#side{display:block}#dash{display:block}.box{margin-top:12px}.push{margin:0}header{gap:10px}main{padding-bottom:150px}.row{gap:8px}}
+</style></head><body>
+<header><b>METIS</b><span>Town15　/　第 004 组几何诊断</span><a href="/#training">训练进度</a><a href="../quality-001-006/">逐组诊断</a><a href="/#review">全量回放</a><small class="push">CPU 离线互换实验</small></header>
+<main>
+<div class="row"><select id="clip" aria-label="片段"></select><select id="mode" aria-label="比较方式">
+<option value="44,43">固定 004 特征 · 切换车道头</option><option value="33,34">固定 003 特征 · 切换车道头</option>
+<option value="34,44">固定 004 车道头 · 切换特征</option><option value="33,43">固定 003 车道头 · 切换特征</option>
+<option value="33,44">原生 003 对照 004</option><option value="44,55">原生 004 对照 005</option></select>
+<label class="push"><input type="checkbox" id="ref" checked>参考车道</label><label><input type="checkbox" id="lanes" checked>预测车道</label>
+<label><input type="checkbox" id="edge" checked>有向连接</label><label><input type="checkbox" id="direction" checked>行驶方向</label></div>
+<div id="dash">
+<div class="box" id="side"><h2>同步相机 <span id="frame"></span></h2><div id="photos"></div>
+<div class="pad"><h1>本帧核心区</h1><div id="stats"></div>
+<p id="scope"></p><p>白色虚线为离线参考。箭头表示车道行驶方向。绿色为参考后继，紫色为预测连接。未标注的关系不计入误接。</p></div>
+</div>
+<div class="box map"><h2 class="warm" id="leftTitle"></h2><canvas id="left"></canvas><div id="leftFoot" class="pad sub"></div></div>
+<div class="box map"><h2 class="cyan" id="rightTitle"></h2><canvas id="right"></canvas><div id="rightFoot" class="pad sub"></div></div>
+</div>
+<div class="box"><h2>按样本汇总 <small>前 10 帧使用真实片段起点，补充窗口单独列出</small></h2><div id="summary" class="scroll"></div>
+<div class="pad sub">使用已保存的车道头输入。互换时保持同一帧、发布阈值和匹配规则。CPU 混合精度与正式 GPU 快评可能有差异。中后段窗口仅用本片段前 10 帧历史预热，未重放此前的完整历史。这里的统计不能替代 904 帧正式成绩。</div></div>
+</main>
+<footer><button id="prev" aria-label="上一帧">‹</button><button id="play">▶ 播放</button><button id="next" aria-label="下一帧">›</button><input type="range" id="bar" min="0" max="9" value="0" aria-label="播放进度"><span id="count"></span><small>5 帧/秒</small></footer>
+<script>
+const $=id=>document.getElementById(id)
+const views=['front','rear','left','right']
+let data,timer
+const table=(labels,rows)=>'<table><thead><tr>'+labels.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(k=>'<td>'+k+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+function paint(id,a,row,color){
+ const el=$(id),d=window.devicePixelRatio||1,w=el.clientWidth,h=el.clientHeight
+ el.width=w*d;el.height=h*d
+ const c=el.getContext('2d')
+ c.scale(d,d)
+ const s=Math.min((w-32)/32,(h-32)/36),X=y=>w/2-y*s,Y=x=>h/2+(10-x)*s
+ c.save();c.beginPath();c.rect(X(16),Y(28),32*s,36*s);c.clip()
+ c.strokeStyle='#203448';c.lineWidth=1
+ for(let i=-15;i<=25;i+=5){c.beginPath();c.moveTo(X(i),0);c.lineTo(X(i),h);c.moveTo(0,Y(i));c.lineTo(w,Y(i));c.stroke()}
+ c.strokeStyle='#487586';c.strokeRect(X(16),Y(28),32*s,36*s)
+ function path(v,col,width,dashed){
+  c.strokeStyle=col;c.lineWidth=width;c.setLineDash(dashed?[5,4]:[]);c.beginPath()
+  v.forEach(([x,y],j)=>j?c.lineTo(X(y),Y(x)):c.moveTo(X(y),Y(x)));c.stroke();c.setLineDash([])
+ }
+ function arrow(p,q,col){
+  const x=X(q[1]),y=Y(q[0]),dx=x-X(p[1]),dy=y-Y(p[0])
+  c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));c.beginPath();c.moveTo(4,0);c.lineTo(-5,-3.5);c.lineTo(-3,0);c.lineTo(-5,3.5);c.closePath();c.fillStyle=col;c.fill();c.restore()
+ }
+ function layer(lanes,links,ref){
+  const col=ref?'#f1f6ffe6':color
+  for(let v of lanes){
+    path(v,col,ref?1.6:2,ref)
+    if($('direction').checked)arrow(v[ref?6:3],v[ref?7:4],col)
+  }
+  if($('edge').checked)for(const [i,j] of links){
+    const p=lanes[i].at(-1),q=lanes[j][0],ink=ref?'#5cf4b9':'#d47aff'
+    path([p,q],ink,3,false);arrow(p,lanes[j][1],ink)
+  }
+ }
+ if($('lanes').checked)layer(a.lanes,a.links,false)
+ if($('ref').checked)layer(row.truth,row.edges,true)
+ c.fillStyle='#dde9f5';c.strokeStyle='#48627a';c.beginPath();c.roundRect(X(.98),Y(2.35),1.96*s,4.7*s,3);c.fill();c.stroke()
+ c.fillStyle='#204562';c.fillRect(X(.84),Y(1.86),1.68*s,.95*s)
+ c.fillStyle='#ff7062';c.fillRect(X(.92),Y(-2.08),.46*s,.2*s);c.fillRect(X(-.46),Y(-2.08),.46*s,.2*s)
+ c.restore();c.font='12px system-ui';c.fillStyle='#a9c7db';c.fillText('↑ 前 28 m',12,14);c.fillText('5 m / 格',12,h-4);c.fillText('后 8 m',w-58,h-4)
+ $(id+'Foot').textContent='半米命中 '+a.s.half+' / '+a.s.lanes+'　·　1 米命中 '+a.s.matches+'　·　核心区发布 '+a.s.proposals
+}
+function draw(){
+ if(!data)return
+ const i=+$('bar').value,key=$('clip').value,r=data[key][i], [a,b]=$('mode').value.split(',')
+ const title=k=>'特征 00'+k[0]+'　×　车道头 00'+k[1]
+ $('leftTitle').textContent=title(a);$('rightTitle').textContent=title(b)
+ $('frame').textContent='帧 '+r.frame;$('count').textContent=(i+1)+' / 10'
+ $('scope').textContent=key.endsWith('-150')?'补充窗口 · 前 10 帧预热后的第 151–160 帧':'原生窗口 · 第 1–10 帧'
+ views.forEach(k=>$('cam-'+k).src='/first/cameras/'+r.tag+'/'+r.frame+'-'+k+'.jpg')
+ const u=r.arms[a],v=r.arms[b]
+ $('stats').innerHTML=table(['指标','左图','右图','参考'],[['发布车道',u.s.proposals,v.s.proposals,u.s.lanes],['1 米命中',u.s.matches,v.s.matches,u.s.lanes],['半米命中',u.s.half,v.s.half,u.s.lanes],['正确连接',u.s.correct,v.s.correct,u.s.edges]])
+ paint('left',u,r,'#ffb65c');paint('right',v,r,'#4fd6ff')
+ const total=(rows,k,m)=>rows.reduce((s,r)=>s+r.arms[k].s[m],0)
+ $('summary').innerHTML=table(['片段','帧序号','参考车道','左图 1 米','右图 1 米','左图半米','右图半米'],Object.entries(data).map(([key,rs])=>[rs[0].tag,key.endsWith('-150')?'151–160':'1–10',total(rs,a,'lanes'),total(rs,a,'matches'),total(rs,b,'matches'),total(rs,a,'half'),total(rs,b,'half')]))
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='▶ 播放'}
+function step(n){$('bar').value=(+$('bar').value+n+10)%10;draw()}
+$('play').onclick=()=>{if(timer){stop();return}timer=setInterval(()=>step(1),200);$('play').textContent='Ⅱ 暂停'}
+$('bar').oninput=draw;$('next').onclick=()=>step(1);$('prev').onclick=()=>step(-1)
+for(const id of ['edge','direction','ref','lanes','mode','clip'])$(id).onchange=()=>{if(id==='clip'){$('bar').value=0;location.hash=$('clip').value}draw()}
+window.onresize=draw
+window.onhashchange=()=>{const v=location.hash.slice(1);if(data&&Object.keys(data).includes(v)&&$('clip').value!==v){$('clip').value=v;$('bar').value=0;draw()}}
+fetch('examples.json').then(r=>r.json()).then(x=>{
+ data=x
+ $('photos').innerHTML=views.map((k,i)=>'<div><img id="cam-'+k+'" alt="'+k+'"><b>'+['前视','后视','左视','右视'][i]+'</b></div>').join('')
+ for(const k of Object.keys(data))$('clip').add(new Option(k.replace('-150',' · 中后段'),k))
+ if(Object.keys(data).includes(location.hash.slice(1)))$('clip').value=location.hash.slice(1)
+ draw()
+}).catch(e=>{$('scope').textContent='无法载入对照数据 '+e.message})
+</script></body></html>

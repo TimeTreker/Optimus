@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="1140" viewBox="0 0 1560 1140" role="img" aria-labelledby="ti de">
+<title id="ti">METIS V1.3 · 空间融合与六个轨迹查询</title>
+<desc id="de">外部定位、导航与传感器从左侧进入同一模型。位姿修正头向独立定位服务提出局部修正建议。历史信息先对齐，当前 BEV 由六个轨迹查询读取，六个点通过自注意力协同修正。</desc>
+<style>text{font-family:'Noto Sans CJK SC',sans-serif;fill:#e7f0fc;font-size:17px}.sub{fill:#bcd0e2;font-size:16px}.hd{font-size:21px;font-weight:700}.tag{font-weight:600;letter-spacing:1.6px}</style>
+<defs><marker id="m0" orient="auto" markerWidth="8" markerHeight="8" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0L10 5L0 10Z" fill="#6BC7FF"/></marker><marker id="m1" orient="auto" markerWidth="8" markerHeight="8" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0L10 5L0 10Z" fill="#57E2C3"/></marker><marker id="m2" orient="auto" markerWidth="8" markerHeight="8" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0L10 5L0 10Z" fill="#C6ACFF"/></marker><marker id="m3" orient="auto" markerWidth="8" markerHeight="8" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0L10 5L0 10Z" fill="#FFC27F"/></marker></defs>
+<rect width="1560" height="1140" rx="24" fill="#081524"/>
+<text x="41" y="48" class="tag" style="fill:#57E2C3">OPTIMUS　 /　 TOWN15　　 ·　　 模型评审　02 / 02</text>
+<text x="39" y="100" style="font-weight:700;font-size:35px">METIS V1.3　空间融合、轨迹查询与位姿修正建议</text>
+<text x="1515" y="57" text-anchor="end" class="sub">以自车为原点　 /　 前方 +x　 左侧 +y</text>
+<text x="1515" y="92" text-anchor="end" class="sub">同一时刻读取　 ·　 预测未来 0.5 至 3 秒</text>
+<rect x="309" y="139" width="1210" height="875" rx="23" fill="#0b2030" stroke="#57E2C3" stroke-width="2" stroke-dasharray="11 8"/>
+<text x="340" y="183" class="hd" style="fill:#57E2C3">METIS　 /　 端到端模型</text><text x="44" y="183" class="hd">外部输入</text>
+<text x="1486" y="181" class="sub" text-anchor="end">历史按时间推进　 ·　 导航不写入观测记忆</text>
+<rect x="40" y="218" width="231" height="104" rx="13" fill="#6BC7FF" fill-opacity=".065" stroke="#6BC7FF" stroke-opacity=".65"/><text x="56" y="252" class="hd" style="fill:#6BC7FF">四路相机 · LiDAR</text><text x="56" y="283" class="sub">独立采集时间与标定</text><text x="56" y="309" class="sub">只用已发布的观测</text>
+<rect x="40" y="378" width="231" height="104" rx="13" fill="#C6ACFF" fill-opacity=".065" stroke="#C6ACFF" stroke-opacity=".65"/><text x="56" y="412" class="hd" style="fill:#C6ACFF">定位服务</text><text x="56" y="443" class="sub">相对位姿与时间戳</text><text x="56" y="469" class="sub">可选位姿不确定性</text>
+<rect x="40" y="538" width="231" height="104" rx="13" fill="#C6ACFF" fill-opacity=".065" stroke="#C6ACFF" stroke-opacity=".65"/><text x="56" y="572" class="hd" style="fill:#C6ACFF">导航 · SD 先验</text><text x="56" y="603" class="sub">局部目标和转向指令</text><text x="56" y="629" class="sub">全局位置留在模型外</text>
+<rect x="40" y="698" width="231" height="104" rx="13" fill="#6BC7FF" fill-opacity=".065" stroke="#6BC7FF" stroke-opacity=".65"/><text x="56" y="732" class="hd" style="fill:#6BC7FF">车辆运动</text><text x="56" y="763" class="sub">速度 · 转率 · 速度差分</text><text x="56" y="789" class="sub">IMU 水平加速度</text>
+<rect x="342" y="218" width="284" height="104" rx="13" fill="#6BC7FF" fill-opacity=".065" stroke="#6BC7FF" stroke-opacity=".65"/><text x="358" y="252" class="hd" style="fill:#6BC7FF">多模态编码</text><text x="358" y="283" class="sub">DINOv3 中间层与细节通道</text><text x="358" y="309" class="sub">点柱特征与稀疏深度</text>
+<rect x="342" y="378" width="284" height="104" rx="13" fill="#C6ACFF" fill-opacity=".065" stroke="#C6ACFF" stroke-opacity=".65"/><text x="358" y="412" class="hd" style="fill:#C6ACFF">历史 BEV 对齐</text><text x="358" y="443" class="sub">相对 SE(2) 与动态回溯</text><text x="358" y="469" class="sub">保留来源、时效和有效位</text>
+<rect x="342" y="538" width="284" height="104" rx="13" fill="#C6ACFF" fill-opacity=".065" stroke="#C6ACFF" stroke-opacity=".65"/><text x="358" y="572" class="hd" style="fill:#C6ACFF">局部路线条件</text><text x="358" y="603" class="sub">读取时刻补偿 · 方向与距离</text><text x="358" y="629" class="sub">空间软引导与指令编码</text>
+<rect x="342" y="698" width="284" height="104" rx="13" fill="#6BC7FF" fill-opacity=".065" stroke="#6BC7FF" stroke-opacity=".65"/><text x="358" y="732" class="hd" style="fill:#6BC7FF">运动先验</text><text x="358" y="763" class="sub">恒转率外推 · 六个采样中心</text><text x="358" y="789" class="sub">区分纵向状态和左右信息</text>
+<rect x="705" y="218" width="346" height="104" rx="13" fill="#57E2C3" fill-opacity=".065" stroke="#57E2C3" stroke-opacity=".65"/><text x="721" y="252" class="hd" style="fill:#57E2C3">ACS-BEV 共享记忆</text><text x="721" y="283" class="sub">200 × 100 × 128　·　80 × 40 米</text><text x="721" y="309" class="sub">局部观测写入，未知格保持未知</text>
+<rect x="705" y="379" width="346" height="103" rx="13" fill="#57E2C3" fill-opacity=".065" stroke="#57E2C3" stroke-opacity=".65"/><text x="721" y="413" class="hd" style="fill:#57E2C3">空间读出</text><text x="721" y="444" class="sub">占用 · 自由空间 · 运动 · 时效</text><text x="721" y="470" class="sub">按位置提供键值与有效掩码</text>
+<rect x="1135" y="218" width="345" height="104" rx="13" fill="#FFC27F" fill-opacity=".065" stroke="#FFC27F" stroke-opacity=".65"/><text x="1151" y="252" class="hd" style="fill:#FFC27F">地图与未来辅助输出</text><text x="1151" y="283" class="sub">车道 · 有向后继 · 边界 · 虚拟分隔线</text><text x="1151" y="309" class="sub">未来占用和特征变化仅用于监督</text>
+<rect x="705" y="538" width="346" height="264" rx="13" fill="#57E2C3" fill-opacity=".065" stroke="#57E2C3" stroke-opacity=".65"/><text x="721" y="572" class="hd" style="fill:#57E2C3">六个时空查询</text><text x="721" y="603" class="sub">按各自运动先验读取 BEV</text><text x="721" y="629" class="sub">位置不确定性调节邻域和历史权重</text>
+<circle cx="738" cy="694" r="19" fill="#13434c" stroke="#57E2C3"/><text x="738" y="699" text-anchor="middle" style="font-size:14px">0.5</text>
+<circle cx="794" cy="692.6" r="19" fill="#13434c" stroke="#57E2C3"/><text x="794" y="697.6" text-anchor="middle" style="font-size:14px">1.0</text>
+<circle cx="850" cy="688.4" r="19" fill="#13434c" stroke="#57E2C3"/><text x="850" y="693.4" text-anchor="middle" style="font-size:14px">1.5</text>
+<circle cx="906" cy="681.4" r="19" fill="#13434c" stroke="#57E2C3"/><text x="906" y="686.4" text-anchor="middle" style="font-size:14px">2.0</text>
+<circle cx="962" cy="671.6" r="19" fill="#13434c" stroke="#57E2C3"/><text x="962" y="676.6" text-anchor="middle" style="font-size:14px">2.5</text>
+<circle cx="1018" cy="659" r="19" fill="#13434c" stroke="#57E2C3"/><text x="1018" y="664" text-anchor="middle" style="font-size:14px">3.0</text>
+<text x="721" y="760" class="sub">时刻间自注意力　 /　 单位为秒</text><rect x="1135" y="538" width="345" height="104" rx="13" fill="#57E2C3" fill-opacity=".065" stroke="#57E2C3" stroke-opacity=".65"/><text x="1151" y="572" class="hd" style="fill:#57E2C3">结构化轨迹残差</text><text x="1151" y="603" class="sub">左右成对读出 · 纵向对称</text><text x="1151" y="629" class="sub">横向反对称，抑制固定侧偏</text>
+<rect x="1135" y="698" width="345" height="104" rx="13" fill="#57E2C3" fill-opacity=".065" stroke="#57E2C3" stroke-opacity=".65"/><text x="1151" y="732" class="hd" style="fill:#57E2C3">局部轨迹</text><text x="1151" y="763" class="sub">六个未来位置 · 同一车体坐标系</text><text x="1151" y="789" class="sub">独立车况预测供诊断对照</text>
+<path d="M271 270H340" fill="none" stroke="#6BC7FF" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#m0)"/>
+<path d="M271 430H340" fill="none" stroke="#C6ACFF" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#m2)"/>
+<path d="M271 590H340" fill="none" stroke="#C6ACFF" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#m2)"/>
+<path d="M271 750H340" fill="none" stroke="#6BC7FF" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#m0)"/>
+<path d="M626 267H703" fill="none" stroke="#6BC7FF" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#m0)"/>
+<path d="M626 425H661V297H703" fill="none" stroke="#C6ACFF" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#m2)"/>
+<path d="M737 322V350H578V376" fill="none" stroke="#57E2C3" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#m1)"/>
+<text x="463" y="354" class="sub">下一次写入</text><path d="M878 322V377" fill="none" stroke="#57E2C3" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#m1)"/>
+<path d="M1051 270H1133" fill="none" stroke="#FFC27F" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#m3)"/>
+<path d="M878 482V536" fill="none" stroke="#57E2C3" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#m1)"/>
+<path d="M626 590H703" fill="none" stroke="#C6ACFF" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#m2)"/>
+<path d="M626 750H703" fill="none" stroke="#6BC7FF" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#m0)"/>
+<path d="M1051 590H1133" fill="none" stroke="#57E2C3" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#m1)"/>
+<path d="M1307 642V696" fill="none" stroke="#57E2C3" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#m1)"/>
+<path d="M626 458H682V508H761V536" fill="none" stroke="#C6ACFF" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#m2)"/>
+<path d="M341 836H1481" stroke="#406179" stroke-width="1"/>
+<text x="44" y="843" class="sub">后续定位周期</text>
+<rect x="1135" y="864" width="345" height="116" rx="13" fill="#6BC7FF" fill-opacity=".08" stroke="#6BC7FF" stroke-opacity=".65"/><text x="1151" y="898" class="hd" style="fill:#6BC7FF">独立的观测对</text><text x="1151" y="930" class="sub">当前相机与点云支持的静态结构</text><text x="1151" y="958" class="sub">写入前的历史子图 · 输入位姿</text>
+<rect x="705" y="864" width="346" height="116" rx="13" fill="#C6ACFF" fill-opacity=".08" stroke="#C6ACFF" stroke-opacity=".65"/><text x="721" y="898" class="hd" style="fill:#C6ACFF">位姿修正头　·　离线原型</text><text x="721" y="930" class="sub">局部配准 · 残差与可观测性</text><text x="721" y="958" class="sub">历史不足或多解时放弃修正</text>
+<rect x="342" y="864" width="284" height="116" rx="13" fill="#C6ACFF" fill-opacity=".08" stroke="#C6ACFF" stroke-opacity=".65"/><text x="358" y="898" class="hd" style="fill:#C6ACFF">位姿修正建议</text><text x="358" y="930" class="sub">Δx、Δy、Δψ · 近似协方差</text><text x="358" y="958" class="sub">质量分 · 观测时刻 · 位姿版本</text>
+<rect x="40" y="864" width="231" height="116" rx="13" fill="#FFC27F" fill-opacity=".08" stroke="#FFC27F" stroke-opacity=".65"/><text x="56" y="898" class="hd" style="fill:#FFC27F">独立定位服务</text><text x="56" y="930" class="sub">复核、融合或拒绝</text><text x="56" y="958" class="sub">仅影响后续位姿</text>
+<path d="M1135 922H1053" fill="none" stroke="#C6ACFF" stroke-width="2.2"  marker-end="url(#m2)"/><path d="M705 922H628" fill="none" stroke="#C6ACFF" stroke-width="2.2"  marker-end="url(#m2)"/><path d="M342 922H273" fill="none" stroke="#FFC27F" stroke-width="2.2" stroke-dasharray="7 5" marker-end="url(#m3)"/>
+<text x="43" y="1061" class="hd" style="fill:#FFC27F">验证边界</text><text x="173" y="1061">7,073 帧　 ·　 5 个专家片段用于轨迹拟合　 ·　 23 个 PID 片段用于读出复核　 ·　 6 处隔离</text>
+<text x="43" y="1100" class="sub">位姿建议为独立原型，未参与本次轨迹拟合。定位服务保留最终决定权。SD 补全、参考标注与未来帧不作为当前定位证据。</text></svg>

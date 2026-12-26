@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS · 车道质量与连接分析</title>
+<style>
+:root{color-scheme:dark;--bg:#09121d;--panel:#101e2c;--edge:#253a50;--sub:#a2b6ca;--fg:#e4eef7;--mint:#4ae2c8;--blue:#6acaef;--warm:#ffc17a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header, .line, .foot{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header{background:#0e1925;min-height:56px;border-bottom:1px solid var(--edge);padding:12px 3vw}
+header b{letter-spacing:2px;font-size:20px}a{color:var(--mint);text-decoration:none}a:hover{text-decoration:underline}
+h1,h2,p{margin:0}h1{font-size:22px;letter-spacing:.5px}h2{font-size:16px}.muted,p,small{color:var(--sub);font-size:13px}
+main{max-width:1550px;margin:auto;padding:22px 3vw 55px}.push{margin-left:auto}
+select,button{font:inherit;background:#182b3e;color:var(--fg);border-radius:6px;border:1px solid #37516c;cursor:pointer;padding:6px 10px}
+button:hover,select:hover{border-color:var(--mint)}
+section,article{border:1px solid var(--edge);background:var(--panel);border-radius:11px;overflow:hidden}
+section{margin-top:16px}section .line{padding:13px 17px;border-bottom:1px solid var(--edge)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+article{padding:12px 17px}article strong{display:block;font-size:26px;line-height:1.55}
+.green{color:var(--mint)}.blue{color:var(--blue)}.warm{color:var(--warm)}.neg{color:#ff949d}
+.scroll{overflow:auto;max-height:510px}table{width:100%;text-align:right;font-size:13px;border-collapse:separate;border-spacing:0;white-space:nowrap}
+th,td{padding:8px 12px;border-bottom:1px solid #213346}
+th{font-weight:500;color:var(--sub);position:sticky;top:0;background:#122132;z-index:1}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#162738;padding-left:18px}th:first-child{z-index:2}
+tbody tr:last-child td{border:0}tbody tr:hover td{background-color:#1c3346}
+td b{font-weight:650}.foot{padding:11px 17px;border-top:1px solid var(--edge)}
+.strip{min-width:86px;background-size:100% 3px;background-position:bottom;background-repeat:no-repeat}
+#warning{color:var(--warm)}
+@media(max-width:700px){.cards{grid-template-columns:1fr;gap:5px}article{padding:10px 14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}article strong{font-size:19px}h1{font-size:18px}.push{margin:0}header{gap:12px}.line{gap:8px}th,td{padding:8px}main{padding:15px 3vw 32px}}
+</style>
+</head><body>
+<header><b>METIS</b><span class="muted">Town15　/　V1.6</span><a href="/#training">训练与评估</a><a href="/#review">同帧回放</a><span class="push green" id="live"></span></header>
+<main>
+<div class="line"><h1>车道质量与有向连接</h1><span id="scope" class="muted"></span><select class="push" id="filter" aria-label="按场景筛选">
+<option value="all">全部快评帧</option><option value="edge">有连接标注</option><option value="simple">无连接标注</option>
+<option>dev-26</option><option>dev-691</option><option>dev-119</option><option>dev-212</option></select><button id="refresh">更新</button></div>
+<p id="warning" role="status"></p><div id="cards" class="cards"></div>
+<section><div class="line"><h2>逐组快评</h2><span class="muted">GPU · 每组末权重在同一批开发帧上评估</span><span id="closed" class="push muted"></span></div>
+<div id="official" class="scroll"></div><p class="foot">发布与命中按核心区计数。车道 F1 和召回按 1 米匹配。半米命中按相同配对中的 0.5 米阈值统计。质量损失为每个训练组的均值，不随场景筛选改变。</p></section>
+<section><div class="line"><h2>几何质量分数的作用</h2><span class="muted">CPU · 同一权重、同一前向结果，分别开启和关闭发布分数修正</span><span class="push warm" id="progress"></span></div>
+<div id="compare" class="scroll"></div><p id="note" class="foot"></p>
+<p class="foot">质量误差为参考位置上预测分数与连续几何目标的平均绝对差，越小越好。目标由 12 点平均距离计算。分数没有校准为半米命中概率。关闭修正后仅按存在分数发布，两种方式的阈值均为 0.35。</p></section>
+<section><div class="line"><h2>连接在哪一步丢失</h2><span class="muted">CPU · 已开启质量分数的相同帧</span></div>
+<div id="links" class="scroll"></div><p class="foot">先按车道匹配找到参考连接的上游和下游，再检查预测终点到起点的间距，最后按有向分类分数 0.5 判断。全域发布包括端点未匹配的连接。</p></section>
+<section><div class="line"><h2>第 005 组命中、第 006 组未命中的连接</h2><span class="muted">GPU · 固定案例，不受上方筛选影响</span><a class="push" href="/#review">前往回放 ↗</a></div>
+<div id="lost" class="scroll"></div><p class="foot">最后三列为 CPU 复核，依次显示两端匹配数、通过 4 米筛选数和正确连接数。前三项计数均按有向参考连接统计。</p><p class="foot">回放中选择“自选片段”，在开发集选择 dev-119 和整段，再分别选择第 005 与 006 组末权重。播放序号从 1 开始。回放左图固定为第 001 组。</p></section>
+<p id="stamp" style="margin:12px 0"></p>
+</main>
+<script>
+'use strict'
+const el=id=>document.getElementById(id)
+const num=x=>x==null?'—':x.toLocaleString('zh-CN'),pct=x=>x==null?'—':(100*x).toFixed(2)+'%'
+const div=(a,b)=>b?a/b:null, gid=x=>String(x).padStart(3,'0'), sum=(arr,k)=>arr.reduce((s,r)=>s+(r[k]||0),0)
+const signed=(v,s='')=>'<b class="'+(v<0?'neg':v>0?'green':'muted')+'">'+(v>0?'+':'')+v+s+'</b>'
+const table=(fields,rows)=>'<table><thead><tr>'+fields.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+const meter=(value,text,c)=>'<div class="strip '+c+'" style="background-image:linear-gradient(90deg,currentColor '+(100*(value||0))+'%,#263b50 0)"><b>'+text+'</b></div>'
+function aggregate(rows){
+ const a={}
+ for(const key of ['matches','half','proposals','lanes','correct','edges','mislinks','one','paired','in_range','raw_links'])a[key]=sum(rows,key)
+ a.f1=div(2*a.matches,a.proposals+a.lanes);a.prec=div(a.matches,a.proposals);a.rec=div(a.matches,a.lanes);a.link=div(a.correct,a.edges)
+ return a
+}
+function select(row,s){
+ let key=el('filter').value
+ return s.lanes!=null&&(key==='all'||key===row.tag||(key==='edge'&&s.edges>0)||(key==='simple'&&s.edges===0))
+}
+const json=async p=>{const r=await fetch(p+'.json',{cache:'no-store'});if(!r.ok)throw Error('无法读取 '+p);return r.json()}
+const uid=r=>r.tag+'-'+r.frame+'-'+r.index
+const cache=new Map()
+let historyRows,frames,cpu,busy=false
+function render(){
+ if(!frames)return
+ const rows=frames.map(g=>aggregate(g.filter(t=>select(t,t.stats)).map(r=>r.stats)))
+ const v=rows.at(-1),p=rows.at(-2)
+ el('scope').textContent=frames[0].filter(r=>select(r,r.stats)).length+' 个可评帧 · '+num(v.lanes)+' 条车道 · '+num(v.edges)+' 条连接'
+ el('closed').textContent='已完成 '+rows.length+' / 45 组'
+ const card=(text,value,prev,c)=>'<article><small>'+text+'</small><strong class="'+c+'">'+value+'</strong><small>上一组　'+prev+'</small></article>'
+ el('cards').innerHTML=card('最新车道 F1',pct(v.f1),pct(p.f1),'green')+card('半米命中',num(v.half),num(p.half),'blue')+card('连接召回',pct(v.link),pct(p.link),'warm')
+ el('official').innerHTML=table(['组','累计训练帧','质量损失','核心区发布','1 米命中','精确率','车道召回','车道 F1','半米命中','正确连接','连接召回'],
+  rows.map((m,i)=>[gid(i+1),num(historyRows[i].trained),historyRows[i].means.quality.toFixed(4),num(m.proposals),num(m.matches),pct(m.prec),pct(m.rec),
+  meter(m.f1,pct(m.f1),'green'),meter(div(m.half,m.lanes),num(m.half),'blue'),num(m.correct)+' / '+num(m.edges),'<b class="warm">'+pct(m.link)+'</b>']))
+ const cases=[]
+ frames[4].forEach((r,i)=>{
+   const a=r.stats,b=frames[5][i].stats
+   if(!(a.correct>b.correct))return
+   const stage=(i,arm)=>{
+     const s=cpu[i].find(t=>uid(t)===uid(r))?.[arm]
+     return s?[(s.paired||0),(s.in_range||0),s.correct].join(' / '):'复核中'
+   }
+   cases.push([r.tag,r.frame,r.index+1,...['proposals','matches','half','correct'].map(k=>a[k]+' → '+b[k]),stage(4,'with_q'),stage(5,'with_q'),stage(5,'plain')])
+ })
+ el('lost').innerHTML=table(['片段','帧号','播放序号','核心区发布','1 米命中','半米命中','正确连接','复核 005','复核 006','006 仅存在'],cases)
+ const count=Math.min(...cpu.map(r=>r.length))
+ const sample=cpu.map(g=>g.slice(0,count).filter(t=>t.with_q&&select(t,t.with_q)))
+ const n=sample[0].length
+ el('progress').textContent='前 6 组 · 共同进度 '+count+' / 904 帧'
+ const byTag=[...new Set(sample[0].map(v=>v.tag))]
+ el('note').textContent=(count<904?'复核中，仅供观察。':'复核完成。')+'当前筛选有 '+n+' 个可评帧，覆盖 '+(byTag.join('、')||'待载入')+'。每组仅比较相同帧。CPU 与 GPU 计算精度可能有差异，正式成绩以上方 GPU 快评为准。'
+ if(!n){el('compare').textContent=el('links').textContent='当前筛选暂无共同复评帧。';return}
+ const ablation=[],links=[]
+ sample.forEach((g,i)=>{
+   const a=aggregate(g.map(t=>t.with_q)),b=aggregate(g.map(t=>t.plain))
+   const q=g.flatMap(v=>v.quality)
+   const err=div(q.reduce((s,r)=>s+Math.abs(r[0]-r[1]),0),q.length)
+   const bins=Array.from({length:10},()=>[0,0,0])
+   q.forEach(([x,y])=>{const b=bins[Math.min(9,Math.floor(10*x))];b[0]++;b[1]+=x;b[2]+=y})
+   const gap=div(bins.reduce((s,b)=>s+Math.abs(b[1]-b[2]),0),q.length)
+   ablation.push([gid(i+1),num(q.length),err?.toFixed(4)??'—',gap?.toFixed(4)??'—',pct(b.f1),pct(a.f1),a.f1==null?'—':signed(+((a.f1-b.f1)*100).toFixed(2)),num(b.half),num(a.half),signed(a.half-b.half),b.correct+' → '+a.correct])
+   links.push([gid(i+1),num(a.edges),num(a.edges-a.paired-a.one),num(a.one),num(a.paired),num(a.in_range),num(a.correct),num(a.raw_links)])
+ })
+ el('compare').innerHTML=table(['组','参考车道','质量误差','10 桶校准差','仅存在 F1','加质量 F1','差值 / 百分点','仅存在半米','加质量半米','半米变化','正确连接'],ablation)
+ el('links').innerHTML=table(['组','参考连接','两端均缺','只匹配一端','两端匹配','间距 ≤ 4 m','最终正确','全域发布'],links)
+}
+async function refresh(){
+ if(busy)return
+ busy=true
+ try{
+  const [live,h]=await Promise.all([json('../live'),json('../group-results')])
+  el('live').textContent='第 '+gid(live.group.id)+' 组　'+num(live.frames)+' / '+num(live.total)+' 帧'
+  const f=await Promise.all(h.map(async g=>{
+    if(!cache.has(g.group)){
+      const data=g.group===1?(await json('/first/paired-frames')).map(t=>({...t,stats:t['V1.6']})):await json('../group-'+gid(g.group)+'-frames')
+      cache.set(g.group,data)
+    }
+    return cache.get(g.group)
+  }))
+  const official=new Map(f[0].map(t=>[uid(t),t.stats]))
+  if(f.some(g=>g.length!==904||g.some((v,i)=>uid(v)!==uid(f[0][i])||v.stats.lanes!==f[0][i].stats.lanes||v.stats.edges!==f[0][i].stats.edges)))throw Error('组间对齐失败')
+  const c=await Promise.all([1,2,3,4,5,6].map(async group=>{
+    const r=await fetch('g'+gid(group)+'.jsonl',{cache:'no-store'})
+    if(!r.ok)throw Error('CPU 复核数据未就绪')
+    const text=await r.text()
+    return text.slice(0,text.lastIndexOf('\n')+1).split('\n').filter(Boolean).map(line=>JSON.parse(line))
+  }))
+  const n=Math.min(...c.map(v=>v.length))
+  for(let j=0;j<n;j++){
+   const ref=uid(c[0][j]),s=official.get(ref)
+   if(!s||c.some(v=>uid(v[j])!==ref||s.lanes!==v[j].with_q?.lanes||s.edges!==v[j].with_q?.edges))throw Error('CPU 帧未与快评对齐')
+  }
+  historyRows=h;frames=f;cpu=c;render()
+  el('warning').textContent=''
+  el('stamp').textContent='刷新于 '+new Date().toLocaleTimeString('zh-CN')+' · 每 60 秒刷新本页。校准差按 10 个等宽分数区间比较均值与连续目标，按区间样本数加权。'
+ }catch(e){el('warning').textContent=e.message}finally{busy=false}
+}
+el('filter').onchange=render;el('refresh').onclick=refresh
+refresh();setInterval(refresh,60000)
+</script></body></html>

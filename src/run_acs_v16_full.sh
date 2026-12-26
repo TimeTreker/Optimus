@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Continue the existing V1.6 checkpoint through the remaining disjoint groups.
+set -euo pipefail
+# Parse the complete runner before waiting for any long-lived worker.
+run_acs16_docker() {
+cd /home/chromie/github/Optimus
+work=$(realpath -e "${ACS16_RUN:?set ACS16_RUN to a new acs-v16-full-* directory}")
+[[ $(dirname "$work") == /mnt/DATA/optimus-town15 && $(basename "$work") == acs-v16-full-* ]]
+root=/mnt/DATA/optimus-town15
+base=$root/acs-v12-o6VQvZ0l
+control=$root/acs-staged-v14-8kGoNH88
+parent=/mnt/DATA/optimus-town15/acs-v15-eeZOF5Dh
+first=/mnt/DATA/optimus-town15/acs-v16-a9QOcoE2
+image=optimus-local:bev-dinov3
+name=optimus-$(basename "$work")
+mode=${1:?init prepare test train cuda replay serve}
+flags=(-e NVIDIA_VISIBLE_DEVICES=void -e CUDA_VISIBLE_DEVICES=)
+network=(--network none)
+resources=(--cpus 12 --memory 26g)
+access=rw
+extra=()
+args=(train_acs_v16_full.py "$mode")
+case "$mode" in
+ init)
+    [[ ! -e "$work/experiment" && ! -e "$work/web" ]]
+    mkdir -p "$work/web" "$work/packets"
+    test -s "$parent/latest.pt"
+    cp "$parent/web/"{groups-10k,coverage,calibration-dev}.json "$work/web/"
+    cp "$parent/"{calibration.json,architecture,experiment} "$work/"
+    printf 'ACS-BEV-V1.6\n' > "$work/head-version"
+    cp "$first/web/"{pilot.json,architecture.svg} "$work/web/"
+    exit 0 ;;
+ prepare)
+    test ! -e "$work/catalog.json"
+    resources=(--cpus 19 --memory 28g)
+    args=(prepare_acs_v16_full.py)
+    extra=(-v "$root/location-topology-9RT8mdmd/roads.json:/roads.json:ro" -v "$root/metis-joint-jbcXOHXA/sd-review-v1/Town15-sd-review.json:/attributes.json:ro") ;;
+ serve)
+    docker run --init --rm -d --pull never --name "$name-viewer" --read-only --cap-drop ALL \
+      --memory 768m --cpus 2 --user "$(id -u):$(id -g)" "${flags[@]}" -p 127.0.0.1::8000 \
+      -v "$PWD/src/acs_v16_full.html:/public/index.html:ro" -v "$work/web:/public/log:ro" \
+      -v "$parent/web:/public/v15:ro" -v "$first/web:/public/first:ro" --entrypoint python3 "$image" \
+      -B -m http.server 8000 --directory /public
+    docker port "$name-viewer" 8000 | tee "$work/viewer-url.txt"
+    exit 0 ;;
+ train)
+    test -s "$work/catalog.json" && test -s "$work/web/checks.json" && test -s "$first/web/comparison.json" || exit 3
+    exec systemd-run --user --collect --unit="$name" --working-directory="$PWD" \
+      --setenv="ACS16_RUN=$work" --property=TimeoutStopSec=360 --property=KillMode=mixed \
+      /usr/bin/python3 -Bu "$PWD/src/monitor_acs_v16_full.py" ;;
+ cuda)
+    python3 -B -c 'import sys; sys.path.insert(0,"src");from monitor_metis_joint import probe;sys.exit(0 if probe()["allowed"] else 75)'
+    flags=(--gpus device=0 -e NVIDIA_DRIVER_CAPABILITIES=compute,utility)
+    resources=(--cpus 30 --memory 48g) ;;
+
+
+ test) args=(test_acs_v16_full.py) ;;
+ replay)
+    origin=$(cat "$work/viewer-url.txt")
+    [[ "$origin" =~ ^127\.0\.0\.1:[0-9]+$ ]]
+    network=(-d -p 127.0.0.1::8000 -e STAGED_ORIGIN="http://$origin")
+    access=ro
+    resources=(--cpus 7 --memory 12g)
+    args=(replay_acs_v16_full.py) ;;
+ *) exit 2 ;;
+esac
+docker run --name "$name-$mode" "${flags[@]}" --init --rm --pull never --read-only "${network[@]}" \
+  --tmpfs /tmp:rw,nosuid,size=3g --shm-size 3g "${resources[@]}" --cap-drop ALL \
+  --user "$(id -u):$(id -g)" -e PYTHONDONTWRITEBYTECODE=1 -e OMP_NUM_THREADS=1 \
+  -e MKL_NUM_THREADS=1 -e OPENBLAS_NUM_THREADS=1 -e HOME=/tmp -e XDG_CACHE_HOME=/tmp -e CUDA_CACHE_PATH=/tmp \
+  -v "$PWD/src:/app:ro" -w /app -v "$work:/job:$access" -v "$base:/v12:ro" -v "$control:/control:ro" \
+  -v "$parent:/v15:ro" -v "$first:/first:ro" \
+  -v "$base/manifest.json:/job/manifest.json:ro" -v "$base/ego.json:/job/ego.json:ro" \
+  -v "$base/ego:/job/ego:ro" -v "$base/navigation.json:/job/navigation.json:ro" \
+  -v "$base/local-navigation.npz:/job/local-navigation.npz:ro" \
+  -v "$root/acs-native-jHRyq6NW/web/nav-v1/summary.json:/baseline/web/nav-v1/summary.json:ro" \
+  -v "$root/acs-native-jHRyq6NW/nav-v1:/baseline/nav-v1:ro" \
+  -v "$root/full-town15-fit-rmDauu:/expert-labels:ro" \
+  -v "$root/town15-scene-500k-20261212-a:/out:ro" \
+  -v "$root/train:/archive/train:ro" -v "$root/expert/train:/experts:ro" \
+  -v "$PWD/data/pretrained/dinov3-vits16-timm:/weights:ro" \
+  -v "$root/full-town15-fit-rmDauu/manifest.json:/rig.json:ro" \
+  -v "$root/acs-p1-hwWIcGm0/fit/best.pt:/points.pt:ro" "${extra[@]}" \
+  --entrypoint python3 "$image" -u "${args[@]}" 2>&1 | tee -a "$work/$mode.log"
+
+if [[ "$mode" == replay ]]; then
+    addr=$(docker port "$name-replay" 8000)
+    python3 - "$base/manifest.json" "$work/web/groups-10k.json" "$addr" "$work/web/infer.json" <<'CATALOG'
+import json,sys,pathlib
+m,ix=[json.load(open(p)) for p in sys.argv[1:3]]
+tags={t for g in ix['groups'] for t in g['tags']}
+entries=m['dev']+[e for e in m['train'] if e['tag'] in tags]
+assert len(entries)==1854
+group={t:g['id'] for g in ix['groups'] for t in g['tags']}
+groups={k:[dict(tag=e['tag'],n=e['n'],group=group.get(e['tag'],0)) for e in entries if e['name']==k] for k in ('dev','scale','expert')}
+p=pathlib.Path(sys.argv[4])
+p.with_suffix('.tmp').write_text(json.dumps(dict(addr=sys.argv[3],groups=groups)))
+p.with_suffix('.tmp').replace(p)
+CATALOG
+fi
+}
+run_acs16_docker "$@"

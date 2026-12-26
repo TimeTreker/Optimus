@@ -1,0 +1,93 @@
+"""Local CPU-only read-only paired replay, serial requests and exact group checkpoint."""
+import json
+import threading
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import torch
+import cv2
+from acs_staged import amp,ROOT,protocol
+from acs_v16 import FIXED,attach,load_model,fixed
+from acs_v15_priors import selected
+from acs_v16_display import pack
+from acs_v12_labels import Stream
+
+LOCK=threading.Lock()
+ORIGIN=os.environ['STAGED_ORIGIN']
+
+
+@torch.inference_mode()
+def replay(entry,limit):
+    new,step,trained=load_model(ROOT/'latest.pt',True)
+    clip=Stream(entry,0,hold=-1,drop=False)
+    states=[None,None]
+    end=min(entry['n'],limit)
+    yield dict(step=step,stage=1,tag=entry['tag'],size=end,trained=trained)
+    for a,b,batch in clip.batches(n=5,learn=False):
+        if a>=end:
+            break
+        raw,_,_,_,labels=batch
+        attach(entry,raw)
+        chunks=[]
+        for k,net in enumerate((base,new)):
+            with amp('cpu'):
+                out=net(raw,states[k],auxiliary=True)
+            states[k]=out['state']
+            chunks.append(pack(net,out,labels,raw,clip,k==1)[:end-a])
+        yield dict(base=chunks[0],rows=chunks[1])
+        if b>=end:
+            break
+
+
+class Handler(BaseHTTPRequestHandler):
+    def answer(self,code):
+        self.send_response(code)
+        self.send_header('Access-Control-Allow-Origin',ORIGIN)
+        self.send_header('Cache-Control','no-store')
+        self.send_header('Content-Type','application/x-ndjson')
+        self.end_headers()
+
+    def do_OPTIONS(self):
+        if self.headers.get('Origin')!=ORIGIN:
+            return self.send_error(403)
+        self.send_response(204)
+        self.send_header('Access-Control-Allow-Origin',ORIGIN)
+        self.send_header('Access-Control-Allow-Methods','POST')
+        self.send_header('Access-Control-Allow-Headers','Content-Type')
+        self.end_headers()
+
+    def do_POST(self):
+        if self.path!='/replay' or self.headers.get('Origin')!=ORIGIN:
+            return self.send_error(403)
+        try:
+            size=int(self.headers.get('Content-Length','0'))
+            if not 0<size<=256 or self.headers.get_content_type()!='application/json':
+                raise ValueError()
+            q=json.loads(self.rfile.read(size))
+            entry=entries[q['tag']]
+            limit={'short':40,'all':entry['n']}[q['length']]
+        except (ValueError,TypeError,KeyError):
+            return self.answer(400)
+        if not LOCK.acquire(blocking=False):
+            return self.answer(409)
+        try:
+            self.answer(200)
+            for part in replay(entry,limit):
+                self.wfile.write(json.dumps(part,separators=(',',':'),allow_nan=False).encode()+b'\n')
+                self.wfile.flush()
+        except (BrokenPipeError,ConnectionResetError):
+            pass
+        finally:
+            LOCK.release()
+
+
+if __name__=='__main__':
+    torch.set_num_threads(6)
+    cv2.setNumThreads(1)
+    protocol()
+    fixed()
+    train,dev,_=selected()
+    entries={e['tag']:e for e in train+dev}
+    assert len(entries)==84
+    base,_,_=load_model(FIXED,False)
+    print('READY',len(entries),ORIGIN)
+    ThreadingHTTPServer(('0.0.0.0',8000),Handler).serve_forever()

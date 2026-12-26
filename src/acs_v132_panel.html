@@ -1,0 +1,228 @@
+<style>
+#training .r32{display:grid;gap:12px;grid-template-columns:repeat(4,1fr)}
+#training .r32>b,#training .r32>div{font-weight:400;padding:4px 12px;border-left:2px solid #2a4459}
+#training .r32 strong{display:block;font-size:clamp(18px,1.7vw,27px);letter-spacing:.02em}
+#scores tbody tr:last-child{background:#123236}
+#scores td,#scores th{padding:10px 12px}
+#scores small{display:block}
+#training .seg{display:inline-flex;gap:4px}
+#training .seg button.on{background:#164541;border-color:#268c7c;color:#64efcf}
+#curve32{display:block;width:100%;height:125px}
+.clockRow{display:flex;flex-wrap:wrap;gap:8px 22px;color:#9fb5ce;font-size:12px;margin:5px 0 9px}
+.clockRow em{font-style:normal;margin-left:5px}
+#log32{max-height:310px}
+#older{font-size:12px}
+@media(max-width:810px){#training .r32{grid-template-columns:1fr 1fr}#training .seg{flex-wrap:wrap}}
+</style>
+<section id="training" hidden>
+ <div class="row space"><strong>异步感知实验</strong><span class="muted">V1.31 感知架构　/　延迟增强与历史观测监督</span><a id="latest" class="push" href="#review">查看最新回放 ↗</a></div>
+ <div class="panel pad">
+  <div class="row"><b id="phase" class="mint"></b><span id="groupNow"></span><span class="push muted" id="gpu"></span></div>
+  <progress id="progress32" max="440756"></progress>
+  <div id="rates32" class="r32"></div>
+  <small id="resource32"></small>
+ </div>
+ <div class="panel space">
+  <h2>驾驶相关感知指标 <select id="milestone" aria-label="评测阶段"></select><select id="sample" aria-label="评测集"></select>
+   <span class="push seg" id="arrival"><button value="late">无同帧点云</button><button value="fresh">有同帧点云</button><button value="all">全部帧</button></span>
+  </h2>
+  <div id="sampleSize" class="pad muted">等待同帧评测完成</div>
+  <div class="scroll" id="scores"></div>
+  <div id="note32" class="pad"></div>
+  <div class="shots pad" id="links"></div>
+ </div>
+ <div class="panel space" id="support32" hidden>
+  <h2>障碍物所在位置有历史观测吗 <small class="push">两批验证 · 无同帧点云 · 过去 600 ms</small></h2>
+  <div class="scroll" id="hist32"></div><p class="pad">将已发布点云的离线占用参考按里程计投到当前车体坐标，双线性投影有重叠即计为有支持。这里只判断该位置是否有过占用证据，不能证明模型利用了它，也不能证明是同一个物体。</p>
+ </div>
+ <div class="two space">
+  <div class="panel"><h2>训练损失 <small>近 200 次更新</small><span class="blue push">总损失</span><span class="gold">历史项 × 0.16</span></h2><div class="pad"><svg id="curve32" viewBox="0 0 600 125" preserveAspectRatio="none"></svg><div id="loss32" class="muted"></div></div></div>
+  <div class="panel"><h2>读取时可用的观测 <small class="push">训练流 · 有效帧</small></h2><div id="clocks" class="scroll"></div>
+   <p class="pad">每次读取发生在采集后 75 ms。传感器独立发布，较早采集的点云仍可通过 BEV 记忆提供几何信息。评测始终沿用原始模拟时钟。</p></div>
+ </div>
+ <details class="panel space" id="speed32" hidden><summary class="pad">GPU 执行对照　<span class="mint" id="speedName"></span></summary>
+ <div class="scroll" id="speedrows"></div>
+ <p class="pad">同一断点的 4 对双片段窗口，首对预热，后 60 帧计时。每对开始前恢复同一权重。梯度余弦取 4 对中最小值，损失差取全部测试窗口的最大绝对差。实训速度包含预取等待，顶部利用率为整卡的瞬时采样。</p>
+ <p class="pad">第 002 组实训 · 每段采样 60 秒，片段不同。平均整卡利用率 22.88% → 64.98%，吞吐 4.51 → 7.23 帧/秒，平均功率 168 → 218 W。<a href="trial/utilization-60s.json">串行记录 ↗</a>　<a href="trial/utilization-fast-60s.json">并行记录 ↗</a></p></details>
+ <details class="panel space" open><summary class="pad">各组训练记录与固定开发集对照</summary><div class="scroll" id="log32"></div></details>
+ <details class="panel space"><summary class="pad">如何阅读这次对照</summary>
+  <div class="pad"><p>同一起点、数据顺序、感知主干和基础损失。训练时随机推迟单路相机或激光雷达数据的可用时间。每路保留原采集时刻，以里程计对齐。历史监督只使用已发布、与当前标签一致的历史观测，时间范围 600 ms。推理不读取标签。</p>
+  <p>确认凸起为路内有高度证据的障碍格，另列所有标注路内障碍格。同一障碍物可以跨越多格和多帧。未命中还包括未知，故召回率和判空率之和可以低于 100%。道路覆盖率按参考道路面积计，自由空间 IoU 只统计已知格。所有对照均来自相同的 Town15 录制，不能直接外推至其他城市。</p>
+  <a href="trial/preflight.json">训练前检查 ↗</a>　<a href="trial/smoke.json">梯度检查 ↗</a>　<a href="trial/results.json">分组数据 ↗</a></div></details>
+</section></main><script>
+<!-- shared renderer -->
+const names={v17:'V1.31 · 004',initial:'V1.31 · 045',joint:'V1.32'}
+const label=(k,s)=>k==='joint'&&s!=='custom'?names[k]+' · '+(s==='t0'?'预览':s.slice(1).replace(/\D/g,'').padStart(3,'0')):names[k]
+const root=s=>'trial/review/'+s
+const reportFile=s=>root(s)+'/'+s
+const ids=[45,40,35,30,25,20,15,10,5,4,1,0]
+const groupName=i=>i?'第 '+String(i).padStart(3,'0')+' 组':'320 帧预览'
+const splits={held:'两批独立验证',a:'原验证集',b:'补充验证集',dev:'完整开发集',quick:'固定开发集'}
+const keyOf=(i,split)=>'t'+i+(split==='quick'?'':split)
+const optionsFor=i=>[4,45].includes(i)?['a','b','dev','quick']:['quick']
+let pinned=q.has('group')||q.has('set')
+let arrival=['late','fresh','all'].includes(q.get('arrival'))?q.get('arrival'):'late',begun=false
+function renderClock(r){
+ const clock=r.clock
+ $('arrivalNote').textContent=(r.fresh?'读取时有同帧点云':'读取时无同帧点云')+'　5 m / 格'
+ $('clockRow').innerHTML=!clock?'':'<span>读取时的观测年龄</span>'+[0,3,1,2,4].map(i=>{
+   const age=clock.age[i],name=['前视','左视','右视','后视','点云'][i]
+   return '<span title="'+(age===null?'尚未发布':'采集至发布 '+fmt(clock.wait[i]/1000,1)+' ms')+'">'+name+'<em class="'+(age===75000?'mint':'gold')+'">'+(age===null?'无历史':fmt(age/1000,0)+' ms')+'</em></span>'
+ }).join('')+'<span class="push">原图与回波投影供离线核对</span>'
+}
+function cases(s,r){return uniqueCases(r.examples[!r.examples.late?.rescue&&!r.examples.late?.bad?'all':'late'],s)}
+function scores(i){
+ const available=optionsFor(i).filter(k=>reports[keyOf(i,k)])
+ if(available.includes('a')&&available.includes('b'))available.unshift('held')
+ return Object.fromEntries(available.map(k=>[k,splits[k]]))
+}
+function panel(){
+ if(!begun)return
+ const i=+$('milestone').value
+ const opts=scores(i)
+ select('sample',opts,$('sample').value in opts?$('sample').value:Object.keys(opts)[0])
+ const set=$('sample').value
+ const keys=(set==='held'?['a','b']:[set]).map(x=>keyOf(i,x))
+ for(const b of $('arrival').children)b.classList.toggle('on',b.value===arrival)
+ const add=k=>{
+   const c={}
+   for(const id of keys)for(const [field,n] of Object.entries(reports[id].groups[arrival][k]))c[field]=(c[field]||0)+n
+   return c
+ }
+ const a=add('joint'),base=add('initial')
+ const percent=(n,d)=>d?pct(n/d)+'<small>'+num(n)+' / '+num(d)+'</small>':'—'
+ $('sampleSize').textContent=num(a.n)+' 个可评帧　·　'+num(a.raised)+' 个路内确认凸起格　·　'+num(a.inside)+' 个路内障碍格　·　V1.32 已训练 '+num(reports[keys[0]].trained)+' 帧'
+ const rows=Object.keys(names).map(k=>{
+   const c=add(k)
+   return [label(k,keys[0]),percent(c.raised_hit,c.raised),percent(c.raised_bad,c.raised),percent(c.in_hit,c.inside),percent(c.in_bad,c.inside),pct(c.road_tp/c.road_gt),pct(c.f_hit/c.f_union),pct(c.hit/(c.occ+c.fp)),num(c.in_fp)]
+ })
+ const delta=(n,d,favorable=1)=>{
+   const x=a[n]/a[d]-base[n]/base[d]
+   return Number.isFinite(x)?'<span class="'+(x===0?'muted':x*favorable>0?'mint':'rose')+'">'+(x>0?'+':'')+fmt(x*100)+'</span>':'—'
+ }
+ rows.push(['相比 V1.31 · 045',delta('raised_hit','raised'),delta('raised_bad','raised',-1),delta('in_hit','inside'),delta('in_bad','inside',-1),delta('road_tp','road_gt'),delta('f_hit','f_union'),'—','—'])
+ $('scores').innerHTML=table(['模型','凸起召回 ↑','凸起判空 ↓','路内召回 ↑','路内判空 ↓','道路覆盖 ↑','自由空间 IoU ↑','占用 IoU','路内误报格'],rows)
+ $('note32').innerHTML='<span class="muted">差值单位为百分点。'+(a.raised?'判空指参考障碍格被预测为空闲。':'所选数据没有确认凸起样本，无法判断该项。')+' '+(set==='held'?'两批按格数汇总，分别查看可判断样本分布。':'')+'</span>'
+ $('links').innerHTML=keys.map(k=>uniqueCases(reports[k].examples[arrival],k)).join('')||'<a href="?stage='+keys[0]+'#review">查看同帧回放 ↗</a>'
+}
+
+function progress(x,g,groups){
+ const c=x.counts,v=x.rate||{},first=x.group,done=x.phase==='done'
+ const stageText=({train:'整模感知训练',evaluate:'评测 '+x.stage_key+'　'+num(x.dev_frames)+' / '+num(x.dev_total),yield:'保存并让出 GPU',done:'训练与评测完成'})[x.phase]
+ const phase=({waiting:'等待共享显卡空闲',stopped:'已停止',error:'进程异常'})[g.state]||stageText
+ $('phase').textContent=phase
+ $('groupNow').textContent=groupName(first.id)+' / 045　·　'+num(first.frames)+' / '+num(first.total)+' 帧'
+ $('status').textContent=phase+' · '+pct(x.frames/x.total)
+ $('progress32').value=x.frames
+ $('gpu').textContent=done?'训练与评测完成':g.state==='cuda'?'RTX 5090 · 最近训练速度 '+fmt(v.fps)+' 帧/秒':'GPU 监测中'
+ $('rates32').innerHTML=[['训练进度',num(x.frames)+' / '+num(x.total)],['优化步数',num(x.steps)],['训练总损失均值',fmt(x.means.total,4)],['历史损失均值 · 加权前',fmt(x.means.history,4)]].map(([name,n])=>'<div><small>'+name+'</small><strong>'+n+'</strong></div>').join('')
+ $('clocks').innerHTML=table(['有效帧','帧数','占比'],[['原时钟无同帧点云',c.original_late],['增强后无同帧点云',c.late],['获得历史监督',c.hist_frames]].map(([label,n])=>[label,num(n),pct(n/c.valid)]))
+ const line=(a,color)=>'<polyline points="'+a.map((n,i)=>((i*598/Math.max(a.length-1,1))+1)+','+(120-114*n/y)).join(' ')+'" stroke="'+color+'" fill="none" stroke-width="1.55"/>'
+ const last=x.curve.slice(-200),total=last.map(z=>z[1]),memory=last.map(z=>.16*(z[3].history||0))
+ const y=Math.max(.1,...total,...memory)
+ $('curve32').innerHTML=[0,1,2,3].map(i=>'<path d="M0 '+(6+i*38)+'h600" stroke="#263a50"/>').join('')+line(total,'#63d1ff')+line(memory,'#ffc56e')
+ $('loss32').textContent='第 '+num(last[0]?.[0])+' 至 '+num(last.at(-1)?.[0])+' 步　·　纵轴 0 到 '+fmt(y)+'　·　可训练参数 '+num(x.params)
+ const cols=groups.slice().reverse().map(r=>{
+    const k='t'+r.group,metrics=reports[k]?.groups.all.joint
+    return [metrics?'<a href="?stage='+k+'#review">'+groupName(r.group)+' ↗</a>':groupName(r.group),num(r.trained),fmt(r.means.total,4),fmt(r.means.history,4),fmt(r.means.occ,4),fmt(r.means.free,4),metrics?pct(metrics.road_tp/metrics.road_gt):'—',metrics?pct(metrics.f_hit/metrics.f_union):'—']
+ })
+ $('log32').innerHTML=cols.length?table(['训练组','累计帧数','总损失','历史损失','占用损失','自由空间损失','开发道路覆盖','开发自由空间 IoU'],cols):'<p class="pad">首组训练进行中</p>'
+}
+const modeNames={baseline:'原执行方式',repeat:'原方式重复测试',writer:'保留时序写入激活',visual:'保留视觉激活',retain:'保留写入和视觉激活',pair:'双进程并行','pair-writer':'双进程保留写入激活'}
+let performanceRecord=null
+async function runtime(x,g){
+ if(!performanceRecord?.selected)performanceRecord=await get('trial/throughput-fixed').catch(()=>null)
+ const b=performanceRecord
+ const live=x.phase!=='done'&&g.state==='cuda'
+ const label=x.phase==='yield'&&live&&!b?.selected?'GPU 加速对照中':live?'RTX 5090':'GPU'
+ const pending=x.phase==='yield'&&live&&!b?.selected
+ if(pending){$('phase').textContent=label;$('status').textContent=label;$('gpu').textContent='已保存训练断点'}
+ const mem=x.rate?.peak_mib||0
+ $('resource32').textContent=live?'上次监测　整卡利用率 '+num(g.util)+'%　·　显存 '+fmt(g.used/1024,1)+' / '+fmt(g.total/1024,1)+' GiB　·　近 40 步数据等待 '+pct(x.rate?.wait_fraction)+(x.execution?'　·　'+modeNames[x.execution]:''):'训练进程状态以顶部为准'
+ if(!b)return
+ $('speed32').hidden=false
+ const rows=b.tests.map(t=>[modeNames[t.mode]||t.mode,t.passed?'通过':t.error?'未完成':'未通过',fmt(t.fps),t.peak_mib?fmt(t.peak_mib/1024,2):'—',fmt(t.gradient_cos,6),fmt(t.loss_diff,7),b.selected===t.mode?'入选':t.safe_peak===false?'显存裕量不足':''])
+ $('speedrows').innerHTML=table(['执行方式','数值校验','帧/秒 ↑','峰值张量 GiB','梯度余弦','最大损失差','短测结果'],rows)
+ $('speedName').textContent=b.selected?(modeNames[b.selected]||b.selected):'测试中'
+}
+async function refresh(){
+ const [log,g,groups]=await Promise.all(['live','device','results'].map(k=>get('trial/'+k)))
+ trainLog=log
+ const keys=ids.filter(i=>i<=log.closed+1).flatMap(i=>optionsFor(i).map(k=>keyOf(i,k)))
+ const before=Object.keys(sets).join()
+ for(const k of keys){
+   const i=parseInt(k.slice(1))
+   if(reports[k]||(!i&&log.steps<16)||(i>log.closed&&log.phase!=='evaluate'))continue
+   const ready=await get(root(k)+'/ready').catch(()=>null)
+   if(ready)reports[k]=await get(reportFile(k))
+ }
+ progress(log,g,groups)
+ await runtime(log,g)
+ sets={}
+ for(const i of ids)for(const k of optionsFor(i)){
+   const s=keyOf(i,k)
+   if(reports[s])sets[s]=groupName(i)+' · '+splits[k]
+ }
+ if(!Object.keys(sets).length)return
+ if(before!==Object.keys(sets).join()){
+    const first=!begun
+    begun=true
+    const available=ids.filter(i=>Object.keys(scores(i)).length)
+    const init=first&&available.includes(+q.get('group'))&&q.has('group')?+q.get('group'):available.find(i=>scores(i).held)??available[0]
+    select('milestone',Object.fromEntries(available.map(i=>[i,groupName(i)])),first||!pinned?String(init):$('milestone').value)
+    select('sample',scores(+$('milestone').value),first?q.get('set')||'held':pinned?$('sample').value:'held')
+    panel()
+    $('latest').href='?stage='+Object.keys(sets)[0]+'#review'
+    refreshStage(first)
+    if(first)await load(true)
+    historyPanel().catch(fail)
+ }
+}
+async function historyPanel(){
+ const rows=[]
+ for(const g of [0,4,45]){
+    if(g&&(!reports['t'+g+'a']||!reports['t'+g+'b']))continue
+    const a=await get('trial/audit-'+g).catch(()=>null)
+    if(!a)continue
+    for(const k of g?['joint']:['v17','initial']){
+      const c=a.histories.supported[k],d=a.histories.other[k]
+      const stat=(n,den)=>num(n)+' / '+num(den)+'　'+pct(n/den)
+      rows.push([label(k,'t'+g),stat(c.raised_hit,c.raised),stat(c.raised_bad,c.raised),stat(d.raised_hit,d.raised),stat(d.raised_bad,d.raised)])
+    }
+ }
+ if(!rows.length)return
+ $('hist32').innerHTML=table(['模型','有支持 · 召回','有支持 · 判空','无支持 · 召回','无支持 · 判空'],rows)
+ $('support32').hidden=false
+}
+async function cpuMenu(){
+ catalog=await get('log/infer-all')
+ const endpoint=await get('trial/endpoint')
+ if(!/^127\.0\.0\.1:\d+$/.test(endpoint.addr))return
+ catalog.addr=endpoint.addr
+ $('sourceTitle').textContent='自选片段推理 · 1,798 段训练数据和 43 段开发数据 · CPU'
+ $('compute').hidden=$('toCompute').hidden=false
+ $('run').onclick=compute;$('cancel').onclick=()=>request?.abort();$('split').onchange=choices
+ choices()
+}
+function start(){
+ initEvents()
+ cpuMenu().catch(e=>{$('hint').textContent=e.message})
+ $('task').value=q.get('task')||'inside'
+ $('metric').value=q.get('metric')||'raised_hit'
+ $('milestone').onchange=()=>{pinned=true;$('sample').value='';panel()}
+ $('sample').onchange=()=>{pinned=true;panel()}
+ for(const b of $('arrival').children)b.onclick=()=>{arrival=b.value;panel()}
+ $('older').onclick=()=>{
+    stop()
+    for(let j=1;j<=data.length;j++){
+      const i=(cursor+j)%data.length
+      if(!data[i].fresh)return draw(i)
+    }
+    $('warn').textContent='本段每次读取均有同帧点云'
+ }
+ tabs()
+ const tick=async()=>{try{await refresh()}catch(e){fail(e)}finally{if(trainLog?.phase!=='done')setTimeout(tick,15000)}}
+ tick()
+}
+start()
+</script></html>

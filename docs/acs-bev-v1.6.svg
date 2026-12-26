@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1512" height="972" viewBox="0 0 1512 972" role="img" aria-labelledby="heading summary">
+<title id="heading">METIS V1.6 · 车道长度、端点和几何质量</title>
+<desc id="summary">保留 V1.5 共享输入和时序记忆。车道头独立学习长度、端点和质量，按有向端点预测连接。参考标注只进入离线损失。</desc>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="#50e3c2" d="M0 0L8 4L0 8Z"/></marker>
+<marker id="b" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path fill="#87cbff" d="M0 0L8 4L0 8Z"/></marker>
+<style>text{font:17px 'Noto Sans CJK SC',sans-serif;fill:#bdd1e3}.big{font-weight:bold;font-size:34px;fill:#eff7fe}.h{font-weight:bold;font-size:21px;fill:#edf6ff}.k{fill:#5ce6c4;font-weight:bold;letter-spacing:1px}.blue{fill:#96d7ff;font-weight:bold}.muted{font-size:15px;fill:#a8bdcc}.edge{stroke:#50e3c2;stroke-width:2;fill:none;marker-end:url(#a)}.read{stroke:#87cbff;stroke-width:2;fill:none;marker-end:url(#b)}.block{fill:#10293a;stroke:#2b5b72}.gold{fill:#ffd392;font-weight:bold}</style></defs>
+<rect width="1512" height="972" rx="20" fill="#081522"/>
+<text x="40" y="43" class="k">OPTIMUS　 /　 METIS V1.6　 /　 TOWN15</text>
+<text x="38" y="96" class="big">从车道中心到完整的有向折线</text>
+<text x="1470" y="90" text-anchor="end" class="muted">感知预训练　 ·　 第 001 组　 ·　 10,000 帧</text>
+<rect x="38" y="137" width="1436" height="532" rx="18" fill="#0c1d2c" stroke="#65bdea" stroke-width="2" stroke-dasharray="8 7"/>
+<text x="63" y="177" class="blue">METIS　 /　 共享输入与读出</text>
+<rect x="62" y="215" width="292" height="390" rx="14" class="block"/>
+<text x="84" y="254" class="h">V1.5 共享特征</text>
+<text x="84" y="302">四路相机与 LiDAR</text><text x="84" y="333">实测记忆、车速和 IMU</text>
+<text x="84" y="364">局部导航和 SD 道路分区</text><text x="84" y="395">定位修正与三轴不确定度</text>
+<path d="M85 428H330" stroke="#315367"/>
+<text x="84" y="465" class="k">三层可学习注意力</text><text x="84" y="498">200 × 100 个 BEV 格点</text>
+<text x="84" y="529">每格 0.4 m</text><text x="84" y="566" class="muted">保留时序写入与其他感知头</text>
+<path class="edge" d="M354 410H396"/>
+<rect x="398" y="291" width="251" height="236" rx="14" class="block"/>
+<text x="420" y="330" class="h">车道候选特征</text>
+<text x="420" y="366">100 × 50 格 × 8 方向</text>
+<text x="420" y="397">邻域卷积和本车坐标</text>
+<text x="420" y="430">几何分支沿方向取样</text>
+<circle cx="522" cy="469" r="6" fill="#53eac5"/>
+<path d="M431 469H612" class="edge"/>
+<g fill="#7acaf6"><circle cx="438" cy="469" r="4"/><circle cx="480" cy="469" r="4"/><circle cx="504" cy="469" r="4"/><circle cx="540" cy="469" r="4"/><circle cx="564" cy="469" r="4"/><circle cx="606" cy="469" r="4"/></g>
+<text x="523" y="505" text-anchor="middle" class="muted">前后各 3、7、14 m</text>
+<path class="edge" d="M649 408H702V269H746"/><path class="edge" d="M649 408H746"/><path class="edge" d="M702 408V552H746"/>
+<rect x="748" y="213" width="304" height="112" rx="12" class="block"/><text x="768" y="245" class="h">长度与标注范围</text><text x="768" y="277">边界距离假设和自由长度</text><text x="768" y="304">学习两者的权重和长度残差</text><rect x="748" y="355" width="304" height="112" rx="12" class="block"/><text x="768" y="387" class="h">起点、终点和曲线</text><text x="768" y="419">修正中心、方向和两端偏移</text><text x="768" y="446">保留首尾，生成 12 个采样点</text><rect x="748" y="497" width="304" height="112" rx="12" class="block"/><text x="768" y="529" class="h">存在分数和几何质量</text><text x="768" y="561">独立监督两种分数</text><text x="768" y="588">用质量修正发布分数</text>
+<path class="read" d="M906 325V354"/><path class="read" d="M1052 409H1140"/><path class="read" d="M1052 553H1094V464H1140"/>
+<rect x="1142" y="263" width="305" height="289" rx="14" class="block"/>
+<text class="h" x="1164" y="304">车道与有向连接</text><path d="M1175 386Q1240 344 1284 353T1415 327" stroke="#6fd9ff" stroke-width="4" fill="none"/>
+<circle cx="1175" cy="386" r="6" fill="#4af4c1"/><circle cx="1415" cy="327" r="6" fill="#fc8b84"/>
+<text x="1164" y="426">发布阈值 0.35</text><text x="1164" y="459">终点至下条起点 ≤ 4 m</text><text x="1164" y="492">连接分数 ≥ 0.5</text><text x="1164" y="526" class="muted">保留全部区域，无固定发布名额</text>
+<text x="62" y="647" class="muted">输入只含读取时刻前可用的信息。几何和连接输出不作为当前实测写入记忆。</text>
+<rect x="38" y="705" width="1436" height="192" rx="16" fill="#1c2430" stroke="#876648"/>
+<text x="66" y="744" class="gold">离线监督　 /　 仅在前向输出生成后比较标注</text>
+<text x="66" y="798" class="h">长度</text><text x="66" y="835">弧长误差与范围权重</text><text x="413" y="798" class="h">端点</text><text x="413" y="835">分别比较起点和终点</text><text x="760" y="798" class="h">几何质量</text><text x="760" y="835">整线点距生成连续目标，停止梯度</text><text x="1107" y="798" class="h">端点连续性</text><text x="1107" y="835">只监督已标注的正向连接</text>
+<text x="66" y="874" class="muted">沿用 17 项感知目标，新增 4 项监督。与 V1.5 对照时使用同一组 41 段数据，同样更新 1,018 次。规划、控制和闭环不参与。</text>
+<text x="38" y="942" class="muted">组末评估　 /　 固定 904 帧　 ·　 V1.5　 ·　 V1.6　 ·　 V1.6 只使用存在分数发布</text>
+</svg>

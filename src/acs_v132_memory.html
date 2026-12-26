@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS · 空间记忆设计</title>
+<style>
+:root{color-scheme:dark;--bg:#090f18;--dark:#0e1926;--line:#2a3e53;--fg:#e5eff7;--sub:#96adc3;--mint:#51e3c7;--gold:#ffc26d;--blue:#65d6ff;--violet:#c8a6ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.65 system-ui,sans-serif}nav{background:var(--dark);border-bottom:1px solid var(--line);padding:14px 4%;display:flex;align-items:center;flex-wrap:wrap;gap:20px}nav b{letter-spacing:.15em}a{color:var(--mint);text-decoration:none}main{width:93%;margin:20px auto 36px;max-width:1370px}h1{font-size:23px;margin:5px 0}h2{font-size:16px;margin:5px 0}p,small{color:var(--sub);margin:3px 0}small{font-size:12px}b{font-size:16px}.gold{color:var(--gold)}.blue{color:var(--blue)}.mint{color:var(--mint)}.violet{color:var(--violet)}.row,.flow,.inputs,.switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.push{margin-left:auto}.external{display:grid;grid-template-columns:1.25fr 1.25fr 1fr;gap:12px;margin-top:12px}.external .box{border-left:2px solid var(--blue)}.shell{margin:12px 0;border:1px dashed #4bb8ac;border-radius:16px;padding:12px 18px}.inputs{border-bottom:1px solid var(--line);padding:10px 0 14px}.inputs span{padding-right:14px;color:var(--sub)}.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1.45fr auto 1fr;padding:15px 0}.stack{display:grid;gap:10px}.box{border:1px solid var(--line);background:var(--dark);border-radius:10px;padding:12px 15px}.box b{display:block}.teal{background:#0e282c;border-color:#226660}.arrow{font-size:20px;color:var(--mint);text-align:center}.loop{border-top:1px solid #246461;text-align:center;color:var(--mint);padding-top:9px}.example{display:grid;grid-template-columns:1fr 1fr;gap:15px}.switch{margin:13px 0 4px;gap:6px}button{color:var(--sub);font:inherit;background:#112234;border:1px solid #34485d;padding:6px 12px;border-radius:6px;cursor:pointer}button[aria-pressed=true]{color:var(--mint);border-color:#319387;background:#133834}svg{width:100%;display:block;margin-top:8px}#details{display:grid;align-content:center}#details div{border-top:1px solid var(--line);padding:10px 0}#details div:first-child{border:none}#details b{font-size:15px}.end{margin-top:13px;line-height:1.9}
+@media(max-width:950px){.external{grid-template-columns:1fr}.flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}.example{grid-template-columns:1fr}.push{margin-left:0}h1{font-size:20px}.shell{padding:10px}}
+</style></head>
+<body>
+<nav><b>METIS</b><span class="gold">空间记忆 · 设计提案</span><a href="../#training" class="push">训练与评测</a><a href="../#review">同帧回放</a></nav>
+<main>
+<h1>METIS 如何用三种时间尺度的记忆引导规划</h1>
+<p>以下是下一版设计示意。当前 V1.32 训练沿用 V1.31 感知架构，本轮未改动或训练规划。</p>
+<div class="external">
+ <div class="box"><b class="blue">SDMap · 长期拓扑记忆</b><p>独立地图服务按版本维护路网、交通规则与通行限制</p></div>
+ <div class="box"><b>Location Service · 定位</b><p>提供位姿、相对运动和不确定度，用于裁剪与对齐</p></div>
+ <div class="box"><b>导航意图</b><p>目的地、候选路线和下一次转向</p></div>
+</div>
+<section class="shell">
+<div class="row"><b class="mint">METIS</b><small>异步观测 · 自车坐标系 · 三层记忆按同一时刻读取</small><small class="push">虚线内为端到端模型</small></div>
+
+<div class="flow">
+<div class="stack">
+<div class="box"><b class="blue">四路相机</b><p>图像各自到达并独立编码</p><small>不等配对点云</small></div>
+<div class="box"><b class="gold">LiDAR</b><p>点云独立编码几何与强度</p><small>不直接送入图像分支</small></div>
+</div>
+<div class="arrow">→</div>
+<div class="box teal"><b class="mint">局部记忆更新</b><p>按位姿与时间对齐</p><p>记忆生成 Query</p><p>新观测提供 Key 和 Value</p><p>更新静态与动态证据</p><small>记录来源、时间和不确定度</small></div>
+<div class="arrow" style="padding-top:75px">→</div>
+<div class="stack">
+<div class="box"><b class="blue">长期 · SDMap 局部视图</b><p>外部检索的只读先验　·　道路通向哪里</p></div>
+<div class="box"><b class="violet">局部静态 · MetisMap</b><p>实测的标线、边界、设施、静态结构和连接</p><small>遮挡时保留历史来源，重见后更新</small></div>
+<div class="box"><b class="gold">短期动态 · 运动与状态</b><p>可移动目标、占用、速度与信号灯当前状态</p><small>传播运动和不确定度，证据过期转为未知</small></div>
+</div>
+<div class="arrow">→</div>
+<div class="stack">
+<div class="box"><b>三层联合读取</b><p>三维占用和二维 BEV</p><p>道路结构与自由空间</p><p>来源、可见性与置信度</p></div>
+<div class="box teal"><b class="mint">端到端规划</b><p>结合导航意图和未来 4 秒占用</p><small>输出轨迹与速度</small></div>
+</div>
+</div>
+<div class="loop">↶ 局部记忆随位姿传播，供下一次观测更新　·　SDMap 只读，差异可单独报告</div>
+</section>
+<div class="box" style="border-left:3px solid var(--gold);margin:10px 0">
+<div class="row"><b class="gold">地图差异反馈</b><span>METIS 报告警告或疑似地图错误</span><span class="gold">→</span><span>地图服务归并证据</span><span class="gold">→</span><span>维护方复核并回执</span><small class="push">独立于模型读写</small></div>
+<p>附路段、地图版本、时间、位置误差和观测证据。优先区分临时管制、遮挡和定位偏差，只有维护方可以确认并发布地图修订。</p>
+</div>
+<div class="row"><h2>前车挡住分隔线时</h2><small>切换状态查看 · 设计示意</small><div class="switch push" role="group" aria-label="观测状态"><button>初次观测</button><button>车辆遮挡</button><button>恢复可见</button><button>从未看见</button></div></div>
+<div class="example">
+<div class="box">
+<svg viewBox="0 0 600 222" role="img" aria-label="俯视图中车辆遮住分隔线，历史证据和当前实测分开标记">
+<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="7" height="7"><path d="M0 7 7 0" stroke="#586a80" stroke-width="1.2"/></pattern></defs>
+<rect x="8" y="14" width="584" height="185" rx="8" fill="#18293c"/>
+<path d="M15 25H585 M15 188H585" stroke="#7694ac" stroke-width="3"/>
+<path id="divider" d="M20 106 H582" fill="none" stroke="#55deca" stroke-width="4" stroke-dasharray="22 13"/>
+<path d="M35 63H547l-9-7m9 7-9 7M35 150H547l-9-7m9 7-9 7" fill="none" stroke="#6a8da8" stroke-width="1.4"/>
+<g id="truck">
+<rect x="193" y="53" width="224" height="106" rx="13" fill="#60472d" stroke="#ffc26d" stroke-width="2"/>
+<path d="M381 61v90M203 63h167v86H203z" fill="none" stroke="#bd965e" stroke-width="2"/>
+<text x="286" y="87" text-anchor="middle" font-size="14" fill="#ffda9b">车辆占用</text>
+<rect x="191" y="95" width="228" height="23" fill="#111e2d"/>
+<rect x="191" y="95" width="228" height="23" fill="url(#hatch)"/>
+<path id="under" d="M195 106H418" stroke="#c8a6ff" stroke-width="4" stroke-dasharray="22 13"/>
+<text x="286" y="139" id="hint" text-anchor="middle" font-size="13" fill="#fff">下方标线被挡</text>
+</g>
+</svg>
+<div class="row"><small class="mint">━ 当前标线实测</small><small class="violet">━ 历史支持</small><small class="gold">■ 车辆</small><small>▨ 当前不可见</small></div>
+</div>
+<div id="details" aria-live="polite" class="box"></div>
+</div>
+<p class="end">静态地图描述道路怎么连接。当前占用描述此刻能否通过。灯杆位置和停止线可以跨遮挡保留，当前灯色与通行状态必须另行估计。只出现于 SD 地图中的信息保留先验身份。</p>
+</main>
+<script>
+const states=[
+ ['看到分隔线','相机提供标线观测，雷达独立更新几何。','记录形状、来源、观测时间和位姿不确定度。','在多次观测支持下建立道路关联。'],
+ ['遮挡期间看不到标线','车辆占用当前空间。车速为零时也保留可移动属性。','按位姿对齐旧标线，以历史来源显示。遮挡不增加观测次数。','保留已有连接。临时被占用和道路永久断开分开表示。'],
+ ['标线恢复可见','重新观测车辆占用区域，只有新证据才能确认已空闲。','对比新旧几何，更新位置与置信度。若矛盾持续则保留变化假设。','新证据可修正原先的连接关系。'],
+ ['遮挡前也没有看见','当前能看见车辆，车下方的标线状态未知。','即使 SD 地图有标注，也不能将其记成曾经实测的分隔线。','推测的连接保留来源与不确定度，等待可见后确认。']
+]
+function show(k){
+ document.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(k===i)))
+ document.getElementById('truck').style.display=k===1||k===3?'':'none'
+ document.getElementById('under').style.display=k===1?'':'none'
+ document.getElementById('hint').textContent=k===1?'历史标线 · 当前不可见':'下方标线未知'
+ const [title,a,b,c]=states[k]
+ document.getElementById('details').innerHTML=[[title,a,'mint'],['静态语义记忆',b,'violet'],['道路拓扑',c,'blue']].map(([t,d,color])=>'<div><b class="'+color+'">'+t+'</b><p>'+d+'</p></div>').join('')
+}
+document.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>show(i))
+show(1)
+</script></body></html>

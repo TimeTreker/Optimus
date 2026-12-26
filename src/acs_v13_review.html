@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS V1.3 · 轨迹复核</title>
+<style>
+:root{color-scheme:dark;--bg:#080f18;--card:#111d2b;--muted:#a0b6cc;--line:#283e52;--mint:#55e2c4;--gold:#ffb663;--blue:#80bfff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#e4effa;font:14px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,.flow,nav,.legend{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{padding:14px 2.5vw;background:#0e1a28;border-bottom:1px solid var(--line)}
+header b{letter-spacing:2px;font-size:18px}em{color:var(--mint);font-style:normal}.push{margin-left:auto}a{color:var(--blue);text-decoration:none}main{padding:14px 2.5vw 100px;max-width:1700px;margin:auto}h2{font-size:15px;display:flex;justify-content:space-between;align-items:center;margin:0;padding:12px 16px;border-bottom:1px solid var(--line)}
+small,label,th,.note{color:var(--muted);font-size:13px;font-weight:400}select,button{background:#192b3e;border:1px solid #30465b;border-radius:7px;font:inherit;color:inherit;padding:6px 9px;cursor:pointer}button:hover{border-color:var(--mint)}button.on{background:var(--mint);color:#092821;font-weight:700}
+section,nav{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0}section{margin-top:12px}
+.grid{display:grid;grid-template-columns:1.1fr 1fr;gap:12px}.pics{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px}
+.pics div{position:relative}.pics span{position:absolute;left:8px;bottom:7px;color:white;background:#101b28d9;padding:1px 6px;border-radius:4px;font-size:12px}
+.pics img{width:100%;aspect-ratio:16/9;display:block;border-radius:6px;background:#0b1621}
+.pad{padding:10px 16px}.scroller{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}td,th{text-align:right;padding:7px 9px;border-bottom:1px solid #233548}td:first-child,th:first-child{text-align:left}tr:last-child td{border-bottom:0}
+input{accent-color:var(--mint);cursor:pointer}input[type=range]{flex:1;min-width:80px}nav{position:fixed;left:2.5vw;right:2.5vw;bottom:12px;background:#112134f7;padding:11px 14px;box-shadow:0 6px 22px #0008;z-index:3}
+#plot{display:block;width:100%;height:345px;background:#0a1522}.legend{padding:8px 15px;min-height:45px}#pulse{color:var(--mint)}.legend label{white-space:nowrap;cursor:pointer}.sub{padding:8px 14px;background:#162639}
+[hidden]{display:none!important}
+@media(max-width:980px){.grid{grid-template-columns:1fr;gap:0}header .push{margin-left:0}main{padding-bottom:150px}#plot{height:295px}nav{gap:6px;bottom:6px}.flow{gap:7px}header{gap:10px}h2{flex-wrap:wrap;gap:5px}.pad{padding:9px}td,th{padding:6px 8px}}
+#trace{display:block;width:100%;height:146px;background:#0a1522;cursor:crosshair;touch-action:none}
+#context{display:flex;gap:14px;align-items:center;flex-wrap:wrap}#context span{white-space:nowrap}
+#context a{margin-left:auto}#legend{row-gap:4px}
+</style></head>
+<body><header><b><em>∧</em> METIS</b><span>V1.3　/　Town15 轨迹对照</span><small id="pulse" class="push"></small><a href="/architecture.svg" target="_blank">架构图 ↗</a><a href="http://127.0.0.1:32809/" target="_blank">V1.2 整模训练 ↗</a></header>
+<main><div class="flow"><select id="source" aria-label="输入特征"><option value="native">DINOv3 + LiDAR · 冻结特征</option><option value="lidar">LiDAR · 快速对照</option></select>
+<select id="group" aria-label="统计分组"><option value="pid">PID · 读出留出组</option><option value="expert_fit">专家 · 拟合组</option><option value="slow">PID · 低于 2 m/s</option><option value="moving">PID · 2 m/s 及以上</option><option value="near_straight">PID · 近直行</option><option value="left">PID · 参考向左超过 0.5 m</option><option value="right">PID · 参考向右超过 0.5 m</option></select>
+<span id="progress" class="note"></span></div>
+<section><h2>3 秒终点和轨迹误差 <small id="count"></small></h2>
+<div class="pad"><div id="score" class="scroller"></div><div class="note" id="meta"></div></div></section>
+<div id="review" hidden>
+<div class="grid">
+<section><h2>四路录制图像 <small id="capture"></small></h2><div class="pics" id="pics"></div><div class="pad note" id="vision"></div></section>
+<section><h2>同帧轨迹 <small>向上为前 · 横向左正右负</small></h2>
+<div class="legend" id="legend"></div><canvas id="plot" aria-label="参考与各方法同帧轨迹"></canvas><div class="sub" id="one"></div></section>
+</div>
+<section><h2>本段 3 秒横向偏差 <small>上方偏左 · 下方偏右 · 点击曲线定位</small></h2>
+<div id="context" class="pad"><span id="traceA" style="color:#bda5ff"></span><span id="traceB" style="color:#55e2c4"></span><span id="traceC" class="note"></span><a id="frameLink" target="_blank">本帧链接 ↗</a></div>
+<canvas id="trace" aria-label="本片段各帧有符号的横向偏差"></canvas></section>
+<section><h2>本帧每个预测时刻的平面误差 <small>厘米 · 仅完整轨迹</small></h2><div class="pad scroller" id="dist"></div></section>
+<nav><select aria-label="选择片段" id="tag"></select><select id="seed" aria-label="回放随机种子"><option>1701</option><option>1702</option><option>1703</option></select><button id="prev" aria-label="上一帧">‹</button><button class="on" id="play">▶ 播放</button><button id="next" aria-label="下一帧">›</button>
+<input type="range" min="0" max="0" id="bar" value="0" aria-label="时间轴"><span id="step"></span><button id="better">改善帧</button><button id="worse">退步帧</button></nav>
+</div><p class="note">统计表对三个随机种子取均值，右偏段数显示各次计数。回放可选单个种子，改善和退步按六查询与恒转率单查询的 3 秒横向绝对误差比较。片段取自训练集，未替代独立开发集。</p></main>
+<script>
+const $=id=>document.getElementById(id), fmt=n=>(n*100).toFixed(2), signed=n=>(n>0?'+':'')+fmt(n)
+const initial=new URLSearchParams(location.search)
+let firstFrame=initial.has('frame')?Number(initial.get('frame')):null
+const names=['参考','单查询 · 匀速','单查询 · 恒转率','六查询 · 恒转率','恒转率基线','原始 E2']
+const colors=['#ffffff','#ffb663','#bda5ff','#55e2c4','#87baf3','#fb889e'], views=['front','rear','left','right']
+let statusData=null, choice='', rows=[], at=0, loop=null, serial=0, previousSet='', photo=0
+const table=(h,r)=>'<table><thead><tr>'+h.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+r.map(t=>'<tr>'+t.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+function metrics(){
+ const scope=$('source').value,d=statusData[scope],key=$('group').value,m=d.metrics
+ $('pulse').textContent='融合特征回放　'+statusData.replay.toLocaleString('en-US')+' / 7,073 帧'
+ $('progress').textContent=d.complete?'对照完成 · 3 种子 × 8 轮':(d.progress?'拟合中 · '+(d.last||[]).length+' / 9 组':'等待完整缓存')
+ if(!d.complete){$('score').textContent='同帧复算完成后自动显示。';$('count').textContent='';$('meta').textContent='';$('review').hidden=true;pause();return}
+ let list=[]
+ for(const [i,k] of [[1,'single_cv'],[2,'single_turn'],[3,'six_turn'],[4,'ctrv'],[5,'frozen_e2']]){
+  const group=(m[k]?[m[k]]:[1701,1702,1703].map(s=>m[k+'_'+s])).filter(Boolean).map(v=>v[key]).filter(Boolean)
+  if(!group.length)continue
+  const mean=k=>group.reduce((a,v)=>a+v[k],0)/group.length
+  $('count').textContent=group[0].n.toLocaleString('en-US')+' 帧 · '+group[0].clips+' 段 · 单位 cm'
+  list.push(['<span style="color:'+colors[i]+'">'+names[i]+'</span>',signed(mean('signed_y')),fmt(mean('abs_y')),fmt(mean('clip_abs_bias')),group.map(q=>q.right_clips).join(' / '),fmt(mean('ade')),fmt(mean('half')),fmt(mean('fde'))])
+ }
+ $('score').innerHTML=table(['读出方式','平均横向偏差','横向绝对误差','各段偏差绝对值均值','右偏段数','ADE','0.5 秒','3 秒 FDE'],list)
+ $('meta').textContent='负值表示偏右。统计分组仅影响本表，下方按片段和种子回放。'+(scope==='native'?'原始 E2 用 200 × 100 格，重训的三组读出共用 20 × 10 格。':'快速对照只使用实测点云、局部导航和车况。')
+ $('vision').textContent=scope==='native'?'图像取自录制时刻。预测使用截止时刻已发布的异步观测。':'相机图像仅供复核，快速组模型没有读取相机。'
+ $('review').hidden=false
+}
+async function refresh(){
+ statusData=await (await fetch('/status')).json()
+ if(!choice){choice=['native','lidar'].includes(initial.get('source'))?initial.get('source'):(statusData.native.complete?'native':'lidar');$('source').value=choice
+ $('tag').innerHTML=statusData.tags.map(t=>'<option>'+t+'</option>').join('');$('tag').selectedIndex=5
+ if(statusData.tags.includes(initial.get('tag')))$('tag').value=initial.get('tag')
+ if(['1701','1702','1703'].includes(initial.get('seed')))$('seed').value=initial.get('seed')
+ }
+ metrics()
+ if(statusData[choice].complete && previousSet!==choice)await load()
+}
+async function load(keep=false){
+ const wanted=firstFrame??(keep?rows[at]?.[1]:null)
+ const enabled=keep?[...$('legend').querySelectorAll('input')].map(e=>e.checked):null
+ pause();const token=++serial, src=$('source').value,tag=$('tag').value
+ if(!statusData[src].complete){rows=[];previousSet='';return}
+ const data=await (await fetch('/clip?source='+src+'&tag='+tag+'&seed='+$('seed').value)).json()
+ if(token!==serial)return
+ if(!data.length){$('review').hidden=true;return}
+ rows=data;previousSet=src;at=Math.max(0,rows.findIndex(r=>r[1]===wanted));firstFrame=null
+ for(const [i,id] of [[2,'traceA'],[3,'traceB']]){
+  const vals=rows.map(r=>bias(r,i))
+  $(id).textContent=names[i]+'　均值 '+signed(vals.reduce((a,b)=>a+b,0)/rows.length)+' cm'
+ }
+ $('traceC').textContent=tag+' · 种子 '+$('seed').value+' · '+rows.length+' 帧'
+ $('bar').max=rows.length-1
+ $('legend').innerHTML=names.slice(0,rows[0].length-3).map((n,i)=>'<label style="color:'+colors[i]+'"><input type="checkbox" '+((enabled?.[i]??(i===0||i===2||i===3))?'checked':'')+'>'+n+'</label>').join('')
+ $('legend').onchange=draw;render()
+}
+function err(r,k,j){return Math.hypot(...r[k+3][j].map((v,x)=>v-r[3][j][x]))}
+function bias(r,k){return r[3+k][5][1]-r[3][5][1]}
+function trace(){
+ const el=$('trace'),w=el.clientWidth,h=el.clientHeight,d=devicePixelRatio||1
+ if(!w||!h)return
+ el.width=w*d;el.height=h*d
+ const c=el.getContext('2d');c.scale(d,d)
+ const top=Math.max(.1,...rows.map(r=>Math.max(Math.abs(bias(r,2)),Math.abs(bias(r,3)))))
+ const x=i=>72+i*(w-84)/Math.max(1,rows.length-1), y=v=>h/2-(h/2-16)*v/top
+ c.font='12px system-ui';c.fillStyle='#b8cadc';c.textBaseline='middle'
+ for(const v of [top,0,-top]){
+  c.strokeStyle=v===0?'#53728f':'#233a52';c.beginPath();c.moveTo(72,y(v));c.lineTo(w-12,y(v));c.stroke()
+  c.fillText(v===0?'0 m':(v>0?'+':'')+v.toFixed(2)+' m',8,y(v))
+ }
+ c.strokeStyle='#ffffff91';c.beginPath();c.moveTo(x(at),6);c.lineTo(x(at),h-6);c.stroke()
+ for(const k of [2,3]){
+  c.strokeStyle=c.fillStyle=colors[k];c.lineWidth=1.6;c.beginPath()
+  rows.forEach((r,i)=>c.lineTo(x(i),y(bias(r,k))));c.stroke()
+  c.beginPath();c.arc(x(at),y(bias(rows[at],k)),3.8,0,7);c.fill()
+ }
+}
+$('trace').onpointerdown=e=>{
+ if(!rows.length)return
+ pause();const a=$('trace').getBoundingClientRect()
+ at=Math.max(0,Math.min(rows.length-1,Math.round((e.clientX-a.left-72)/(a.width-84)*(rows.length-1))))
+ render()
+}
+function draw(){
+ if(!rows.length)return
+ trace()
+ const el=$('plot'),w=el.clientWidth,h=el.clientHeight;if(!w||!h)return
+ const ratio=devicePixelRatio||1
+ el.width=w*ratio;el.height=h*ratio;const c=el.getContext('2d');c.scale(ratio,ratio)
+ const v=rows[at].slice(3),shown=Array.from($('legend').querySelectorAll('input'),a=>a.checked)
+ const pts=v.filter((_,i)=>shown[i]).flat(),top=Math.max(6,...pts.map(a=>a[0]))+1, bottom=Math.min(-1,...pts.map(a=>a[0]-1))
+ const span=Math.max(2,...pts.map(a=>Math.abs(a[1])+1)), z=Math.min((h-30)/(top-bottom),(w-30)/(span*2))
+ const X=y=>w/2-y*z,Y=x=>h-15-(x-bottom)*z
+ c.lineWidth=1;c.strokeStyle='#21394a'
+ for(let i=-Math.ceil(w/z);i<=Math.ceil(w/z);i++){c.beginPath();c.moveTo(X(i),0);c.lineTo(X(i),h);c.stroke()}
+ for(let i=Math.floor(bottom)-1;i<=top+1;i++){c.beginPath();c.moveTo(0,Y(i));c.lineTo(w,Y(i));c.stroke()}
+ c.font='12px system-ui';c.fillStyle='#b8cadc';c.fillText('1 m / 格',14,22)
+ for(let i=v.length-1;i>=0;i--){if(!shown[i])continue
+  c.lineWidth=i===0?2:2.5;c.strokeStyle=c.fillStyle=colors[i];c.setLineDash(i===0?[4,3]:[]);c.beginPath();c.moveTo(X(0),Y(0))
+  for(const [x,y] of v[i])c.lineTo(X(y),Y(x));c.stroke();c.setLineDash([])
+  v[i].forEach(([x,y],j)=>{c.beginPath();c.arc(X(y),Y(x),j===5?4.2:2.6,0,7);c.fill()})}
+ c.fillStyle='#fff';c.fillRect(X(0)-3,Y(0)-1,6,7)
+}
+async function render(){
+ const r=rows[at];if(!r)return
+ $('bar').value=at;$('step').textContent=(at+1)+' / '+rows.length
+ $('frameLink').href='/?'+new URLSearchParams({source:choice,tag:$('tag').value,seed:$('seed').value,frame:r[1]})
+ $('capture').textContent='帧 '+r[1]+' · '+r[2].toFixed(2)+' m/s'
+ $('one').textContent='3 秒横向偏差　单查询 '+signed(bias(r,2))+' cm　→　六查询 '+signed(bias(r,3))+' cm'
+ $('dist').innerHTML=table(['读出方式','0.5 秒','1 秒','1.5 秒','2 秒','2.5 秒','3 秒'],r.slice(4).map((v,k)=>['<span style="color:'+colors[k+1]+'">'+names[k+1]+'</span>',...v.map((_,j)=>fmt(err(r,k+1,j)))]))
+ draw()
+ const p=++photo
+ const pics=views.map((v,k)=>{const a=new Image();a.alt=['前视','后视','左视','右视'][k];a.src='/image?tag='+$('tag').value+'&i='+r[0]+'&view='+v;return a})
+ try{await Promise.all(pics.map(a=>a.decode()))}catch(e){if(p===photo)$('capture').textContent='本帧图像不可用';return}
+ if(p!==photo)return
+ $('pics').replaceChildren(...pics.map(a=>{const d=document.createElement('div'),s=document.createElement('span');s.textContent=a.alt;d.append(a,s);return d}))
+}
+function pause(){clearInterval(loop);loop=null;$('play').textContent='▶ 播放'}
+function move(delta){if(!rows.length)return;at=(at+delta+rows.length)%rows.length;render()}
+$('play').onclick=()=>{if(loop)return pause();$('play').textContent='Ⅱ 暂停';loop=setInterval(()=>move(1),250)}
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1)
+$('bar').oninput=()=>{at=+$('bar').value;render()}
+$('source').onchange=()=>{choice=$('source').value;metrics();load(true)}
+$('group').onchange=metrics
+$('tag').onchange=()=>load();$('seed').onchange=()=>load(true)
+for(const [key,sign] of [['better',1],['worse',-1]])$(key).onclick=()=>{pause();if(!rows.length)return;const d=r=>sign*(Math.abs(bias(r,2))-Math.abs(bias(r,3)));at=rows.reduce((j,r,i)=>d(r)>d(rows[j])?i:j,0);render()}
+window.onresize=draw; refresh();setInterval(refresh,15000)
+</script></body></html>

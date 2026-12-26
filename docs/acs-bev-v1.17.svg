@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="680" viewBox="0 0 1280 680">
+<style>text{font-family:system-ui,sans-serif;fill:#e4efff;font-size:21px} .n{fill:#9eb5cc;font-size:17px}.t{font-size:30px;font-weight:bold}.gold{fill:#ffc073}.mint{fill:#5de5c9}rect{fill:#112133;stroke:#354d65;rx:12}path{stroke:#64dbcb;stroke-width:2;fill:none;marker-end:url(#ar)}</style>
+<defs><marker id="ar" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><polygon points="0 0,6 3.5,0 7" fill="#64dbcb"/></marker></defs>
+<rect width="1280" height="680" style="fill:#080f17"/>
+<text x="42" y="59" class="t">METIS   /   ACS-BEV   V1.17</text><text x="520" y="56" class="n">Town15　·　障碍物置信度与路肩识别　·　车体坐标　·　40 cm 网格</text>
+<rect x="32" y="105" width="1210" height="400" style="fill:none;stroke-dasharray:9,6"/>
+<text x="60" y="146" class="mint">感知推理</text><text x="196" y="146" class="n">当前时刻及已到达的历史实测</text>
+<rect x="60" y="180" width="270" height="116"/><text x="80" y="215">四相机与 LiDAR</text><text x="80" y="247" class="n">DINOv3 · 共享输入</text><text x="80" y="273" class="n">相对运动、SD 先验</text>
+<rect x="390" y="180" width="360" height="116"/><text x="409" y="215">冻结的感知主干与版本对照</text><text x="409" y="247" class="n">V1.14、V1.15 和 V1.16 保护版</text><text x="409" y="273" class="n">道路、边界、虚拟分隔线保持不变</text>
+<rect x="60" y="350" width="270" height="114"/><text x="80" y="385">当前与至多 4 次扫描</text><text x="80" y="416" class="n">里程计对齐 · 450 ms 内</text><text x="80" y="443" class="n">局部地面与同格高度跨度</text>
+<rect x="390" y="350" width="360" height="114"/><text x="409" y="385" class="mint">V1.17 置信度分支 · 4,532 参数</text><text x="409" y="416" class="n">28 → 64 → 32 → 16 → 4</text><text x="409" y="443" class="n">占用、路肩、边缘、高度</text>
+<rect x="837" y="180" width="370" height="284"/><text x="861" y="219" class="mint">占用修正</text>
+<text x="861" y="256">路肩附近</text><text x="861" y="286" class="n">地面起伏 + 路肩或邻域占用支持</text>
+<text x="861" y="329">预测道路邻域外</text><text x="861" y="359" class="n">检查同格回波数、跨度与置信度</text>
+<text x="861" y="410" class="gold">证据冲突时撤回到未知</text><text x="861" y="439" class="n">无当前点云时保留原输出</text>
+<path d="M330 235H390"/><path d="M750 235H837"/><path d="M190 296V350"/><path d="M330 408H390"/><path d="M750 408H837"/>
+<rect x="32" y="538" width="1210" height="104"/><text x="60" y="577" class="gold">离线监督与核验</text>
+<text x="270" y="577" class="n">原四组 40,000 帧　·　OpenDRIVE 路肩投影与复核占用标签仅用于训练目标和评估</text>
+<text x="60" y="613" class="n">原开发 9,598 帧用于诊断　　独立验证 2,654 帧仅用于固定方案评估　　不更新车道拓扑、规划及控制模块</text>
+</svg>

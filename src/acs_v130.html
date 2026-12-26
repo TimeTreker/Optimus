@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS · V1.30 异步占用回放</title>
+<style>
+:root{color-scheme:dark;--ink:#e5eff8;--muted:#94aac1;--line:#27394c;--panel:#101d2b;--mint:#51e1c6;--gold:#ffc56e;--blue:#63d1ff;--rose:#ff8795;--lilac:#c595ff}
+*{box-sizing:border-box}body{margin:0;background:#080f17;color:var(--ink);font:14px/1.55 system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums}header,.row,h2,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{background:#0d1824;padding:0 2vw;gap:24px;border-bottom:1px solid var(--line)}header strong{font-size:18px;letter-spacing:.14em}svg{vertical-align:middle;margin:0 6px 3px 0}a{color:var(--mint);text-decoration:none}header a{padding:15px 1px;color:var(--muted);border-bottom:2px solid transparent}header a.on{color:var(--mint);border-color:var(--mint)}button,select{font:inherit;background:#18283b;color:var(--ink);padding:6px 10px;border:1px solid #304358;cursor:pointer;border-radius:7px}button:hover,select:hover{border-color:var(--mint)}button:disabled{opacity:.44;cursor:auto}button.active{background:var(--mint);color:#0a2024;font-weight:bold}main{width:97%;max-width:1680px;margin:14px auto 106px}.push{margin-left:auto}.muted,p,small,th{color:var(--muted)}.mint{color:var(--mint)}.rose{color:var(--rose)}.blue{color:var(--blue)}.gold{color:var(--gold)}.lilac{color:var(--lilac)}.panel,nav{border:1px solid var(--line);border-radius:11px;background:var(--panel);overflow:hidden}h2{font-size:14px;margin:0;padding:11px 14px;border-bottom:1px solid var(--line);background:#132131}h2 small{font-weight:400}p{margin:7px 0;font-size:13px}.pad{padding:12px 14px}.space{margin:12px 0}.grid{display:grid;grid-template-columns:minmax(0,1.02fr) repeat(2,minmax(0,1fr));gap:12px}.cams{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:8px}.cams div{position:relative}.cams img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#09111a;border-radius:5px}.cams span{position:absolute;top:4px;left:4px;font-size:11px;background:#071625bb;padding:1px 5px}.numbers{font-size:25px;letter-spacing:.02em;font-weight:600}.view{display:flex;flex-direction:column}.view{min-height:clamp(390px,57vh,640px)}.view canvas{display:block;width:100%;height:0;flex:1 1 0;background:#0a1320;min-height:0}.foot{padding:9px 14px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap}td,th{border-bottom:1px solid var(--line);padding:7px 12px}th{font-weight:500}td:first-child,th:first-child{text-align:left}#mini td,#mini th{padding:4px 12px}tr:hover{background:#1c3044}tr.current{background:#143237}nav{position:fixed;bottom:9px;left:1.5%;right:1.5%;padding:10px 14px;background:#111f30f5;box-shadow:0 0 24px #050b11;z-index:4}input,progress{accent-color:var(--mint)}nav input{min-width:80px;flex:1}progress{display:block;width:100%;height:12px;margin:7px 0}#loss{width:100%;height:155px;display:block}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.two>*{min-width:0}details summary{cursor:pointer}.keys{font-size:13px;color:#e1eaf3}button:focus-visible,a:focus-visible{outline:2px solid var(--mint)}[hidden]{display:none!important}
+@media(max-width:950px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid .panel:first-child{grid-column:1/3}.cams{grid-template-columns:repeat(4,1fr)}.two{grid-template-columns:1fr}header{gap:12px}.view{min-height:0}.view canvas{height:340px;flex:none}.numbers{font-size:21px}h2{gap:5px}.row{gap:6px}select{max-width:100%}}
+@media(max-width:580px){body{font-size:12px}header{gap:8px}header strong{font-size:14px}header small,#town{display:none}.cams{grid-template-columns:1fr 1fr}.view canvas{height:234px}h2{font-size:12px;padding:7px 8px}main{margin-bottom:128px}.pad,.foot{padding:8px}.grid{gap:5px}button,select{padding:5px 7px}nav{gap:6px;padding:8px}td,th{padding:5px 8px}#mini td,#mini th{padding:4px 6px}.keys{font-size:11px}.view h2 span{margin-left:0}}
+@media(min-width:951px) and (max-height:960px){
+ #display .pad{display:flex;align-items:center;justify-content:space-between;padding:5px 12px}
+ #mini td,#mini th{padding:2px 12px}
+ #display h2{padding:8px 12px}
+ #display .cams{max-width:49vh;margin:auto}
+ #review .space{margin:8px 0}
+ #review details{padding:9px 12px}
+}
+@media(min-width:951px) and (max-height:790px){
+ #display .cams{max-width:45vh}
+ #mini td,#mini th{padding:1px 12px}
+ #review .space{margin:6px 0}
+ #display .view{min-height:435px}
+}
+.cams div{cursor:zoom-in}
+#zoom{background:var(--panel);color:var(--ink);width:min(90vw,1050px);padding:12px;border:1px solid #35475d;border-radius:10px}
+#zoom::backdrop{background:#050814cc}#zoom .cams{display:block}#zoom .cams div{cursor:zoom-out}
+.cams div>svg{position:absolute;width:100%;height:100%;top:0;left:0;margin:0;pointer-events:none}
+#recordList{max-height:55vh}#recordList thead{position:sticky;top:0;background:var(--panel)}
+#cases{font-size:13px;line-height:2.1}.guide{border-left:3px solid var(--gold);margin-top:12px}
+#review>.row:first-child{gap:6px}
+#review>.row:first-child select,#review>.row:first-child button{font-size:13px;padding:6px}
+#review>.row:first-child label{font-size:13px}
+#review>.row:first-child button{white-space:nowrap}
+@media(min-width:951px) and (max-height:890px){#display .view{min-height:435px}#display .cams{max-width:42vh}#mini td,#mini th{font-size:13px;padding:2px 6px}}
+#path{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+#path div{background:#0a1522;border:1px solid #254157;padding:12px;border-radius:8px}
+#path p{margin-bottom:0}
+@media(max-width:850px){#path{grid-template-columns:1fr}}
+#training .big{font-size:30px;line-height:1.35;letter-spacing:-.03em}#training .pad{padding:18px 20px}#training .mini{font-size:12px;font-weight:500;letter-spacing:1px}#training .metric{flex:1;min-width:145px}#scores tr:last-child{background:#163338}#scores th,#scores td{padding:8px 10px}.golden{background:#332918;color:#ffce89;border:1px solid #785837;border-radius:6px;padding:3px 8px;font-size:12px}
+#training h2{font-size:15px}#training #line{width:100%;height:135px;display:block}#training .row{gap:15px}#mini td,#mini th{padding:3px 12px}
+@media(max-width:950px){.two{grid-template-columns:1fr}header{gap:12px}#training .big{font-size:23px}}
+#caseList{display:grid;grid-template-columns:repeat(6,1fr);gap:1px;background:#28394e}#caseList a{display:flex;flex-direction:column;padding:13px 16px;background:#101d2b;gap:4px}#caseList a:nth-child(n+4){color:var(--rose)}#caseList a:hover{background:#1b3446}#caseList b{color:#edf6ff;font-size:16px}#caseList small{font-size:12px}
+@media(max-width:1150px){#caseList{grid-template-columns:repeat(3,1fr)}}@media(max-width:670px){#caseList{grid-template-columns:repeat(2,1fr)}#caseList a{padding:8px}#caseList b{font-size:13px}}
+main section{scroll-margin-top:80px}
+#review .filters{display:flex;gap:7px;align-items:center;max-width:100%;flex-wrap:wrap}
+@media (min-width:1180px) and (max-width:1400px){#review>.row:first-child{gap:6px;font-size:13px}#review>.row:first-child select,#review>.row:first-child button{padding:6px 7px}}
+@media (max-width:780px){#review .filters{margin:0}}
+
+#caseList a{justify-content:space-between}#caseList a.bad{color:var(--rose)}#caseList a.good{color:var(--mint)}
+#caseList:empty{display:none}#zones tr:last-child,#withdrawals tr:last-child{background:#142f37}
+#checks{font-variant-numeric:tabular-nums}
+#review .keys{row-gap:5px}
+#paths tr:hover,#byGroup tr:hover{background:#173348}
+#stage{max-width:220px}#route{max-width:155px}
+#scope{font-size:12px}#training #tour .pad{padding:10px 18px}
+#training #decision{font-variant-numeric:tabular-nums}
+@media(max-width:760px){#training h2{flex-wrap:wrap}#cohort{max-width:92%}#stage{max-width:46vw}#review select{max-width:90vw}#scope{margin-left:0}}
+@media(min-width:951px) and (max-height:915px){
+#display .cams{max-width:38vh}#review .space{margin:5px 0}#review .keys{gap:7px}
+#display h2{padding:6px 12px}#mini td,#mini th{padding:2px 10px}
+#display .view{min-height:410px}#display .foot{padding:5px 10px}}
+#toCompute{padding:3px 9px;font-size:12px}
+.scroll{scrollbar-color:#365268 #0d1824;scrollbar-width:thin}
+#training h2{gap:14px;flex-wrap:wrap} #training a,.row a{color:#65dfcc;text-decoration:none} #training p{line-height:1.8;margin:4px 0;color:#aec3d7}
+#training .block{margin-top:14px} .shots{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.shots a{display:inline-flex;background:#132c38;border:1px solid #244957;border-radius:6px;padding:6px 11px}
+.shots a.neg{color:#ffadba!important;background:#331f30;border-color:#5b3243}
+#training .signal{display:grid;grid-template-columns:repeat(auto-fit,minmax(184px,1fr));gap:12px;margin:14px 0}
+.signal strong{display:block;font-size:26px;color:#66eed4;font-weight:600;margin:8px 0;letter-spacing:-.5px}
+.signal small{font-size:12px}
+#training .pad{padding:14px 18px}
+#result tbody tr:first-child{color:#67d6ff;font-weight:600;background:#132e42}#training td:first-child,#training th:first-child{position:sticky;left:0;background:#142437}#training table{font-size:13px}
+#review>.row:first-child{flex-wrap:wrap}
+#training .panel{border-radius:10px}
+#stage,#suite{max-width:155px}#lhs,#rhs{max-width:110px}
+#evidence{max-height:380px}#routes{max-height:370px}
+#review .shots a{font-size:12px;color:#69e7d8}
+#trend{width:100%;height:85px}
+@media (max-width:840px){.signal strong{font-size:20px}#training .signal{grid-template-columns:1fr 1fr}}
+</style>
+<header><strong><svg viewBox="0 0 32 25" width="28" height="24"><path d="M1 23 8 3h3l5 10 5-10h3l7 20M9 23l3-8 4 7 4-7 3 8" fill="none" stroke="#51e4c9" stroke-width="2.7"/></svg>METIS</strong><span id="town" class="muted">Town15　/　消融 V1.30</span><a href="#review">同帧回放</a><a href="#training">训练与评估</a><a href="log/architecture.svg" target="_blank">感知架构 ↗</a><small class="push mint" id="status">读取训练进度</small><a href="http://127.0.0.1:32847/" target="_blank">V1.17 ↗</a></header>
+<dialog id="zoom"><div class="row">离线投影 · 紫圈为局部平坦，黄圈待核实，蓝圈为有高度支持的格子<button id="closeZoom" class="push">关闭</button></div><div class="cams" id="large"></div></dialog>
+<main>
+<div id="warn" class="gold"></div>
+<section id="review">
+<div class="row">
+<select id="stage" aria-label="训练阶段"></select>
+<select id="suite" aria-label="样本"></select><select id="route" aria-label="片段"></select>
+<select id="lhs" aria-label="左图"></select><span class="muted">对照</span><select id="rhs" aria-label="右图"></select>
+<select id="task" aria-label="感知图层"><option value="inside">路内占用</option><option value="occ">全部占用</option><option value="p">迟到占用分数</option><option value="clear">空闲分数</option><option value="same">历史同格支持</option><option value="near">历史邻域支持</option><option value="camera">相机视野</option><option value="free">空闲区域</option><option value="road">道路区域</option><option value="boundary">道路边界</option><option value="divider">虚拟分隔线</option><option value="state">原始预测</option><option value="height">相对高度</option><option value="conflict">占用与空闲冲突</option></select>
+<label><input type="checkbox" id="truth"> 左图显示参考</label><label><input type="checkbox" id="wide"> 80 × 40 m</label>
+<span class="push filters"><select id="metric" aria-label="跳转依据"><option value="occIoU">占用 IoU</option><option value="raised_hit">确认凸起命中</option><option value="raised_bad">凸起判空</option><option value="fp">全区误报</option><option value="far_fp">远区误报</option><option value="edgePrecision">边界半米精确率</option><option value="edgeRecall">边界半米覆盖</option><option value="low_hit">低凸起命中</option><option value="in_fp">路内误报</option><option value="road_bad">路内判空</option><option value="long">边界长缺口</option><option value="road_hit">路内命中</option><option value="hit">正确占用格</option><option value="bad">占用判空格</option><option value="road">道路 IoU</option><option value="free">空闲 IoU</option></select>
+<button class="mint" id="gain">改善</button><button class="rose" id="drop">退步</button></span>
+</div>
+
+<div class="row space keys"><span id="mode" class="golden"></span><button id="toCompute" hidden>自选推理</button><label><input id="overlay" type="checkbox" checked> 回波核对</label><label><input type="checkbox" id="detail" checked> 局部放大</label><label><input id="sd" type="checkbox"> SD 道路分块</label>
+<select id="buffer" aria-label="SD 外扩距离" hidden><option value="0">外扩 0 m</option><option value="2">外扩 2 m</option><option value="4">外扩 4 m</option><option value="6">外扩 6 m</option><option value="8">外扩 8 m</option><option value="12">外扩 12 m</option></select>
+<label><input type="checkbox" id="areas"> 路侧参考</label><span id="legend"></span><span class="push muted" id="arrivalNote"></span></div><div id="sdNote" class="muted" hidden></div><div id="areaNote" hidden><span style="color:#58ccfa">■ 道路</span>　<span style="color:#dda1ff">■ 人行道</span>　<span style="color:#ffb369">■ 路肩</span>　<span style="color:#ecdf81">■ 停车带</span>　<small>离线 OpenDRIVE 与道路标注，仅叠加在背景。前景显示所选模型输出。</small></div>
+<div class="muted" id="note" style="font-size:12px;margin:0 0 5px" hidden></div><div class="shots" style="margin-bottom:6px" id="shortcuts"></div><div class="panel pad" id="waiting">正在核对历史预测和参考区域。</div>
+<div class="grid" id="display">
+<div class="panel"><h2>四路相机 <span class="push blue" id="frame"></span></h2><div class="cams" id="cameras"></div>
+<div class="pad"><div class="muted" id="focus">本帧占用命中</div><div id="delta" class="numbers"></div></div>
+<div class="scroll" id="mini"></div></div>
+<div class="panel view"><h2 class="gold" id="left"></h2><canvas id="a"></canvas><div class="foot" id="am"></div></div>
+<div class="panel view"><h2 class="blue" id="right"></h2><canvas id="b"></canvas><div class="foot" id="bm"></div></div>
+</div>
+<details class="panel space" id="compute" hidden><summary class="pad">自选片段推理 · 163 段训练数据与 43 段开发数据 · 使用独立 CPU</summary>
+<div class="row pad"><select id="split" aria-label="来源"><option value="dev">开发片段</option><option value="scale">PID 采集</option><option value="expert">专家采集</option></select>
+<select id="choice" aria-label="自选片段"></select><select id="checkpoint" aria-label="权重"></select>
+<select id="length" aria-label="长度"><option value="short">前 40 帧</option><option value="check">前 5 帧</option><option value="all">整段</option></select>
+<button class="active" id="run">运行同帧对照</button><button id="cancel" hidden>停止</button><span id="hint" class="muted">只读 CPU 推理，数值与 GPU 可能有细微差别</span></div></details>
+<details class="panel space" id="proof" hidden><summary class="pad">V1.30 · 迟到时的修正依据　<span class="mint" id="corrections"></span></summary><div class="scroll" id="evidence"></div><p class="pad">仅列出 V1.30 对 V1.17 的修改。前方和左方为正，历史支持来自过去五次采样。同一位置可在不同时间重复统计。相机列表示投影落在画面内。分数未经独立概率校准。</p></details><div class="panel space"><h2>当前片段统计 <small id="size"></small><a class="push" href="#training">查看组间对照 ↗</a></h2><div class="scroll" id="clip"></div><p class="pad">道路、边缘和分隔线按核心区的离线标注评估。占用和空闲只评有有效标签的格子，未知格不算空闲。双图从片段起点连续推理。低凸起按局部高差 18 至 40 厘米和近邻重复回波复核，切换左图为参考时，表格仍比较两版预测。</p></div>
+<nav id="bar" hidden><button id="prev" aria-label="上一帧">‹</button><button id="play" class="active">▶ 播放</button><button id="next" aria-label="下一帧">›</button><input type="range" id="time" min="0" max="903" value="0" aria-label="回放进度"><span id="num"></span><select id="rate" aria-label="回放速度"><option value="2">2 帧/秒</option><option value="5" selected>5 帧/秒</option><option value="10">10 帧/秒</option></select></nav>
+</section>
+<section id="training" hidden>
+<div class="row"><select id="cohort" aria-label="评估组"></select><select id="arrival" aria-label="点云时序"><option value="all">全部有效帧</option><option value="late">点云迟到</option><option value="fresh">点云准时</option></select><span id="range" class="muted"></span><a id="export" class="push" download>逐帧指标 ↓</a><a href="log/audit/resolved.csv" download>42 格核对表 ↓</a><a href="log/audit/decisions.csv" download>修正依据 ↓</a></div>
+<div class="signal" id="cards"></div>
+<div class="panel"><h2>冻结主干的消融实验 <small>V1.17 → V1.30</small><span class="push" id="diff"></span></h2>
+<div class="pad shots" id="examples"></div><div class="scroll" id="result"></div><p class="pad" id="trade"></p></div>
+<div class="panel block"><h2>逐路径泛化 <small id="ci"></small></h2><div class="scroll" id="routes"></div><div id="distance" class="pad"></div><p class="pad">路径统计覆盖该组全部有效帧。未评分区域缺少可靠参考，新增占用仅计数。独立补充集按障碍格数量预选，共三条路径，不能据此推断未见城市的表现。</p></div>
+<div class="panel block"><h2>点云迟到时漏掉的 42 格 <small>V1.17 原验证集 · 20 帧</small><a class="push" href="log/audit/late.csv" download>125 个凸起格 ↓</a></h2>
+<p class="pad">75 ms 读取截止，时延由回放时钟模拟。原先 30 格判空、12 格判路外。按历史点云重算地面，33 格有同格凸起，41 格有邻域支持。相机投影仅表示在视野中。13 格仍被判空，5 格历史支持不足、5 格与最近的平地实测冲突、2 格占用分数低、1 格没有候选。点击帧号查看四路图像和双图。</p><div class="scroll" id="misses"></div></div>
+<div class="panel block"><h2>训练记录 <small id="fit"></small><select id="lossModel" class="push"></select></h2>
+<div class="pad"><svg id="trend" viewBox="0 0 900 90" preserveAspectRatio="none"></svg><div class="row muted"><span>第 001 组</span><span class="push">第 004 组</span></div></div><div class="scroll" id="trainRows"></div>
+<p class="pad">V1.17 固定感知主干。13 个分支各自训练，使用相同的前四组、相同初始化和交替顺序。训练时屏蔽当帧点云，回放只在实际读取时还未收到点云的帧接管。各版损失项和权重不同，请在同一版内看趋势。曲线为每 8 步采样的移动平均，表格给出整组均值。</p></div>
+</section></main><script>
+const $=id=>document.getElementById(id), pct=x=>x==null||!Number.isFinite(x)?'—':(100*x).toFixed(2)+'%',num=x=>x==null?'—':x.toLocaleString('zh-CN'),fmt=(x,n=2)=>x==null?'—':x.toFixed(n),ratio=(x,y)=>y?x/y:null
+const q=new URLSearchParams(location.search)
+const get=async p=>{const r=await fetch(p+'.json',{cache:'no-store'});if(!r.ok)throw Error(p);return r.json()}
+const table=(head,rows)=>'<table><thead><tr>'+head.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+
+const names=Object.fromEntries([14,16,17,...Array.from({length:13},(_,i)=>18+i)].map(v=>['v'+v,'V1.'+v]))
+const cohorts={validation:'原验证 · 2,654',blind:'新增验证 · 1,240',quick:'固定开发 · 904',positive:'路径 832 · 446',repeated:'重复路径 · 1,138',new:'其余 17 条路径 · 7,110'}
+const sets={validation:'原验证 · 2,654',blind:'新增验证 · 1,240',g4:'完整开发 · 9,598'}
+const heading=['版本与改动','确认凸起命中','凸起判空','占用召回','占用精确率','占用 IoU','误报','路内误报','占用判空','空闲 IoU','低凸起命中','边界长缺口点','道路覆盖','道路 IoU','边界覆盖','边界精确率']
+const match=(a,b)=>b?num(a)+' / '+num(b):'—'
+const format=(name,c)=>[name,match(c.raised_hit,c.raised),num(c.raised_bad),pct(c.hit/c.occ),pct(c.hit/(c.hit+c.fp)),pct(c.hit/(c.occ+c.fp)),num(c.fp),num(c.in_fp),num(c.bad),pct(c.f_hit/c.f_union),match(c.low_hit,c.low),num(c.long),pct(c.road_tp/c.road_gt),pct(c.road_tp/c.road_union),pct(c.edge_hit/c.edge_gt),pct(c.edge_valid/c.edge_pred)]
+let coverage
+const root=s=>'log/review/'+(s==='validation'||s==='blind'?'g4':s)
+let reports={},trainLog,resolved,quick=[]
+function select(id,opts,initial){
+ const old=$(id).value
+ $(id).replaceChildren(...Object.entries(opts).map(([k,v])=>new Option(v,k)))
+ if(opts[initial??old])$(id).value=initial??old
+}
+let finalReport,validation,results=[],records=[],data=[],cursor=0,timer=null,key=0,request,custom=false,catalog,seq=0,stage='',latest=null,defaultCase
+const choose=()=>[$('lhs').value,$('rhs').value]
+function sum(rows,name){
+ const out={}
+ for(const r of rows)if(r.valid)for(const [k,v] of Object.entries(r.scores[name]))out[k]=(out[k]||0)+v
+ return out
+}
+function stats(){
+ const options=Object.keys(data[0]?.scores||{})
+ $('clip').innerHTML=table(heading,options.map(k=>format(names[k],sum(data,k))))
+ $('size').textContent=data.filter(d=>d.valid).length+' / '+data.length+' 可评'
+}
+function tabs(){
+ const train=location.hash==='#training'
+ $('training').hidden=!train;$('review').hidden=train;$('bar').hidden=train
+ document.querySelectorAll('header a').forEach(a=>a.classList.toggle('on',a.hash===(train?'#training':'#review')))
+ stop();if(!train&&data.length)draw(cursor)
+}
+
+function refreshStage(init){
+ const opts={...sets,g3:'003 组 · 开发抽样',g2:'002 组 · 开发抽样',g1:'001 组 · 开发抽样'}
+ if(custom)opts.custom='自选片段'
+ select('stage',opts,init?(q.get('stage')||q.get('cohort')||'validation'):undefined)
+ select('checkpoint',{'0':'最新 · 004 组',1:'001 组',2:'002 组',3:'003 组',4:'004 组'})
+}
+async function load(init=false){
+ stop();if($('stage').value==='custom')return
+ const t=++seq;custom=false;key++
+ stage=$('stage').value
+ $('waiting').hidden=false
+ const report=reports[stage]||quick[Number(stage[1])-1],rows=report.clips
+ records=rows
+ const opts={}
+ for(const r of rows)opts[r.split]=cohorts[r.split]||r.split
+ defaultCase=report.cases.rescue||report.cases.gain||report.cases.false
+ $('shortcuts').innerHTML=cases(stage,report)
+ const chosen=rows.find(r=>r.tag===(init&&q.get('route')||defaultCase?.tag))?.split
+ $('suite').hidden=Object.keys(opts).length<2
+ select('suite',opts,chosen)
+ return pick(true)
+}
+function pick(init=false){
+ const rows=records.filter(r=>r.split===$('suite').value)
+ const tags=[...new Set(rows.map(r=>r.tag))]
+ select('route',Object.fromEntries(tags.map(k=>[k,k])),init?(q.get('route')||defaultCase?.tag):undefined)
+ return clip(init).catch(fail)
+}
+async function clip(init=false){
+ stop();key++
+ const t=++seq,tag=$('route').value
+ const loaded=custom?records.filter(r=>r.tag===tag):await get(root(stage)+'/'+tag+'/frames')
+ if(t!==seq)return
+ data=loaded
+ cursor=init?Math.max(0,data.findIndex(r=>String(r.frame)===(q.get('frame')||String(defaultCase?.frame)))):0
+ configure(init)
+}
+
+function configure(init){
+ const opts=Object.fromEntries(Object.keys(names).filter(n=>n in data[0].scores).map(n=>[n,names[n]]))
+ select('lhs',opts,init&&opts[q.get('lhs')]?q.get('lhs'):($('lhs').value||'v17'))
+ select('rhs',opts,init&&opts[q.get('rhs')]?q.get('rhs'):($('rhs').value||'v30'))
+ $('mode').textContent=custom?'CPU 自选 · '+num(latest)+' 帧权重':stage==='stress'?'全程迟到 · 压力测试':stage==='validation'||stage==='blind'?'迟到实验 · 004 组':'第 00'+stage.slice(1)+' 组'
+ $('waiting').hidden=true;$('time').max=data.length-1
+ stats();draw(cursor)
+}
+const pictures=s=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('图像不可用'));img.src=s})
+$('cameras').innerHTML=['前视','后视','左视','右视'].map(x=>'<div><img><span>'+x+'</span></div>').join('')
+document.querySelectorAll('#cameras div').forEach(el=>{
+  el.title='放大查看当前相机与离线回波投影'
+  el.onclick=()=>{stop();$('large').replaceChildren(el.cloneNode(true));$('zoom').showModal()}
+})
+$('closeZoom').onclick=$('large').onclick=()=>$('zoom').close()
+function decode(pic){
+ const a=document.createElement('canvas');a.width=100;a.height=200
+ const ctx=a.getContext('2d');ctx.drawImage(pic,0,0)
+ return ctx.getImageData(0,0,100,200).data
+}
+const tilesByTag=new Map()
+async function roadBits(r){
+ if(!$('sd').checked)return null
+ if(!tilesByTag.has(r.tag))tilesByTag.set(r.tag,get((r.split==='validation'?'old/':'log/')+'audit/tiles/'+r.tag))
+ const entry=(await tilesByTag.get(r.tag))[r.index]
+ if(!entry||entry[0]!==r.frame)throw Error('SD 帧号不一致')
+ return entry[1]
+}
+const sdGrid=new Map()
+function bands(bits,width){
+ const id=bits+':'+width
+ if(sdGrid.has(id))return sdGrid.get(id)
+ const mask=new Uint8Array(20000),radius=Math.ceil(width/.4)
+ for(let tile=0;tile<32;tile++)if(bits[tile]==='1'){
+   const top=(7-Math.floor(tile/4))*25,left=(3-tile%4)*25
+   for(let i=Math.max(0,top-radius);i<Math.min(200,top+25+radius);i++){
+    const x=Math.max(0,top-i,i-top-24)
+    for(let j=Math.max(0,left-radius);j<Math.min(100,left+25+radius);j++){
+     const y=Math.max(0,left-j,j-left-24)
+     if(x*x+y*y<=(width/.4)**2+1e-6){
+       const k=i*100+j
+       mask[k]=x+y===0?2:Math.max(1,mask[k])
+     }
+    }
+   }
+ }
+ if(sdGrid.size>64)sdGrid.clear()
+ sdGrid.set(id,mask)
+ return mask
+}
+const areaCache=new Map()
+async function readAreas(r){
+ if(!$('areas').checked)return null
+ if(areaCache.size>5)areaCache.clear()
+ if(!areaCache.has(r.tag))areaCache.set(r.tag,get((r.split==='validation'?'old/areas17/':['stress','blind'].includes(r.split)?'log/areas17/':'log/areas/')+r.tag))
+ const row=(await areaCache.get(r.tag))[r.index]
+ if(!row||row[0]!==r.frame)throw Error('路侧参考帧不一致')
+ return decode(await pictures('data:image/png;base64,'+row[1]))
+}
+const landColors=[null,[219,144,255],[255,161,75],[235,212,93],[60,174,227],[167,182,195]]
+function paint(id,target,pred,isRef,special,sd,land){
+ const cv=$(id),w=cv.clientWidth,h=cv.clientHeight,d=devicePixelRatio||1
+ cv.width=Math.round(w*d);cv.height=Math.round(h*d)
+ const ctx=cv.getContext('2d');ctx.scale(d,d)
+ const wide=$('wide').checked,k=$('task').value,W=wide?100:80,H=wide?200:90,s=Math.min((w-22)/W,(h-24)/H),x=(w-W*s)/2,y=(h-H*s)/2
+ const mask={road:4,boundary:8,divider:16},state={inside:2,occ:2,free:1}
+ const layer=document.createElement('canvas');layer.width=W;layer.height=H
+ const lc=layer.getContext('2d'),im=lc.createImageData(W,H)
+ for(let r=0;r<H;r++)for(let c=0;c<W;c++){
+    const off=4*((r+(wide?0:80))*100+c+(wide?0:10)),t=target[off],p=isRef?t:pred[off]
+    const ts=t&3,ps=p&3,valid=(t&32)>0&&(mask[k]||ts>0)&&(k!=='inside'||(t&4)>0)
+    const a=mask[k]?t&mask[k]:ts===state[k],b=mask[k]?p&mask[k]:ps===state[k]
+    const bg=t&4?[25,46,66]:[14,28,44]
+    let color=k==='state'?[[25,41,58],[46,183,158],[255,143,82],[93,117,143]][ps]:
+      !valid?(wide&&k!=='inside'&&b&&!isRef?[47,90,123]:[28,43,59]):ts===2&&ps===1&&!mask[k]?[188,128,255]:
+      a?(b?[56,211,177]:[255,183,85]):b?[247,95,122]:bg
+    if(k==='height'||k==='conflict'){
+      const v=special?.[off]||0
+      color=k==='conflict'?(v?[250,102,148]:bg):v?[Math.round(Math.min(255,18+v*4)),Math.round(Math.min(214,42+v*3)),Math.round(Math.max(61,165-v))]:[20,35,52]
+    }
+    if(sd){
+       const cell=off/4,k=sd[cell],contour=k&&(sd[cell-100]<k||sd[cell+100]<k||cell%100>0&&sd[cell-1]<k||cell%100<99&&sd[cell+1]<k)
+       if(k&&(!valid||(!a&&!b))&&['road','free','occ','boundary','inside','divider'].includes($('task').value)){
+         const tint=k===2?[93,152,255]:[247,189,76],alpha=contour ? .68 : (k===2 ? .2 : .17)
+         color=color.map((v,i)=>Math.round(v*(1-alpha)+tint[i]*alpha))
+       }else if(contour&&['state','height','conflict'].includes($('task').value)){
+         color=k===2?[93,152,255]:[247,189,76]
+       }
+    }
+    if(land&&land[off]&&(!valid||(!a&&!b))&&!['height','state','conflict'].includes(k)){
+      const tint=landColors[land[off]],alpha=land[off]===4 ? .26 : .50
+      color=color.map((v,i)=>Math.round(v*(1-alpha)+tint[i]*alpha))
+    }
+
+    if(['same','near','camera','p','clear'].includes(k)){
+      const score=special?.[off]||0
+      const ref=k==='clear'?ts===1:ts===2
+      const prob=isRef?Number(ref):['p','clear'].includes(k)?(score-1)/254:score/255
+      color=isRef&&(!ts||!(t&32))?[55,71,89]:!isRef&&!score?[17,31,46]:[Math.round(47+203*prob),Math.round(95+102*prob),Math.round(165-85*prob)]
+    }
+    im.data.set([...color,255],4*(r*W+c))
+ }
+ lc.putImageData(im,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(layer,x,y,W*s,H*s)
+ const ox=w/2,oy=y+s*(wide?150:70)
+ ctx.strokeStyle='#8eb6d32d';ctx.beginPath()
+ for(let j=-4;j<=4;j++){let a=ox+j*s*12.5;if(a>=x&&a<=x+W*s){ctx.moveTo(a,y);ctx.lineTo(a,y+H*s)}}
+ for(let j=-4;j<=12;j++){let a=oy-j*s*12.5;if(a>=y&&a<=y+H*s){ctx.moveTo(x,a);ctx.lineTo(x+W*s,a)}}
+ ctx.stroke()
+ if(wide){ctx.setLineDash([4,3]);ctx.strokeStyle='#6ac4e2';ctx.strokeRect(ox-40*s,oy-70*s,80*s,90*s);ctx.setLineDash([])}
+ ctx.save();ctx.translate(ox,oy);ctx.scale(s,s);ctx.fillStyle='#e9f6ff';ctx.strokeStyle='#0f2437';ctx.lineWidth=.27;ctx.beginPath();ctx.roundRect(-2.5,-7.4,5,14.8,.85);ctx.fill();ctx.stroke()
+ ctx.fillStyle='#284257';ctx.fillRect(-2,-5.5,4,2.2);ctx.fillStyle='#b7cedf';ctx.fillRect(-2,-2.4,4,8.6);ctx.fillStyle='#ef6775';ctx.fillRect(-2,6.6,1.1,.6);ctx.fillRect(.9,6.6,1.1,.6);ctx.restore()
+}
+
+function stop(){clearTimeout(timer);timer=null;$('play').textContent='▶ 播放'}
+function value(c,k){
+ return ({raised_hit:c.raised_hit||0,width:c.width_n?40*c.width_error/c.width_n:NaN,occIoU:c.hit/(c.occ+c.fp),edgePrecision:c.edge_valid/c.edge_pred,edgeRecall:c.edge_hit/c.edge_gt,road:c.road_tp/c.road_union,boundary:c.edge_tp/c.edge_union,free:c.f_hit/c.f_union,road_hit:c.in_hit,road_bad:c.in_bad,low_hit:c.low_hit||0})[k]??c[k]
+}
+function jump(dir){
+ stop();const [a,b]=choose(),k=$('metric').value
+ const sign=['raised_bad','fp','width','shoulder_fp','far_fp','focus_fp','rim_fp','in_fp','road_bad','bad','long'].includes(k)?-1:1
+ for(let i=1;i<=data.length;i++){
+   const j=(cursor+i)%data.length,r=data[j]
+   if(r.valid&&dir*sign*(value(r.scores[b],k)-value(r.scores[a],k))>1e-9)return draw(j)
+ }
+ $('warn').textContent='当前片段没有对应的变化帧'
+}
+function detail(cv,d,ref,pred,key,gt){
+ const w=cv.clientWidth,h=cv.clientHeight,ctx=cv.getContext('2d'),wide=$('wide').checked
+ const W=wide?100:80,H=wide?200:90,s=Math.min((w-22)/W,(h-24)/H)
+ const x=w/2+(49.5-key%100)*s,y=(h-H*s)/2+s*((wide?150:70)+49.5-Math.floor(key/100))
+ if(x<0||y<0||x>=w||y>=h||w<225)return
+ const len=Math.min(Math.floor(w*.38/11),15),B=11*len
+ const left=x>w/2?13:w-B-13,top=y>h*.53?35:h-B-13
+ const k0=Math.floor(key/100),j0=key%100
+ const color=['#465368','#44d3b7','#ff9c55','#627f97']
+ const state=['未知','空闲','占用','路外']
+ const field=gt?ref:pred
+ ctx.save()
+ ctx.strokeStyle='#dfedff';ctx.lineWidth=1
+ ctx.setLineDash([3,3]);ctx.strokeRect(x-5.5*s,y-5.5*s,s*11,s*11)
+ ctx.beginPath();ctx.moveTo(x,y+(top>y?5.5:-5.5)*s);ctx.lineTo(left+B/2,top>y?top-20:top+B);ctx.stroke()
+ ctx.setLineDash([]);ctx.fillStyle='#060f1ff0';ctx.fillRect(left-5,top-24,B+10,B+29)
+ ctx.fillStyle='#deecfc';ctx.textAlign='left';ctx.font='12px sans-serif'
+ const center=field[(19999-key)*4]&3
+ ctx.fillText('局部 · '+state[center],left,top-7)
+ for(let r=-5;r<=5;r++)for(let c=-5;c<=5;c++){
+   const k=key-100*r-c,i=(19999-k)*4
+   if(k0-r<0||k0-r>=200||j0-c<0||j0-c>=100)continue
+   const u=left+(c+5)*len,v=top+(r+5)*len
+   ctx.fillStyle=color[field[i]&3];ctx.fillRect(u,v,len-1,len-1)
+   if((ref[i]&3)===2&&(ref[i]&32)){
+      ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(u+len/2,v+len/2,len*.15,0,2*Math.PI);ctx.fill()
+   }
+ }
+ ctx.strokeStyle='#fff';ctx.lineWidth=1.6;ctx.strokeRect(left+5*len-.5,top+5*len-.5,len,len)
+ ctx.restore()
+}
+function closeup(d,t,a,b,truth){
+ if(!$('detail').checked||!['inside','state','free','occ'].includes($('task').value)||d.fresh)return
+ const known=k=>t[4*(19999-k)]&32
+ const hits=d.cells.filter(z=>z.raised&&known(z.k)).map(z=>z.k)
+ const fp=d.change.find(k=>known(k)&&(t[4*(19999-k)]&3)>0&&(t[4*(19999-k)]&3)!==2&&(b[4*(19999-k)]&3)===2)
+ const preferred=['fp','in_fp','occIoU'].includes($('metric').value)?fp:null
+ const k=preferred??hits.find(k=>d.change.includes(k))??hits[0]??d.change.find(k=>known(k)&&(t[4*(19999-k)]&3))
+ if(k==null)return
+ detail($('a'),d,t,a,k,truth)
+ detail($('b'),d,t,b,k,false)
+ $('note').innerHTML+='　<span class="gold">局部橙色占用</span> · <span class="mint">青色空闲</span> · 白点为参考占用'
+}
+function mark(d){
+ const visible=$('overlay').checked
+ const c=d.cells,flat=c.filter(v=>v.flat).length,high=c.filter(v=>v.raised),h={}
+ const hist=h.source!=null?' · 历史帧 '+h.source+' / '+(h.age_us/1000)+' ms · 运动假设 '+h.tracks.length+' 个':''
+ $('note').hidden=false
+ $('note').innerHTML=(['validation','blind','stress'].includes(d.split)?'<b class="mint">验证回放</b>　':d.tag.startsWith('dev-')?'':'<b class="gold">训练回放</b>　')+
+  '<span class="lilac">紫圈 · 平坦 '+flat+'</span>　<span class="gold">黄圈 · 待核实 '+(c.length-high.length-flat)+'</span>　<span class="blue">蓝圈 · 凸起 '+high.length+'</span>　<span class="mint">青框 · 占用或空闲状态变化</span>'+hist+
+  (high.length?'　高度 '+high.map(v=>Math.round(v.h*100)).slice(0,6).join(' / ')+' cm':'')
+ const color=v=>v.flat?'#d398ff':v.raised?'#61dfff':'#ffd273'
+ document.querySelectorAll('#cameras div').forEach((el,i)=>{
+    el.querySelector('svg')?.remove()
+    if(!visible)return
+    const camera=['front','rear','left','right'][i]
+    const circles=c.filter(v=>v.pixels?.[camera]).map(v=>{
+       const [x,y]=v.pixels[camera]
+       return '<circle cx="'+x+'" cy="'+y+'" r="5" stroke="'+color(v)+'" fill="none" stroke-width="2"/>'
+    }).join('')
+    el.insertAdjacentHTML('beforeend','<svg viewBox="0 0 480 270">'+circles+'</svg>')
+ })
+ if(!visible||!['state','occ','inside','free'].includes($('task').value))return
+ for(const [i,id] of ['a','b'].entries()){
+    const cv=$(id),ctx=cv.getContext('2d'),w=cv.clientWidth,height=cv.clientHeight,wide=$('wide').checked
+    const W=wide?100:80,H=wide?200:90,s=Math.min((w-22)/W,(height-24)/H),x=w/2,y=(height-H*s)/2+s*(wide?150:70)
+    const at=k=>[x+(49.5-k%100)*s,y+(49.5-Math.floor(k/100))*s]
+    ctx.save();ctx.beginPath();ctx.rect((w-W*s)/2,(height-H*s)/2,W*s,H*s);ctx.clip()
+    ctx.lineWidth=1.4;ctx.strokeStyle='#48ffde'
+    for(const k of d.change){
+      const [u,v]=at(k);ctx.strokeRect(u-s/2,v-s/2,s,s)
+    }
+    for(const a of c){
+       const [u,v]=at(a.k);ctx.strokeStyle=color(a);ctx.beginPath();ctx.arc(u,v,Math.max(3,s*.78),0,Math.PI*2);ctx.stroke()
+    }
+    ctx.restore()
+ }
+}
+
+async function draw(i){
+ if(!data.length||$('review').hidden)return
+ cursor=i
+ const token=++key,r=data[i],[la,lb]=choose(),task=$('task').value
+ try{
+    const cams=['front','rear','left','right']
+    const dir={quick:'v19/readout18/cameras/',positive:'positive/'}[r.split]||'extra/'
+    const [bits,land,d,...pics]=await Promise.all([roadBits(r),readAreas(r),custom?r:get(root(stage)+'/'+r.tag+'/'+r.index),...cams.map((k,j)=>pictures(custom?'data:image/jpeg;base64,'+r.cams[j]:['validation','blind','stress'].includes(r.split)?(r.split==='validation'?'old/validation/':'log/blind/')+r.tag+'/'+r.index+'-'+k+'.jpg':dir+r.tag+'/'+r.frame+'-'+k+'.jpg'))])
+    if(d.frame!==r.frame||d.tag!==r.tag)throw Error('帧号不一致')
+    const aux=task==='height'||task==='conflict'
+    const probe=['p','clear','camera','near','same'].includes(task)
+    const special=probe?{[la]:d.probes[task],[lb]:d.probes[task]}:aux?(task==='height'?d.heights:d.conflicts):{}
+    const [t,a,b,ha,hb]=await Promise.all([d.fixed,d.masks[la]||d.masks.v17,d.masks[lb]||d.masks.v17,special[la]||special.v17,special[lb]||special.v17].map(p=>p?pictures('data:image/png;base64,'+p).then(decode):null))
+    if(token!==key)return
+    document.querySelectorAll('#cameras img').forEach((el,j)=>el.src=pics[j].src)
+    $('areaNote').hidden=!land||probe||['height','state','conflict','confidence','margin'].includes(task)
+    const sd=bits?bands(bits,+$('buffer').value):null
+    $('buffer').hidden=$('sdNote').hidden=!$('sd').checked
+    $('sdNote').innerHTML=bits?'<span style="color:#76a6ff">■ 蓝色 · 含有道路段的 10 m 分块</span>　<span class="gold">■ 金色 · 外扩 '+$('buffer').value+' m</span>　仅示意，实际道路和人行道可能超出范围。':'本帧缺少可用 SD 包，未显示道路分块。'
+    const truth=probe||$('truth').checked
+    $('left').textContent=probe?(task==='clear'?'空闲参考':'占用参考'):truth?'离线参考':names[la]
+    $('right').textContent=probe?'V1.30 · '+$('task').selectedOptions[0].text:names[lb]
+    $('frame').textContent=r.tag+' · '+r.frame
+    $('arrivalNote').textContent=(r.fresh?'本帧 LiDAR 已到达':'点云迟到 · 投影仅核验')+'　5 m / 格'
+    $('legend').innerHTML=probe?'蓝 → 金 · 0 到 1 或 0 到 5 帧　深色 · 未启用或无支持':task==='state'?'<span class="mint">■ 空闲</span>　<span class="gold">■ 占用</span>　灰蓝 · 路外　深色 · 未知':task==='height'?'上游高度 · 离线参考仅显示核验格　蓝 → 黄 · 0 至 80 cm 及以上':task==='conflict'?'粉红 · 上游占用和自由空间同时为正':'<span class="mint">■ 命中</span>　<span class="gold">■ 漏检</span>　<span class="rose">■ 误报</span>　紫色 · 占用判空　灰蓝 · 未评分'
+    $('time').value=i;$('num').textContent=(i+1)+' / '+data.length
+    const [p,z]=[r.scores[la],r.scores[lb]]
+    $('am').textContent='道路 IoU '+pct(p.road_tp/p.road_union)+'　边界缺口 '+num(p.long)
+    $('bm').textContent='道路 IoU '+pct(z.road_tp/z.road_union)+'　边界缺口 '+num(z.long)
+    const rr=(label,fn)=>[label,fn(p),fn(z)]
+    $('mini').innerHTML=r.valid?table(['本帧',names[la],names[lb]],[
+      rr('道路覆盖',v=>pct(v.road_tp/v.road_gt)),rr('边界覆盖',v=>pct(v.edge_hit/v.edge_gt)),
+      rr('路内命中',v=>v.in_hit+' / '+v.inside),rr('路内判空',v=>v.in_bad),rr('路内误报',v=>v.in_fp),
+      rr('凸起判空',v=>v.raised_bad),rr('确认凸起',v=>(v.raised_hit||0)+' / '+(v.raised||0))]):'无有效标签'
+    const m=$('metric').value,show=v=>m==='width'?fmt(v,1):['free','road','boundary','occIoU','edgePrecision','edgeRecall'].includes(m)?pct(v):num(v)
+    $('focus').textContent='本帧 · '+$('metric').selectedOptions[0].text
+    $('delta').innerHTML=r.valid?'<span class="gold">'+show(value(p,m))+'</span>　→　<span class="blue">'+show(value(z,m))+'</span>':'—'
+    const target=new Uint8ClampedArray(t.length)
+    if(task==='height')for(const v of d.cells)if(v.flat||v.raised)target[4*(19999-v.k)]=Math.max(1,Math.round(80*v.h))
+    const noMap=['road','boundary','divider'].includes(task)
+    for(const [cv,pred,k,gt] of [['a',a,la,truth],['b',b,lb,false]]){
+      const h=cv==='a'?ha:hb
+      paint(cv,t,pred,gt,probe?h:gt?target:h,sd,land)
+      if((probe&&!gt&&!h)||(aux&&(!gt&&(!h)||gt&&task==='conflict'))||(!gt&&k==='pure'&&noMap)){
+        const el=$(cv),ctx=el.getContext('2d')
+        ctx.fillStyle='#0e1c2c';ctx.fillRect(0,0,el.clientWidth,el.clientHeight)
+        ctx.fillStyle='#90aac0';ctx.textAlign='center';ctx.font='15px sans-serif';ctx.fillText('此帧未启用该输出',el.clientWidth/2,el.clientHeight/2)
+      }
+    }
+    d.change=[]
+    for(let k=0;k<20000;k++){
+      const off=4*(19999-k)
+      if((t[off]&32)&&(task!=='inside'||(t[off]&4))&&((truth?t:a)[off]&3)!==(b[off]&3))d.change.push(k)
+    }
+
+    $('proof').hidden=!d.evidence.length
+    if(d.evidence.length){
+      $('corrections').textContent=d.evidence.length+' 格'
+      const state=['未知','空闲','占用','路外']
+      $('evidence').innerHTML=table(['前向 m','向左 m','占用分数','空闲分数','同格支持','邻域支持','当前相机','历史相机','迟到包','V1.17','V1.30','离线参考'],d.evidence.map(([k,old,now,p,free,same,near,cur,hist,late])=>{
+        const ref=t[4*(19999-k)]
+        return [fmt((Math.floor(k/100)+.5)*.4-20,1),fmt((k%100+.5)*.4-20,1),pct(p),pct(free),same,near,cur,hist,late,state[old],state[now],ref&32?state[ref&3]:'未评分']
+      }))
+    }
+    mark(d);closeup(d,t,a,b,truth)
+    $('warn').textContent=''
+ }catch(e){if(token===key){stop();$('warn').textContent='帧读取失败 '+e.message}}
+}
+const signed=x=>(x>0?'+':'')+num(x)
+function link(s,o,label,bad=false){
+ const metric=o.metric==='iou'?'occIoU':o.metric==='abstain'?'bad':o.metric
+ return '<a '+(bad?'class="neg" ':'')+'href="?stage='+s+'&route='+encodeURIComponent(o.tag)+'&frame='+o.frame+'&metric='+metric+'&task='+o.focus+'#review">'+label+' ↗</a>'
+}
+function cases(stage,r){
+ return [['rescue','找回凸起'],['risk','减少判空'],['gain','新增命中'],['gap','撤回空闲'],['road_false','路内误报'],['loss','IoU 退步'],['miss','仍然判空']].map(([id,label],i)=>{
+ const o=r.cases[id];return o?link(stage,o,label+' · '+o.frame,i>=4):''}).join('')
+}
+function board(){
+ const s=$('cohort').value,r=reports[s]
+ $('arrival').disabled=s==='stress'
+ if(s==='stress')$('arrival').value='late'
+ const period=$('arrival').value
+ const group=r.groups[period]||r.groups.all,a=group.v17,b=group.v30,paired=r.paired.v30
+ $('range').textContent=r.paths.length+' 条路径　'+num(b.n)+' 帧可评　'+num(r.groups.late.v30.n)+' 帧点云迟到'
+ $('export').href=root(s)+'/'+s+'.csv'
+ const tr=(label,x,y,note)=>'<div class="panel pad">'+label+'<strong>'+x+' → '+y+'</strong><small class="muted">'+note+'</small></div>'
+ $('cards').innerHTML=tr('确认凸起命中',a.raised_hit,b.raised_hit,'共 '+num(b.raised)+' 个有高差支持的格子')+tr('确认凸起误判空闲',a.raised_bad,b.raised_bad,'其余未命中含路外与未知')+tr('全部占用召回',pct(a.hit/a.occ),pct(b.hit/b.occ),'多命中 '+num(b.hit-a.hit)+' 格')+tr('真实占用判空',num(a.bad),num(b.bad),'新增误报 '+num(b.fp-a.fp)+' 格')
+ const namesAll=['v30',...Object.keys(group).filter(n=>n!=='v30')]
+ $('result').innerHTML=table(heading,namesAll.map((k,i)=>format(names[k]+(Number(k.slice(1))<18?'':' · '+trainLog.variants[Number(k.slice(1))-18]),group[k])))
+ $('examples').innerHTML=period==='fresh'?'准时帧直接沿用 V1.17 预测':cases(s,r)
+ $('diff').textContent='未更新 METIS 主干参数'
+ const count=resolved.checked[s]
+ if(s==='stress')$('trade').textContent='压力测试将每包点云的就绪时刻设为接收后 100 ms，读取截止仍为采集后 75 ms。所有帧重跑感知主干及时间队列，迟发点云在后续帧可用。与新增验证使用相同的 1,240 帧，单独统计。'
+ else
+ $('trade').textContent='该组全量对照中，新增占用落在真实空闲 '+count.added_free+' 格、其他已知非占用 '+count.added_other+' 格、未评分区域 '+count.added_unscored+' 格。撤回空闲后标为未知的格子中，'+count.reject_occupied+' 格是真实占用，'+count.reject_free+' 格是真实空闲。未知不计为命中。'
+ $('ci').textContent='占用 IoU　'+paired.better+' 条改善，'+paired.worse+' 条退步，'+(r.paths.length-paired.better-paired.worse)+' 条持平。路径等权变化 '+(100*paired.delta).toFixed(3)+' 个百分点'+(paired.interval?'，95% 重采样区间 ['+paired.interval.map(x=>(100*x).toFixed(4)).join(', ')+']':'')
+ $('distance').innerHTML=coverage?.[s]?'<span class="muted">按距离核对 · 与旧路径采样点距离至少 10 米的帧单列</span>'+table(['范围','可评帧','凸起命中','凸起判空','占用判空','新增误报','核心区无标注新增占用'],['unseen','overlap'].map(k=>{
+   const {v17:x,v30:y}=coverage[s].groups[k]
+   return [k==='unseen'?'≥ 10 m':'< 10 m',y.n,x.raised_hit+' → '+y.raised_hit+' / '+y.raised,x.raised_bad+' → '+y.raised_bad,x.bad+' → '+y.bad,signed(y.fp-x.fp),signed(y.unknown-x.unknown)]
+ })):''
+ $('routes').innerHTML=table(['路径','可评帧','凸起命中','凸起判空','占用判空','新增误报','占用 IoU','空闲 IoU','长缺口变化'],r.paths.map(p=>{
+   const {v17:x,v30:y}=r.groups['path-'+p],items=r.clips.filter(z=>z.path===p)
+   const step=f=>f(x)+' → '+f(y)
+   return [items.map(z=>'<a href="?stage='+s+'&route='+z.tag+'&task=occ#review">'+z.tag+' ↗</a>').join('　'),y.n,step(c=>c.raised_hit)+' / '+y.raised,step(c=>c.raised_bad),step(c=>c.bad),signed(y.fp-x.fp),step(c=>(100*c.hit/(c.occ+c.fp)).toFixed(3)+'%'),step(c=>pct(c.f_hit/c.f_union)),signed(y.long-x.long)]
+ }))
+}
+function auditTable(){
+ const rows={}
+ for(const r of resolved.resolved)(rows[r.tag+'-'+r.frame]??=[]).push(r)
+ $('misses').innerHTML=table(['片段','帧号','发布 ms','漏检格','曾同格凸起','邻域支持','原判空','找回占用','撤回为未知','仍判空','仍判路外'],Object.values(rows).map(c=>{
+  const o=c[0],n=f=>c.filter(f).length
+  return [o.tag,link('validation',{...o,metric:'raised_hit',focus:'inside'},o.frame),fmt(o.publish_ms,1),c.length,n(v=>v.same),n(v=>v.near),n(v=>v.state===1),...[2,0,1,3].map(k=>n(v=>v.v30===k))]
+ }))
+}
+function loss(){
+ const idx=Number($('lossModel').value)-18,loss=trainLog.curve.map(x=>x[1+idx])
+ const smooth=loss.map((_,i)=>{let a=loss.slice(Math.max(0,i-11),i+1);return a.reduce((a,b)=>a+b,0)/a.length})
+ const lo=Math.min(...smooth),hi=Math.max(...smooth)
+ $('trend').innerHTML=[225,450,675].map(x=>'<path d="M'+x+' 0v90" stroke="#38506b" stroke-dasharray="4 5"/>').join('')+'<polyline fill="none" stroke="#55e7ce" stroke-width="2.3" points="'+smooth.map((x,i)=>[900*i/(smooth.length-1),83-74*(x-lo)/(hi-lo||1)].join(',')).join(' ')+'"/>'
+ $('trainRows').innerHTML=table(['组别','累计训练帧','参数更新','组内平均损失','904 帧抽样占用召回','占用 IoU','误报','占用判空'],trainLog.groups.map((g,i)=>{
+   const c=quick[i].groups.all['v'+(idx+18)]
+   return ['00'+(i+1),num(g.frames),g.updates,fmt(g.losses[idx],5),pct(c.hit/c.occ),pct(c.hit/(c.occ+c.fp)),num(c.fp),num(c.bad)]
+ }))
+}
+function choices(){
+ select('choice',Object.fromEntries(catalog.groups[$('split').value].map(e=>[e.tag,e.tag+' · '+e.n+' 帧'])))
+}
+async function compute(){
+ stop()
+ const ac=new AbortController();request=ac
+ $('run').disabled=true;$('cancel').hidden=false;$('hint').textContent='正在加载权重，首次返回需要等待。'
+ try{
+  catalog=await get('log/infer')
+  const response=await fetch('http://'+catalog.addr+'/replay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tag:$('choice').value,checkpoint:+$('checkpoint').value,length:$('length').value}),signal:ac.signal})
+  if(!response.ok)throw Error(response.status===409?'CPU 推理正在使用中':'权重不可用')
+  const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buf='',n=0,received=[]
+  while(true){
+    const {value,done}=await reader.read();if(done)break
+    buf+=value
+    const lines=buf.split('\n');buf=lines.pop()
+    for(const line of lines){
+      const item=JSON.parse(line)
+      if(item.trained){latest=item.trained;n=item.size;continue}
+      received.push(...item.rows)
+      if(received.length===1){
+        custom=true;$('shortcuts').innerHTML='';window.scrollTo(0,0);refreshStage(false);$('stage').value='custom'
+        stage='custom';records=received
+        $('suite').hidden=true;select('suite',{custom:'自选 · '+($('split').value==='dev'?'开发':'训练')},'custom')
+        pick()
+      }else if(custom){
+        data=received;$('time').max=data.length-1;$('num').textContent=(cursor+1)+' / '+data.length
+        if(data.length%5===0||data.length===n)stats()
+      }
+      $('hint').textContent='CPU · '+latest+' 帧权重 · '+received.length+' / '+n+' 帧'
+    }
+  }
+  if(received.length!==n)throw Error('推理中断')
+ }catch(e){$('hint').textContent=ac.signal.aborted?'已停止':e.message}
+ finally{$('run').disabled=false;$('cancel').hidden=true;request=null}
+}
+function initEvents(){
+ $('toCompute').onclick=()=>{stop();$('compute').open=true;$('compute').scrollIntoView({block:'center'})}
+ $('cohort').onchange=board
+ $('stage').onchange=()=>{request?.abort();load().catch(fail)}
+ $('suite').onchange=()=>pick()
+ $('route').onchange=()=>clip()
+ $('task').onchange=()=>{
+  $('metric').value=({road:'road',free:'free',boundary:'long',inside:'raised_hit',occ:'occIoU'})[$('task').value]||'hit'
+  draw(cursor)
+ }
+ for(const id of ['lhs','rhs','truth','wide','metric','overlay','detail','sd','buffer','areas'])$(id).onchange=()=>draw(cursor)
+ $('gain').onclick=()=>jump(1);$('drop').onclick=()=>jump(-1)
+ $('time').oninput=()=>{stop();draw(+$('time').value)}
+ for(const [i,id] of ['prev','next'].entries())$(id).onclick=()=>{stop();draw((cursor+(i?1:-1)+data.length)%data.length)}
+ $('play').onclick=()=>{
+    if(timer!==null)return stop()
+    $('play').textContent='Ⅱ 暂停'
+    const advance=async()=>{await draw((cursor+1)%data.length);if(timer!==null)timer=setTimeout(advance,1000/+$('rate').value)}
+    timer=setTimeout(advance,5)
+ }
+ $('run').onclick=compute;$('cancel').onclick=()=>request?.abort();$('split').onchange=choices
+
+ addEventListener('hashchange',tabs);addEventListener('resize',()=>draw(cursor))
+ addEventListener('keydown',e=>{
+   if($('review').hidden||['INPUT','SELECT','BUTTON'].includes(e.target.tagName)||$('zoom').open)return
+   const id=({ArrowLeft:'prev',ArrowRight:'next',' ':'play'})[e.key];if(id){e.preventDefault();$(id).click()}
+ })
+}
+function fail(e){$('warn').textContent='读取失败 · '+e.message}
+
+async function init(){
+ tabs();initEvents()
+ coverage=await get('log/coverage-130').catch(()=>null)
+ const stress=await get('log/stress-progress').catch(()=>null)
+ if(stress?.phase==='done'){sets.stress='全程迟到 · 1,240';cohorts.stress='全程迟到 · 1,240'}
+ const all=await Promise.all(['log/live','log/comparison',...Object.keys(sets).map(s=>root(s)+'/'+s),...[1,2,3,4].map(g=>'log/review/g'+g+'/quick')].map(get))
+ trainLog=all[0];trainLog.variants[9]='迟到加权与 Brier 损失';resolved=all[1];Object.keys(sets).forEach((s,i)=>reports[s]=all[i+2]);quick=all.slice(-4)
+ $('status').textContent='冻结主干 · 分支训练 '+num(trainLog.trained)+' 帧'
+ $('fit').textContent='13 个分支 × '+num(trainLog.params)+' 参数　'+num(trainLog.steps)+' 步　'+trainLog.device.toUpperCase()
+ select('cohort',sets,q.get('cohort')||q.get('stage')||'validation')
+ select('lossModel',Object.fromEntries(trainLog.variants.map((n,i)=>[i+18,'V1.'+(i+18)+' · '+n])),30)
+ $('lossModel').onchange=loss
+ $('arrival').onchange=board
+ if(['late','fresh'].includes(q.get('arrival')))$('arrival').value=q.get('arrival')
+ board();loss();auditTable()
+ const infer=async()=>{try{catalog=await get('log/infer');choices();$('compute').hidden=$('toCompute').hidden=false}catch{setTimeout(infer,8000)}}
+ infer()
+ const byId=(id,v)=>{if([...$(id).options].some(o=>o.value===v))$(id).value=v}
+ byId('task',q.get('task')||'inside');byId('metric',q.get('metric')||'raised_hit')
+ $('truth').checked=q.get('truth')==='1'
+ $('areas').checked=q.get('areas')==='1'
+ $('sd').checked=q.has('buffer')
+ byId('buffer',q.get('buffer')||'2')
+ refreshStage(true)
+ await load(true)
+}
+init().catch(fail)
+</script></html>
