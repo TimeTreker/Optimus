@@ -142,10 +142,10 @@ let performanceRecord=null,measured=false
 async function runtime(x,g){
  if(!performanceRecord?.selected)performanceRecord=await get('trial/throughput-fixed').catch(()=>null)
  if(!measured&&x.steps>32){
-    const z=await get('trial/utilization-fast-60s').catch(()=>null)
+    const z=await get('trial/utilization-pipeline-60s').catch(()=>null)
     if(z?.samples?.length){
         const v=i=>fmt(z.samples.reduce((s,r)=>s+r[i],0)/z.samples.length,1)
-        $('measurement').innerHTML='实训采样 '+fmt(z.seconds,0)+' 秒　·　整卡平均利用率 '+v(1)+'%　·　平均显存 '+v(3)+' MiB　·　平均功率 '+v(4)+' W　·　'+fmt((z.end.frames-z.start.frames)/(z.end.updated-z.start.updated))+' 帧/秒　<a href="trial/utilization-fast-60s.json">采样明细 ↗</a>'
+        $('measurement').innerHTML='后台存盘实训采样 '+fmt(z.seconds,0)+' 秒　·　整卡平均利用率 '+v(1)+'%　·　平均显存 '+v(3)+' MiB　·　平均功率 '+v(4)+' W　·　'+fmt((z.end.frames-z.start.frames)/(z.end.updated-z.start.updated))+' 帧/秒　<a href="trial/utilization-pipeline-60s.json">后台存盘 ↗</a>　<a href="trial/utilization-fast-60s.json">原同步存盘 ↗</a>'
         measured=true
     }
  }

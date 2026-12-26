@@ -66,7 +66,12 @@ viewer=viewer.replace("    const target=new Uint8ClampedArray(t.length)", """   
       $('bm').textContent=a?'SD 方向复核 · 分块 '+a.tile+' · 差 '+fmt(a.deg,1)+'° · 支持 '+fmt(a.support,2):'无可比分块'
     }
     const target=new Uint8ClampedArray(t.length)""")
-viewer=viewer.replace("const h=cv==='a'?ha:hb","const h=cv==='a'?ha:hb")
+viewer=viewer.replace("cursor=i\n const token=++key,r=data[i],[la,lb]=choose(),task=$('task').value", """cursor=i
+ const task=$('task').value
+ const extraLayer=['dynamic','static','movable','unresolved','slow','axis','links','voxel','elements','t1','t2','t3','t4'].includes(task)
+ $('rhs').disabled=extraLayer
+ if(extraLayer)$('rhs').value='joint'
+ const token=++key,r=data[i],[la,lb]=choose()""")
 out=intro+prefix+common+viewer+events+js
 assert 'function initEvents' in out and 'renderClock(r)' in out and out.count('id="training"')==1
 Path('/trial/index.html').write_text(out)

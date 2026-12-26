@@ -27,7 +27,7 @@ v115=/mnt/DATA/optimus-town15/acs-v115-hAuwIeSR
 v19=/mnt/DATA/optimus-town15/acs-v19-mLsI38oB
 image=optimus-local:bev-dinov3
 name=optimus-$(basename "$work")
-mode=${1:?test train cuda prepare audit build serve replay}
+mode=${1:?test train cuda prepare audit report iotest build serve replay}
 case "$mode" in
  build)
     docker run --rm --pull never --network none --read-only --user "$(id -u):$(id -g)" \
@@ -48,7 +48,7 @@ case "$mode" in
     exec systemd-run --user --collect --unit="$name" --working-directory="$PWD" \
       --setenv="ACS133_RUN=$work" --property=TimeoutStopSec=360 --property=KillMode=mixed \
       /usr/bin/python3 -Bu "$PWD/src/monitor_acs_v133.py" ;;
- test|prepare|audit|replay|cuda|validate)
+ test|prepare|audit|report|replay|cuda|iotest)
     flags=(-e NVIDIA_VISIBLE_DEVICES=void -e CUDA_VISIBLE_DEVICES=)
     network=(--network none)
     resources=(--cpus 14 --memory 30g)
@@ -64,11 +64,14 @@ case "$mode" in
       args=(replay_acs_v133.py)
     fi
     if [[ "$mode" == prepare ]]; then args=(prepare_acs_v133.py "${2:-full}");resources=(--cpus 20 --memory 26g); fi
-    if [[ "$mode" == test || "$mode" == validate ]]; then args=(test_acs_v133.py "$mode"); fi
+    if [[ "$mode" == test ]]; then args=(test_acs_v133.py); fi
+    if [[ "$mode" == iotest ]]; then args=(pipeline_acs_v133.py test); fi
+    if [[ "$mode" == report ]]; then args=(report_acs_v133.py "${2:?4 or 45}"); fi
     if [[ "$mode" == audit ]]; then args=(audit_acs_v133.py "${2:?4 or 45}"); fi
     if [[ "$mode" == cuda ]]; then
       python3 -B -c 'import sys; sys.path.insert(0,"src");from monitor_metis_joint import probe;sys.exit(0 if probe()["allowed"] else 75)'
       args=(train_acs_v133.py cuda)
+      if [[ -s "$work/web/io-checked.json" && ! -e "$work/serial-only" ]]; then args=(pipeline_acs_v133.py cuda); fi
       flags=(-e PYTORCH_ALLOC_CONF=expandable_segments:True --gpus device=0 -e NVIDIA_DRIVER_CAPABILITIES=compute,utility --tmpfs /triton:rw,exec,nosuid,nodev,size=192m,mode=1777 -e TRITON_CACHE_DIR=/triton)
       resources=(--cpus 36 --memory 62g)
     fi ;;
