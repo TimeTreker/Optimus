@@ -1,6 +1,6 @@
 # Optimus · ACS-BEV 端到端驾驶设计
 
-**2026 年 12 月 26 日 · METIS V1.33 空间记忆**　[系统架构图](docs/optimus-system-v1.33.svg) · [设计与验证方案](docs/acs-bev-v1.33.md) · [训练](http://127.0.0.1:32856/#training) · [回放](http://127.0.0.1:32856/#review)
+**2026 年 12 月 27 日 · METIS V1.33 全量感知训练完成**　[结果与局限](docs/acs-bev-v1.33-final.md) · [交互报告](http://127.0.0.1:32856/trial/results.html) · [系统架构图](docs/optimus-system-v1.33.svg) · [设计与验证方案](docs/acs-bev-v1.33.md) · [训练](http://127.0.0.1:32856/#training) · [回放](http://127.0.0.1:32856/#review)
 
 SDMap 维护长期道路拓扑，定位服务提供相对运动、先验和不确定度。METIS 的局部静态与短期状态响应已发布的观测。模型仅记录方向不一致的候选，不写回 SD。系统设计预留导航、局部地图、自由空间和未来四秒占用供规划读取。本轮限定为感知训练和离线验证。
 

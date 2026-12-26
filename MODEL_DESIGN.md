@@ -1,6 +1,6 @@
 # Optimus · ACS-BEV 端到端驾驶模型设计
 
-**2026 年 12 月 26 日 · METIS V1.33 空间记忆**　[系统架构图](docs/optimus-system-v1.33.svg) · [设计与验证方案](docs/acs-bev-v1.33.md) · [训练](http://127.0.0.1:32856/#training) · [回放](http://127.0.0.1:32856/#review)
+**2026 年 12 月 27 日 · METIS V1.33 全量感知训练完成**　[结果与局限](docs/acs-bev-v1.33-final.md) · [交互报告](http://127.0.0.1:32856/trial/results.html) · [系统架构图](docs/optimus-system-v1.33.svg) · [设计与验证方案](docs/acs-bev-v1.33.md) · [训练](http://127.0.0.1:32856/#training) · [回放](http://127.0.0.1:32856/#review)
 
 当前实现采用 80 × 40 米的车体坐标网格，观测记忆生成 Query。DINOv3 图像特征和点云分开提供 Key 和 Value。局部静态状态最长保留 12 秒，短期几何保存各高度层和时间戳。读出阶段使用定位不确定度和 SD 道路分块。静态、动态与运动未定占用合计为总占用概率。
 

@@ -1,6 +1,6 @@
 # ACS-BEV V1.1 原生整模训练
 
-**2026 年 12 月 26 日 · METIS V1.33 空间记忆**　[系统架构图](docs/optimus-system-v1.33.svg) · [设计与验证方案](docs/acs-bev-v1.33.md) · [训练](http://127.0.0.1:32856/#training) · [回放](http://127.0.0.1:32856/#review)
+**2026 年 12 月 27 日 · METIS V1.33 全量感知训练完成**　[结果与局限](docs/acs-bev-v1.33-final.md) · [交互报告](http://127.0.0.1:32856/trial/results.html) · [系统架构图](docs/optimus-system-v1.33.svg) · [设计与验证方案](docs/acs-bev-v1.33.md) · [训练](http://127.0.0.1:32856/#training) · [回放](http://127.0.0.1:32856/#review)
 
 原生实现的后续版本见 [V1.31 全量基线](docs/acs-bev-v1.31-final.md)、[V1.32 时序监督](docs/acs-bev-v1.32.md)和[当前训练入口](src/run_acs_v133.sh)。下文保留历史版本的配置和评测口径。
 

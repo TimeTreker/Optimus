@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS V1.33 · 全量训练报告</title>
+<style>
+:root{color-scheme:dark;--ink:#e5f0fa;--muted:#9eb4ca;--line:#26394d;--bg:#0d1927;--cyan:#62d5ff;--warm:#ffbf78;--mint:#50e2c0;--rose:#ff8c9c}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#080f18;font:14px/1.55 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+header{border-bottom:1px solid var(--line);background:#0b1521}
+nav,main{max-width:1380px;margin:auto;padding:0 24px}
+nav,.row,.controls,summary{display:flex;gap:13px;align-items:center;flex-wrap:wrap}
+nav{min-height:56px;padding-block:10px;gap:24px}
+strong{letter-spacing:.14em;font-size:18px}svg{vertical-align:-3px;margin-right:9px}
+nav b{color:var(--mint)}a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
+small,.muted,p{color:var(--muted)}small{font-size:12px}
+h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:.03em}h2{font-size:16px}
+main{padding-block:18px 40px;display:grid;gap:14px}
+span.push,.push{margin-left:auto}
+select,button{background:#162639;color:var(--ink);font:inherit;border:1px solid #31485f;border-radius:7px;cursor:pointer;padding:6px 12px}
+button:hover,select:hover,.shots a:hover{border-color:var(--cyan)}
+button[aria-pressed=true]{background:#123a38;color:var(--mint);border-color:#246b62}
+.controls{gap:6px}
+.box,.shots a{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+main>*{min-width:0}.pair{display:grid;grid-template-columns:1.1fr 1fr;gap:14px}
+.heading{margin-block:2px 4px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right}
+th,td{padding:7px 9px;border-bottom:1px solid #1e3042}
+th{font-size:12px;color:var(--muted);font-weight:500}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+tr:last-child td{border:0}
+td:last-child,th:last-child{padding-right:0}
+.scroll{overflow:auto;margin:10px 0}
+#score tr td:nth-child(3),.warm{color:var(--warm)}
+#score tr td:nth-child(5),.cyan{color:var(--cyan)}
+#score tr td:nth-child(5){font-weight:650}
+.good{color:var(--mint)}.bad{color:var(--rose)}
+#bands{display:grid;gap:19px;margin:18px 0}
+.band{display:flex;overflow:hidden;border-radius:4px;background:#42536b;height:20px}
+.hit{background:var(--mint)}.empty{background:var(--rose)}.other{background:#526481}
+.dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+.label{display:flex;justify-content:space-between;margin-bottom:6px;gap:8px}
+.note{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+p{font-size:13px;line-height:1.8}
+#interval{margin-top:5px}
+#cases{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.shots a{display:grid;gap:6px;font-size:15px;font-weight:600;padding:12px 14px}
+.shots a:hover{text-decoration:none}
+.shots small{font-weight:400}
+#future table{min-width:700px}
+details summary{cursor:pointer;color:var(--cyan)}summary::before{content:'＋'}details[open] summary::before{content:'−'}
+#err{color:var(--rose)}
+@media(max-width:1000px){.pair{grid-template-columns:1fr}#cases{grid-template-columns:1fr 1fr}.push{margin-left:0}nav,main{padding-inline:12px}nav{gap:14px}}
+@media(max-width:560px){.box{padding:12px}#cases{grid-template-columns:1fr}h1{font-size:20px}select,button{padding:6px;font-size:13px}.label{flex-wrap:wrap}.push,span.push{margin-left:0}}
+</style>
+<header><nav>
+<strong><svg width="28" height="22" viewBox="0 0 32 25"><path d="M1 23 8 3h3l5 10 5-10h3l7 20M9 23l3-8 4 7 4-7 3 8" fill="none" stroke="#51e4c9" stroke-width="2.7"/></svg>METIS</strong>
+<span class="muted">Town15　/　V1.33</span><b>全量报告</b><a href="../?group=45&set=held&arrival=late#training">训练与评估</a><a href="../?stage=t45a#review">同帧回放</a><a href="architecture.svg">系统架构 ↗</a><span class="push good" id="state">读取评测中</span>
+</nav></header>
+<main>
+<div class="row heading">
+<h1>路内障碍物与可行驶空间</h1>
+<div class="controls push">
+<select id="cohort" aria-label="评测数据"><option value="held">两批独立验证</option><option value="validation">原验证集</option><option value="blind">补充验证集</option><option value="g4">完整开发集</option></select>
+<button value="late">无同帧点云</button><button value="fresh">有同帧点云</button><button value="all">全部帧</button>
+</div></div>
+<p id="err" role="alert" hidden></p>
+<div class="pair">
+<section class="box"><div class="row"><h2>同帧对照</h2><small class="push">差值比较两版第 045 组 · 百分点或格次</small></div>
+<div class="scroll" id="score"></div>
+<p>004 和 045 分别用过 4 万和 44.08 万帧。路内误报统计标注为空闲、预测为占用的路内格次。长缺口统计连续漏掉至少 5 步的轮廓采样点占比。</p>
+</section>
+<section class="box"><div class="row"><h2>真实路内障碍物的判定</h2><small id="size" class="push"></small></div>
+<div id="bands"></div>
+<div class="row"><small><i class="dot hit"></i>命中</small><small><i class="dot empty"></i>误判为空闲</small><small><i class="dot other"></i>其他未命中</small></div>
+<div class="note"><p id="summary"></p><p id="interval"></p></div>
+<p class="note">每次在采集后 75 ms 读取，按模拟发布时间筛选。同帧点云尚不可用时，模型仍可读取过去的几何记忆。一个物体可能占多格、出现多帧。</p>
+</section></div>
+<div class="row"><h2>独立验证回放</h2><small>固定案例 · 左图 V1.31，右图 V1.33，均为第 045 组</small></div>
+<div class="shots" id="cases"></div>
+<section class="box">
+<div class="row"><h2>未来占用能否识别变化</h2><small>全时钟 · 保持当前输出 → 未来占用头</small>
+<select class="push" id="futureSet" aria-label="未来占用评测集"><option value="held">两批独立验证</option><option value="dev">完整开发集</option></select></div>
+<div id="future" class="scroll"></div>
+<p id="explain"></p>
+<p>参考按里程计投到当前车体坐标。IoU 统计未来有标注的格次，变化列只统计两端都有参考的格次。变化也可能来自可见性和投影误差。匹配得到的运动正例中，独立验证命中 0 / 461，开发集命中 0 / 226。</p>
+</section>
+<details class="box"><summary>核验依据与使用限制</summary>
+<p>开发集和验证集均为 Town15。12 条留出路径可检查同城泛化，无法代表未知城市。静态记忆年龄用于显示视野或回波支持，不能区分被遮挡和持续可见。低矮凸起、运动、标线和方向头单列诊断，不把车道条数作为总分。未验证规划或闭环驾驶。</p>
+<div class="row"><a href="report-45.json">全量计数 ↗</a><a href="audit-45.json">分路径复算 ↗</a><a href="forecast-check.json">未来占用复核 ↗</a><a href="throughput-fixed.json">GPU 测速 ↗</a><a href="memory.html">记忆示意 ↗</a></div>
+</details>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+const pct=x=>x==null?'—':(100*x).toFixed(2)+'%'
+const num=x=>x.toLocaleString('en-US')
+const val=(x,fp)=>fp?num(x):pct(x)
+const signed=(d,fp=false)=>(d>0?'+':'')+(fp?num(d):d.toFixed(2))
+const table=(headers,rows)=>'<table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+const metrics=[
+ ['路内召回 ↑','inside_recall'],['路内判空 ↓','inside_false_free',-1],['路内误报 ↓','in_fp',-1],
+ ['路内精确率 ↑','inside_precision'],['确认凸起召回 ↑','raised_recall'],['道路覆盖 ↑','road_coverage'],
+ ['道路 IoU ↑','road_iou'],['占用 IoU ↑','occupancy_iou'],['自由空间 IoU ↑','free_iou'],['边界长缺口 ↓','boundary_gaps',-1]]
+const models=['31-004','31-045','33-004','33-045']
+const label=k=>'V1.'+k.replace('-',' · ')
+const samples=[
+ ['a',318,23439,'4 个障碍格全部找回','good','road_bad'],
+ ['b',114,17117,'找回 2 个路内凸起格','good','raised_hit'],
+ ['a',190,17597,'首帧新增 1 个判空','bad','road_bad'],
+ ['a',222,15505,'少命中 2 格，未判空','bad','road_hit']]
+let clock='late',data,forecast
+function render(){
+ const cohort=el('cohort').value, rows=data.metrics[cohort][clock]
+ document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.value===clock))
+ el('score').innerHTML=table(['指标',...models.map(label),'差值'],metrics.map(([name,key,sign=1])=>{
+   const fp=key==='in_fp',v=models.map(m=>fp?rows[m].counts.in_fp:rows[m].stats[key])
+   const d=(v[3]-v[1])*(fp?1:100)
+   const change=v[1]==null||v[3]==null?'—':'<span class="'+(d*sign>0?'good':d*sign<0?'bad':'muted')+'">'+signed(d,fp)+'</span>'
+   return [name,...v.map(x=>val(x,fp)),change]
+ }))
+ const a=rows['31-045'].counts,b=rows['33-045'].counts
+ el('size').textContent=num(b.n)+' 个可评帧　·　'+num(b.inside)+' 个障碍格次'
+ el('bands').innerHTML=models.map(m=>{
+   const c=rows[m].counts, counts=[c.in_hit,c.in_bad,c.inside-c.in_hit-c.in_bad]
+   return '<div><div class="label"><b>'+label(m)+'</b><span>'+counts.map((n,i)=>'<span class="'+['good','bad','muted'][i]+'">'+num(n)+'</span>').join('　/　')+'</span></div><div class="band">'+counts.map((n,i)=>'<div class="'+['hit','empty','other'][i]+'" style="width:'+100*n/c.inside+'%"></div>').join('')+'</div></div>'
+ }).join('')
+ el('summary').textContent='相比 V1.31 第 045 组，命中 '+signed(b.in_hit-a.in_hit,true)+' 格，判空 '+signed(b.in_bad-a.in_bad,true)+' 格，误报 '+signed(b.in_fp-a.in_fp,true)+' 格。'
+ const r=data.paired[clock].inside_recall
+ el('interval').textContent=cohort==='held'?'在有路内障碍物的 '+r.paths+' 条路径上，召回提升 '+r.positive+' 条，下降 '+r.negative+' 条。按路径重采样的 95% 差值区间为 '+r.range95.map(x=>signed(x)).join(' 至 ')+' 个百分点。':b.inside<80?'障碍格较少，应结合原始计数解读。':'同一批数据逐帧比较，样本量按可评帧计。'
+}
+function future(){
+ const cohort=el('futureSet').value
+ const rows=forecast[cohort]
+ const pair=(r,key,fn=num)=>fn(r['fixed_'+key])+' → <b class="cyan">'+fn(r['model_'+key])+'</b>'
+ el('future').innerHTML=table(['预测时距','占用 IoU ↑','新增占用命中 ↑ / 总数','消失后仍报占用 ↓ / 总数','全部误报 ↓'],Object.entries(rows).map(([h,r])=>[
+ h+' 秒',pair(r,'iou',pct),pair(r,'added_hit')+' / '+num(r.added),pair(r,'removed_fp')+' / '+num(r.removed),pair(r,'fp')]))
+ const v=rows['4']
+ el('explain').textContent='到第 4 秒，模型找回 '+pct(v.model_added_hit/v.added)+' 的新增占用，但有 '+pct(v.model_removed_fp/v.removed)+' 的已消失占用仍被报为占用。'
+}
+async function read(path){
+ const response=await fetch(path+'.json')
+ if(!response.ok)throw Error(path)
+ return response.json()
+}
+async function start(){
+ [data,forecast]=await Promise.all([read('report-45'),read('forecast-check')])
+ if(data.checkpoint.sha!==forecast.checkpoint.sha||data.frames!==440756)throw Error('检查点不一致')
+ el('state').textContent=num(data.frames)+' 帧  ·  45 组完成'
+ el('cases').innerHTML=samples.map(([s,t,f,title,color,metric])=>
+   '<a href="../?stage=t45'+s+'&route=expert-'+t+'&frame='+f+'&metric='+metric+'&task=inside#review"><small>expert-'+t+'　·　帧 '+f+'　↗</small><span class="'+color+'">'+title+'</span></a>').join('')
+ el('cohort').onchange=render
+ el('futureSet').onchange=future
+ document.querySelectorAll('button').forEach(b=>b.onclick=()=>{clock=b.value;render()})
+ render()
+ future()
+}
+start().catch(e=>{el('err').hidden=false;el('err').textContent='无法核对完整评测数据　'+e.message;el('state').textContent='加载失败'})
+</script>
+</html>

@@ -72,6 +72,9 @@ viewer=viewer.replace("cursor=i\n const token=++key,r=data[i],[la,lb]=choose(),t
  $('rhs').disabled=extraLayer
  if(extraLayer)$('rhs').value='joint'
  const token=++key,r=data[i],[la,lb]=choose()""")
+if all((public/name).is_file() for name in ('report-45.json','forecast-check.json')):
+    (public/'results.html').write_text(Path('acs_v133_results.html').read_text())
+    intro=intro.replace('<a href="trial/architecture.svg"', '<a href="trial/results.html">全量报告</a><a href="trial/architecture.svg"')
 out=intro+prefix+common+viewer+events+js
 assert 'function initEvents' in out and 'renderClock(r)' in out and out.count('id="training"')==1
 Path('/trial/index.html').write_text(out)
