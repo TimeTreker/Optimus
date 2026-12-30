@@ -1,0 +1,234 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS · Town15 连续弯道与纠偏</title>
+<style>
+*{box-sizing:border-box}body{background:#091019;color:#e3edf8;font:15px/1.6 system-ui,sans-serif;margin:0;font-variant-numeric:tabular-nums}a{color:#5ae3cb;text-decoration:none}a:hover{text-decoration:underline}header{background:#0f1a28;border-bottom:1px solid #263749;padding:15px 5%;display:flex;gap:25px;align-items:center;flex-wrap:wrap}header strong{letter-spacing:3px}header span{margin-left:auto;color:#a7bed1;font-size:13px}main{width:92%;max-width:1330px;margin:25px auto 60px}h1{font-size:clamp(21px,3vw,31px);margin:5px 0}h2{font-size:19px;margin:0 0 9px}p{color:#a6bacd;margin:8px 0}article{padding:18px;background:#101c2b;border:1px solid #263a50;border-radius:12px;min-width:0}.row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}.big{font-size:30px;line-height:1.25;font-weight:600;color:#75e1d0}small{color:#9fb9d2;font-size:13px}.cap{font-size:12px;color:#61d1f4;letter-spacing:2px;font-weight:bold}.bar{height:5px;margin:15px 0;border-radius:5px;overflow:hidden;background:#21394a}.bar i{display:block;height:100%;background:#41d7bd}.spark{width:100%;height:64px;display:block;margin-top:12px}.scroller{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;white-space:nowrap}th,td{padding:11px;border-bottom:1px solid #23364d}th{color:#a5bace;font-weight:500;background:#132236}th:first-child,td:first-child{text-align:left}tr:last-child td{border:0}section{margin-top:18px}.ok{color:#61dac5}.bad{color:#ffb294}summary{cursor:pointer;color:#71d9fa}img{max-width:100%}button{font:inherit;color:#cce0ef;border:1px solid #2b465c;background:#142839;border-radius:6px;padding:4px 15px;cursor:pointer}button[aria-pressed=true]{background:#23544f;color:#70f1dc}#filters{display:flex;gap:7px;margin:10px 0}#stamp{font-weight:400}
+@media(max-width:740px){.row{grid-template-columns:1fr}header{gap:12px}article{padding:13px}main{width:95%}th,td{padding:9px 6px}}
+select{background:#0c1826;color:#e3edf8;border:1px solid #344c66;padding:8px;border-radius:6px;font:inherit}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.toolbar a{margin-left:auto}.near{display:grid;grid-template-columns:1fr 1fr;gap:6px}.near img{width:100%;border-radius:6px;background:#091019;aspect-ratio:16/9;object-fit:cover}#seek{flex:1;min-width:105px;accent-color:#44dcbc}#chart{width:100%;height:220px}#chart text{fill:#acbfd4;font-size:12px}.numbers{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}.numbers b{color:#7ae1d2;font-size:20px;display:block}td:nth-child(2){color:#80ddfa}section{scroll-margin-top:16px}.bar{margin:9px 0}#evidence{background:#132336;color:#bbcede;border-left:3px solid #ffa968;padding:10px 16px;margin:10px 0}#evidence b{color:#fbc48c}#runsbody tr:nth-child(3n+1){border-top:1px solid #436079}#runsbody tr:nth-child(3n){background:#122937}#runsbody tr:hover{background:#1a3449}.mini{padding:4px 11px;font-size:13px}#ctrl{padding-top:12px}#stamp{font-size:15px;color:#72e4ce}#results tr td:first-child{font-weight:600}h2 span{margin-left:14px;font-size:13px}.narrow{margin:0} .point{color:#ffc67d}</style>
+<header><strong>METIS</strong><a href="#frame">逐帧复核</a><a href="#results">闭环回放</a><a href="#training">训练与验证</a><a href="#extra">补充对照</a><a href="#held">留验轨迹</a><a href="#curve">弯道诊断</a><span>Optimus　/　Town15　/　V1.55</span></header>
+<main><div class="cap">CARLA　 •　06 & 07</div>
+<h1>连续弯道中，车辆能及时回正吗？</h1>
+<p>相同的 MetisBEV 主干、局部道路导航与跟踪器。查看 06 连续弯道中的方向变化，并验证 07 起步和到达情况。</p>
+<section id="frame"><article>
+<div class="toolbar"><h2 class="narrow">逐帧复核</h2><select id="version" aria-label="模型"><option value="v153">V1.53</option><option value="v154" selected>V1.54</option><option value="v155" disabled>V1.55</option></select>
+<select id="case" aria-label="试验"><option value="rolling06">06 带初速</option><option value="drive06">06 静止</option><option value="drive07">07 静止</option><option value="rolling07">07 带初速</option></select><a id="jump">完整驾驶回放 ↗</a></div>
+<div id="evidence">正在加载逐帧记录…</div>
+<div class="row"><div><div class="near"><img id="front" alt="车头相机"><img id="chase" alt="跟随视角"></div><p id="frameinfo"></p><div class="numbers" id="values"></div></div>
+<div><svg id="chart" viewBox="0 0 575 220" preserveAspectRatio="none" role="img" aria-label="车辆和控制时间序列"></svg><small>蓝色为实测车速，绿色为一秒预测纵向位移。紫色为转向指令，橙色为横向偏差。后两项向右为正，虚线为各自零点。</small></div></div>
+<div class="toolbar" id="ctrl"><button id="prev">‹</button><button id="play">▶ 播放</button><button id="next">›</button><input id="seek" type="range" min="0" value="0" aria-label="遥测帧"><output id="stamp"></output></div></article></section>
+<section id="results"><article><h2>闭环回放　<span id="progress" class="ok"></span></h2>
+<div class="scroller"><table><thead><tr><th>测试</th><th>模型</th><th>起步用时 / 初速</th><th>行驶距离</th><th>导航转向</th><th>距终点</th><th>碰撞</th><th>结局</th><th>录像</th></tr></thead><tbody id="runsbody"></tbody></table></div>
+<p>起步用时按首次超过 0.45 m/s 统计。导航转向按路线进度判断，驶过指定区间不代表完成整条路线。V1.53 和 V1.54 读取前轮仿真记录，V1.55 单独重跑。</p></article></section>
+<section id="training"><h2>训练与验证</h2><div class="row"><article><div class="cap">01　独立补采</div><h2>连续弯道和长时间纠偏</h2><div id="samples"></div><small>16 处路段分成 12 处训练和 4 处留验。示范驾驶只提供轨迹监督。两条闭环路线不用于补采。</small><p><a href="audit.json" target="_blank">查看有效帧、横向偏离和方向变化记录 ↗</a></p></article>
+<article><div class="cap">02　参数更新</div><h2>混合回放与原始传感器联合训练</h2><div id="warm"></div><div id="joint"></div><small id="state"></small></article></div>
+<article><h2>离线轨迹误差　<span id="evalstate" class="ok"></span></h2><div class="toolbar" id="filters"></div><p id="subset"></p>
+<div class="scroller"><table><thead><tr><th>模型</th><th>帧数</th><th>1 秒误差</th><th>1 秒横向绝对误差</th><th>1 秒右偏均值</th><th>横向绝对误差 P95</th><th>3 秒平均误差</th><th>3 秒末点误差</th><th>低速下触发制动条件</th></tr></thead><tbody id="metrics"></tbody></table></div><p>误差以米为单位。相对示范轨迹，右偏取正，左偏取负。P95 表示 95% 的一秒横向绝对误差不超过此值。低速指实测速度小于 0.05 m/s。最后一项仅按原有轨迹门槛统计，实际起步以闭环为准。离线和闭环使用各自的历史状态。</p>
+<details><summary>数据和输入说明</summary><p>旧开发集每段取开头与道路中段各 3 帧，分别从空记忆读入。新增留验按采集顺序连续读取前 126 帧。只比较具有相同采样记录的版本。时间轴使用 10 Hz 遥测，瞄准点由已记录轨迹复算，存在传感器与控制相位差。横向偏差由离线地图量测，不送入模型。</p><a href="architecture.svg">沿用的 V1.53 网络结构</a>　<a href="diagnosis.json">06 逐帧诊断</a>　<a id="compare" hidden href="comparison.json">三版逐帧数据</a></details></article></section>
+<section id="extra"><article><h2>起步复测和参数平均对照</h2>
+<p>07 静止出发用两版原权重各复测一次，保留首测结果。另将两版同结构模型参数各取一半，作为独立对照。所有测试使用同一跟踪器和原始相机与点云。</p>
+<div class="scroller"><table><thead><tr><th>测试</th><th>模型</th><th>首次有预测</th><th>起步 / 初速</th><th>行驶距离</th><th>距终点</th><th>结果</th><th>回放</th></tr></thead><tbody id="extras"></tbody></table></div>
+<p>起步用时按车速首次超过 0.45 m/s 的遥测时刻统计。首次有预测按 10 Hz 记录读取，不能精确到单个 50 ms 控制周期。平均权重实验在首测之后追加，单独展示。</p>
+<div id="meanoffline"></div></article></section>
+<section id="held" hidden><article>
+<div class="toolbar"><h2 class="narrow">留验道路 · 同帧看三版轨迹</h2><select id="hcase" aria-label="留验路段"></select><button id="hstart">初始纠偏</button><button id="hlate">第 6 秒</button></div>
+<p>左侧为示范车的前视相机，右侧为该时刻各模型对未来三秒的预测。各版使用同一段实测历史。绿色示范轨迹只用于评测。图中每格 1 米，圆点间隔半秒。</p>
+<div class="row" style="align-items:center"><div style="min-width:0"><img id="hpic" style="width:100%;border-radius:9px" alt="留验道路前视相机"><div id="hsummary"></div><div class="scroller"><table><thead><tr><th>轨迹</th><th>1 秒右偏</th><th>平均误差</th><th>末点误差</th></tr></thead><tbody id="hsteps"></tbody></table></div></div>
+<svg id="hplot" viewBox="0 0 440 420" role="img" aria-label="左为左转，向上为车头方向" style="height:min(53vh,465px);width:100%"></svg></div>
+<div class="toolbar"><button id="hprev">‹</button><button id="hplay">▶ 播放</button><button id="hnext">›</button><input type="range" aria-label="留验时间" min="0" max="125" value="0" id="hseek" style="flex:1"><output id="hstamp"></output></div>
+</article></section>
+<section id="curve"><article><h2>越界前，转向为何仍然不够？</h2>
+<p>瞄准点相对车身向左时，车辆仍可能向车道右侧移动。下面按当前位置的车道切线复核瞄准点，向右为正。每行统计首次越界前的两秒，未越界时统计末两秒。</p>
+<div class="scroller"><table><thead><tr><th>06 测试</th><th>模型</th><th>首次偏移 1 m</th><th>首次越界</th><th>瞄准点向右</th><th>右打方向</th><th>平均航向差</th><th>转向饱和</th></tr></thead><tbody id="curvebody"></tbody></table></div>
+<p>近场导航点按瞄准距离插值。车道切线仅供离线诊断，来自 OpenDRIVE。图中的偏差为车辆参考点到最近驾驶车道中心线的有符号距离，闭环结果以仿真器判定为准。</p><div id="events" class="toolbar"></div>
+</article></section></main>
+
+
+
+
+
+
+
+
+<script>
+const $=s=>document.getElementById(s),fmt=(n,p=2)=>Number.isFinite(n)?n.toFixed(p):'—';
+const versions={v153:'V1.53',v154:'V1.54',v155:'V1.55'},prefix={v153:'v153/',v154:'v154/',v155:''};
+const read=async f=>{try{let r=await fetch(f,{cache:'no-store'});if(r.ok)return await r.json()}catch{}return null};
+const modes=['drive','rolling'],data={};let trace,clip,filter='all',ev,playback,ready=false;const runs={};
+const trial=(suite,id,mode,version)=>{let old=false;
+
+ const item=suite?.[id], s=item?.summary, fixed=mode==='drive', title=id+' · '+(fixed?'静止':'带初速');
+ let html='<td>'+title+'</td><td>'+versions[version]+'</td>';
+ if(!item)return '<tr>'+html+'<td colspan="7">等待完整记录</td></tr>';
+ const rows=item.telemetry, k=rows.find(r=>r.speed_mps>.45), turn=s.navigation_map?.turns?.[0], dist=Math.max(0,...rows.map(r=>r.command?.sd_progress_m||0));
+ const reach=!turn?'无指定转向':dist<turn.start_m?'未进入':dist<turn.end_m?'进入':'通过';
+ const label={stalled:'停滞',complete:'到达',timeout:'超时',collision:'碰撞',left_drivable_lane:'驶离车道'};
+ const link=prefix[version]+mode+'/#'+id;
+ return '<tr>'+html+'<td>'+(fixed?(k?fmt(k.sim_time_s,1)+' s':'未起步'):'3 m/s')+'</td><td>'+fmt(s.traveled_m,2)+' m</td><td>'+reach+'</td><td>'+fmt(s.goal_distance_m,2)+' m</td><td>'+s.collisions.length+'</td><td class="'+(s.result==='complete'?'ok':'bad')+'">'+(label[s.result]||s.result)+'</td><td><a href="'+link+'">▶ 回放</a></td></tr>';
+}
+
+function stop(){clearInterval(playback);playback=null;$('play').innerText='▶ 播放'}
+function refreshPlot(){
+ const rows=clip.rows,x=i=>92+481*i/(rows.length-1);let svg='';
+ for(const [k,key,label,color] of [[0,'speed','车速 m/s','#63cef9'],[1,'x1','预测 m','#42dac2'],[2,'steer','转向','#ba96fc'],[3,'lateral_right','偏差 m','#ffa968']]){
+  const a=rows.map(r=>r[key]??0),lo=Math.min(...a,0),hi=Math.max(...a,.1),y=v=>k*55+45-(v-lo)/(hi-lo)*36;
+  svg+='<text y="'+(55*k+19)+'" x="0">'+label+'</text><text x="0" y="'+(55*k+37)+'">'+fmt(lo,1)+' ~ '+fmt(hi,1)+'</text><path stroke="#40556a" stroke-dasharray="3 3" d="M92 '+y(0)+' H574"/><polyline fill="none" stroke-width="2" stroke="'+color+'" points="'+a.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>';
+ }
+ $('chart').innerHTML=svg+'<path id="cursor" stroke="#fff" d="M0 0V220"/>';
+}
+function show(at){
+ const key=$('case').value,id=key.slice(-2),mode=key.slice(0,-2),ver=$('version').value;
+ const i=Math.max(0,Math.min(clip.rows.length-1,at)),r=clip.rows[i];
+ $('seek').value=i;$('cursor').setAttribute('transform','translate('+(92+481*i/(clip.rows.length-1))+',0)');
+ $('stamp').innerText=fmt(r.t,1)+' / '+fmt(clip.rows.at(-1).t,1)+' s';
+ const folder=prefix[ver]+mode+'/';
+ $('jump').href=folder+(ver!=='v153'?'?t='+r.t:'')+'#'+id;
+ const cams=data[ver+mode]?.[id]?.cameras||[],cam=cams.findLast(a=>a.frame<=r.frame)||cams[0];
+ for(const v of ['front','chase'])if(cam&&cam.files[v]){let url=folder+id+'/'+cam.files[v];if($(v).getAttribute('src')!==url)$(v).src=url}
+ $('frameinfo').innerText='遥测 '+r.frame+'　观测 '+(r.sensor??'—')+'　影像 '+(cam?.frame??'—')+'　车速 '+fmt(r.speed)+' m/s';
+ $('values').innerHTML=[['1 秒纵向 m',r.x1],['瞄准点横向 m',r.no_forward?null:r.aim_right],['实际偏差 m',r.lateral_right],['航向偏差 °',r.heading_error_right],['切线横向 m',runs[ver]?.[key]?.rows[i]?.tangent_y],['转向',r.steer]].map(([l,v])=>'<small>'+l+'<b>'+fmt(v)+'</b></small>').join('');
+}
+function choose(t){
+ stop();clip=trace[$('version').value][$('case').value];const s=clip.stats;
+ $('seek').max=clip.rows.length-1;refreshPlot();
+ const q=$('version').value==='v153',k=$('case').value;
+ const notes={rolling06:'<b>43.2 秒向右越过边界</b>　41.5 秒车身已偏右 1.49 米，轨迹开始指向右侧。进入导航右转区后出界，未完成转弯。',drive06:'<b>1.1 秒起步，35.5 秒向右越过边界</b>　30 秒后左转不足，最终偏右 2.70 米，尚未到达导航右转区。',drive07:'<b>静止起步并到达</b>　1.1 秒超过 0.45 m/s。停车后距终点 2.71 米，无碰撞。',rolling07:'<b>带初速到达</b>　停车后距终点 3.19 米，无碰撞。'};
+ $('evidence').innerHTML=$('version').value==='v155'?'V1.55 · '+({complete:'到达终点',stalled:'停滞',left_drivable_lane:'驶离车道',collision:'发生碰撞',timeout:'超时'}[s.result]||s.result)+'　·　行驶 '+fmt(s.distance)+' m　·　最大导航进度 '+fmt(s.progress)+' m　·　距终点 '+fmt(s.goal)+' m':$('version').value==='v154'?notes[k]:q&&k==='rolling06'?'<b>0.6 秒接近左转上限</b>　2.3 秒时瞄准点仍在左侧，道路局部方向已转到其右侧。8.6 秒跨出车道。尚未到达 80 米处的导航右转。':q&&k.startsWith('drive')?'<b>140 条预测记录全部低于 0.35 米</b>　跟踪器持续制动。旧开发集 43 个首帧中只有 1 个车速恰好为零。':'低于纵向门槛 '+s.below+' / '+s.predictions+' 条　·　缺少前向点 '+s.no_forward+' 条　·　最大导航进度 '+fmt(s.progress)+' m';
+ const index=clip.rows.findIndex(r=>r.t>=t);show(index<0?clip.rows.length-1:index);
+}
+$('version').onchange=$('case').onchange=()=>{
+ choose(.1);
+ const link=new URL(location.href);
+ link.searchParams.set('case',$('case').value);link.searchParams.set('v',$('version').value);link.searchParams.set('t','0.1');
+ history.replaceState(null,'',link);
+};
+$('seek').oninput=()=>{stop();show(+$('seek').value)};
+$('prev').onclick=()=>{stop();show(+$('seek').value-1)};$('next').onclick=()=>{stop();show(+$('seek').value+1)};
+$('play').onclick=()=>{if(playback)return stop();if(+$('seek').value>=clip.rows.length-1)show(0);$('play').innerText='Ⅱ 暂停';playback=setInterval(()=>{show(+$('seek').value+1);if(+$('seek').value>=clip.rows.length-1)stop()},100)};
+const groups={all:'开发集',start:'开头',road:'道路中段',launch:'上轮起步',recover:'上轮纠偏',long:'新增长序列',offset:'纠偏前 2.4 秒',bend:'新增弯道',late:'弯道后段',ordinary:'普通道路'};
+function metrics(){
+ $('filters').innerHTML=Object.entries(groups).map(([k,n])=>'<button class="mini" data-id="'+k+'" aria-pressed="'+(filter===k)+'">'+n+'</button>').join('');
+ $('evalstate').innerText=(ev?.complete?'已完成':(ev?.clips||0)+' / 43 条开发路径');
+ const h=Object.keys(groups).indexOf(filter)>2;
+ $('subset').innerText=h?'留验路段 · 连续观测 · 三版同帧复核 · 新增弯道后段自第 6 秒起':'旧开发集 · 每段两个独立三帧窗口';
+ const values=(h?ev?.hold:ev)?.[filter];
+ $('metrics').innerHTML=values?Object.entries(values).map(([k,s])=>'<tr><td>'+versions[k]+'</td><td>'+s.n+'</td>'+[s.one,s.lat1,s.right_bias,s.lat1_p95,s.ade,s.fde].map(a=>'<td>'+fmt(a,3)+'</td>').join('')+'<td>'+(s.zero?s.braking+' / '+s.zero:'—')+'</td></tr>').join(''):'<tr><td colspan="9">等待配对评估</td></tr>';
+}
+$('filters').onclick=e=>{if(e.target.dataset.id){filter=e.target.dataset.id;metrics()}};
+const bar=(name,n,d,desc='')=>'<div>'+name+'　<b class="ok">'+n+' / '+d+'</b>　<small>'+desc+'</small></div><div class="bar"><i style="width:'+100*n/d+'%"></i></div>';
+async function extraRuns(){
+ const row=(label,name,base,mode,k,item)=>{
+   let txt='<tr><td>'+label+'</td><td>'+name+'</td>';
+   if(!item)return txt+'<td colspan="6">等待记录</td></tr>';
+   const s=item.summary,rows=item.telemetry,sec=q=>q?fmt(q.sim_time_s,1)+' s':'—';
+   const reason={complete:'到达',left_drivable_lane:'驶离车道',stalled:'停滞',timeout:'超时',collision:'碰撞'};
+   return txt+'<td>'+sec(rows.find(r=>r.prediction))+'</td><td>'+(mode==='rolling'?'3 m/s':sec(rows.find(r=>r.speed_mps>.45)))+'</td><td>'+fmt(s.traveled_m)+' m</td><td>'+fmt(s.goal_distance_m)+' m</td><td class="'+(s.result==='complete'?'ok':'bad')+'">'+(reason[s.result]||s.result)+'</td><td><a href="'+base+'/#'+k+'">播放 ↗</a></td></tr>';
+ };
+ const files=['repeat/v154','repeat/v155','mean/drive','mean/rolling'];
+ const [a,b,c,d,m]=await Promise.all([...files.map(k=>read(k+'/replay.json')),read('mean/eval.json')]);
+ let out='';
+ for(const v of ['v154','v155']){
+  out+=row('07 · 首测',versions[v],prefix[v]+'drive','drive','07',data[v+'drive']?.['07']);
+  out+=row('07 · 复测',versions[v],'repeat/'+v,'drive','07',(v==='v154'?a:b)?.['07']);
+ }
+ for(const id of ['06','07'])for(const mode of modes)out+=row(id+(mode==='drive'?' · 静止':' · 带初速'),'等权平均','mean/'+mode,mode,id,(mode==='drive'?c:d)?.[id]);
+ $('extras').innerHTML=out;
+ if(m?.complete)$('meanoffline').textContent='平均权重 · 三秒平均误差　'+[['开发集',m.all],['普通道路',m.hold.ordinary],['弯道后段',m.hold.late],['起步',m.hold.launch]].map(([k,s])=>k+' '+fmt(s.v155.ade,3)+' m').join('　/　');
+ if(!m?.complete||!a||!b||!c||!d)setTimeout(extraRuns,30000)
+}
+async function update(){
+ const [l,r,w,j,e,d,u,g]=await Promise.all(['laser','rgb','warm','joint','eval','drive/status','rolling/status','gpu'].map(k=>read(k+'.json')));
+ $('samples').innerHTML=[[l,'点云与惯导'],[r,'四相机与点云']].map(([x,n])=>bar(n,x?.records?.length||0,16,(x?.records?.reduce((s,k)=>s+k.n,0)||0)+' 帧 · '+(x?.records?.filter(y=>y.valid).length||0)+' 段有效')).join('');
+ $('warm').innerHTML=bar('混合回放',w?.epoch||0,4,w?'训练损失 '+fmt(w.history.at(-1).train,4):'');
+ $('joint').innerHTML=bar('联合训练',j?.steps?.length||0,j?.bursts||760,j?j.steps.at(-1).device.toUpperCase()+' · 本段损失 '+fmt(j.steps.at(-1).loss,4):'');
+ const recent=j?.steps.slice(-31).filter(s=>s.device===j.device)||[];
+ const pace=recent.length>1?fmt(6*(recent.length-1)/(recent.at(-1).elapsed-recent[0].elapsed),2)+' 帧/秒（最近 '+(recent.length-1)+' 段）':'';
+ const training=j?.steps.length<j?.bursts;
+ const stage={joint:'联合训练',eval:'同帧评测',drive:'闭环驾驶',rgb:'四相机补采'}[g?.stage]||'';
+ const playing=[d,u].find(x=>x?.phase==='driving');
+ const state=d?.phase==='done'&&u?.phase==='done'?'已完成训练、评测与四组闭环':playing?'闭环驾驶中　·　'+playing.route+(playing===d?' 静止起步':' 带初速'):e?.complete?'同帧评测已完成':e?'同帧评测进行中':g?.state==='failed'?stage+'任务中断':training?(j.device==='cuda'?'RTX 5090 联合训练中':'CPU 联合训练中')+'　'+pace:g?.state==='waiting'?(stage==='联合训练'&&j?'已完成联合训练，等待评测':stage+'等待 GPU'):g?.state==='running'?stage+'进行中':w?'混合回放　·　'+w.frames.toLocaleString('en-US')+' 帧':'训练前检查与特征提取';
+ $('state').innerText=state+(j?.losses.length?'　·　联合训练轮均损失 '+j.losses.map(v=>fmt(v,4)).join(' → '):'')+(j?.peak_mb?'　·　训练显存峰值 '+fmt(j.peak_mb/1024,1)+' GiB':'');
+ ev=e;metrics();
+ const statuses=[d,u];
+ for(let i=0;i<2;i++)if(['done','driving','partial','interrupted'].includes(statuses[i]?.phase)&&Object.keys(data['v155'+modes[i]]||{}).length<2)data['v155'+modes[i]]=await read(modes[i]+'/replay.json');
+ const done=modes.reduce((n,m)=>n+Object.keys(data['v155'+m]||{}).length,0);
+ $('progress').innerText='V1.55 已记录 '+done+' / 4';
+ $('runsbody').innerHTML=['06','07'].map(id=>modes.map(m=>Object.keys(versions).map(v=>trial(data[v+m],id,m,v)).join('')).join('')).join('');
+ if(done===4&&!ready){
+   const next=await read('comparison.json');
+   if(next?.v155){trace=next;ready=true;$('version').lastElementChild.disabled=false;$('compare').hidden=false}
+ }
+ if(!runs.v155 && ready)runs.v155=await read('new-diagnosis.json');
+ curve();
+ if(!ready||!ev?.complete||!runs.v155)setTimeout(update,12000)
+}
+function curve(){
+ let html='',links='';
+ for(const key of ['drive06','rolling06']) for(const ver of ['v154','v155']){
+  const stat=runs[ver]?.[key]?.stats;
+  if(!stat?.last2?.n)continue;
+  const name=key==='drive06'?'静止':'带初速',d=stat.last2;
+  const secs=x=>x==null?'—':fmt(x,1)+' s';
+  const left=stat.side==="left",first=Math.min(stat.first_right_1m??Infinity,stat.first_left_1m??Infinity);
+  html+='<tr><td>'+name+'</td><td>'+versions[ver]+'</td><td>'+(isFinite(first)?(first===stat.first_right_1m?"右 ":"左 ")+secs(first):"—")+'</td><td>'+(stat.crossing?(left?"左 ":"右 ")+secs(stat.crossing):"—")+'</td><td>'+d.outward+' / '+d.n+'</td><td>'+d.right+' / '+d.n+'</td><td>'+fmt(d.mean_heading,1)+'°</td><td>'+d.clipping+'</td></tr>';
+  const t=stat.crossing?Math.max(0,stat.crossing-3):Math.max(0,runs[ver][key].rows.at(-1).t-5);
+  links+='<a href="?v='+ver+'&case='+key+'&t='+t+'#frame">▶ '+versions[ver]+' '+name+' '+fmt(t,1)+' s</a>';
+ }
+ $('curvebody').innerHTML=html;$('events').innerHTML=links;
+}
+(async()=>{
+ await Promise.all(['v153','v154'].flatMap(v=>modes.map(async m=>data[v+m]=await read(prefix[v]+m+'/replay.json'))));
+ trace=await read('baseline.json');runs.v154=await read('diagnosis.json');
+ await update();extraRuns();
+ const params=new URLSearchParams(location.search);
+ const ver=params.get('v')||(ready?'v155':'v154'),key=params.get('case')||'rolling06';
+ if(trace[ver]?.[key]?.rows){$('version').value=ver;$('case').value=key;let t=params.has('t')?Number(params.get('t')):ver==='v154'?41.5:ver==='v153'?2.3:Math.max(0,(runs.v155?.[key]?.stats.crossing??trace[ver][key].rows.at(-1).t)-3);choose(t)}
+ else choose(41.5);
+ addEventListener('hashchange',()=>{
+   if(location.hash!=='#frame')return;
+   const args=new URLSearchParams(location.search),v=args.get('v'),k=args.get('case');
+   if(trace[v]?.[k]?.rows && args.has('t') && (v!==$('version').value || k!==$('case').value)){
+    $('version').value=v;$('case').value=k;choose(+args.get('t'));
+   }
+ });
+ const held=await read('held.json');
+ if(held && Object.keys(held).length){
+  const hc=$('hcase'),slider=$('hseek'),labels={left:'左弯',right:'右弯',ordinary:'普通道路'};
+  let timer,token=0;
+  for(const [key,item] of Object.entries(held))hc.add(new Option(labels[item.kind]+' · '+key.split('-')[1],key));
+  const request=params.get('corridor');if(held[request])hc.value=request;
+  const colors={y:'#44e3b6',v153:'#b59cfb',v154:'#ffb756',v155:'#4acfff'};
+  function pauseHeld(){clearInterval(timer);timer=undefined;$('hplay').innerText='▶ 播放'}
+  function drawHeld(i){
+   const c=held[hc.value],index=Math.max(0,Math.min(c.frames.length-1,Math.round(i)||0)),r=c.frames[index];
+   slider.value=index;
+   const gen=++token,im=new Image();
+   im.onload=()=>{
+    if(gen!==token)return;
+    $('hpic').src=im.src;$('hstamp').innerText=fmt(r.at,1)+' s · '+(index+1)+' / '+c.frames.length;
+    $('hsummary').innerText='相机帧 '+r.frame+'　·　'+fmt(r.speed)+' m/s　·　绿色为示范';
+    let svg='<rect width="440" height="420" rx="9" fill="#081622"/>',rows='';
+    const bound=Math.max(10,...Object.values(r.paths).flat().map(p=>Math.max(p[0],Math.abs(p[1])*2)));
+    const scale=355/Math.ceil(bound);
+    const point=([x,y])=>[220-scale*y,386-scale*x];
+    for(let k=-Math.floor(220/scale);k<=Math.floor(220/scale);k++)svg+='<path d="M'+(220+k*scale)+' 12v385" stroke="'+(k?'#1b2e40':'#4e6982')+'"/>';
+    for(let k=0;k<=Math.ceil(bound);k++)svg+='<path d="M8 '+(386-scale*k)+'H432" stroke="#1b2e40"/><text x="16" y="'+(382-scale*k)+'" fill="#9eb9cc" font-size="10">'+k+'m</text>';
+    for(const [key,color] of Object.entries(colors)){
+     const path=r.paths[key],xy=path.map(point);
+     svg+='<polyline points="220,386 '+xy.join(' ')+'" stroke="'+color+'" stroke-width="'+(key==='y'?5:2.6)+'" opacity=".90" fill="none" '+(key==='v153'?'stroke-dasharray="5 3"':'')+'/>';
+     for(const [x,y] of xy)svg+='<circle cx="'+x+'" cy="'+y+'" r="3" fill="'+color+'"/>';
+     if(key==='y')continue;
+     const err=path.map(([x,y],k)=>Math.hypot(x-r.paths.y[k][0],y-r.paths.y[k][1]));
+     rows+='<tr><td style="color:'+color+'">'+versions[key]+'</td>'+[r.paths.y[1][1]-path[1][1],err.reduce((a,b)=>a+b,0)/err.length,err.at(-1)].map(z=>'<td>'+fmt(z,3)+' m</td>').join('')+'</tr>';
+    }
+    $('hsteps').innerHTML=rows;$('hplot').innerHTML=svg+'<text x="220" y="409" fill="#b0cbdc" font-size="12" text-anchor="middle">自车原点 · 向上为前</text>';
+   };
+   im.src='held/'+hc.value+'/'+index+'.jpg';
+  }
+  hc.onchange=()=>{pauseHeld();drawHeld(0)};slider.oninput=()=>drawHeld(+slider.value);
+  $('hprev').onclick=()=>drawHeld(+slider.value-1);$('hnext').onclick=()=>drawHeld(+slider.value+1);
+  $('hstart').onclick=hc.onchange;$('hlate').onclick=()=>{pauseHeld();drawHeld(60)};
+  $('hplay').onclick=()=>{if(timer)return pauseHeld();stop();if(+slider.value===125)drawHeld(0);$('hplay').innerText='Ⅱ 暂停';timer=setInterval(()=>{drawHeld(+slider.value+1);if(+slider.value===125)pauseHeld()},100)};
+  $('held').hidden=false;drawHeld(params.has('i')?+params.get('i'):60);
+ }
+ if(location.hash&&$(location.hash.slice(1)))$(location.hash.slice(1)).scrollIntoView()
+})();
+</script></html>

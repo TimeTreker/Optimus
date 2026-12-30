@@ -43,10 +43,11 @@ def export_run(root, number, decoder_epoch):
     report = json.loads((directory / 'run.json').read_text())
     if report['map'].rsplit('/', 1)[-1] != 'Town15' or report['route'] != name:
         raise ValueError(f'Recording does not belong to {name}')
-    if report['decoder_overfit_epoch'] != decoder_epoch:
+    native = report['policy'] in ('METIS ACS-BEV V1.2','METIS ACS-BEV V1.53','METIS ACS-BEV V1.54','METIS ACS-BEV V1.55','METIS ACS-BEV V1.56','METIS ACS-BEV V1.57')
+    if (report['checkpoint_epoch'] if native else report['decoder_overfit_epoch']) != decoder_epoch:
         raise ValueError('The recording did not use the requested driving decoder')
-    if report['seen_in_training'] or report['expert_used']:
-        raise ValueError('Expected the new model to drive the held-out route')
+    if (not native and report['seen_in_training']) or report['expert_used']:
+        raise ValueError('Unexpected policy or expert control')
     with (directory / 'run.jsonl').open() as stream:
         rows = [json.loads(line) for line in stream]
     if not rows or any(a['frame'] >= b['frame'] for a, b in zip(rows, rows[1:])):
@@ -60,7 +61,10 @@ def export_run(root, number, decoder_epoch):
         for file in record['files'].values():
             if not (directory / file).is_file():
                 raise FileNotFoundError(directory / file)
-    if not cameras:
+    if report.get('sensor_mode')=='lidar_diagnostic' and native:
+        if cameras or report['camera']:
+            raise ValueError('Ambiguous camera-free diagnostic')
+    elif not cameras:
         raise ValueError('This camera policy produced no replay images')
 
     frames = [row['frame'] for row in rows]

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="880" viewBox="0 0 1460 880" role="img" aria-labelledby="title">
+<title id="title">Optimus 与 METIS V1.53 导航路线和驾驶闭环</title>
+<defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path fill="#66dfc8" d="M0 0L10 5L0 10Z"/></marker></defs>
+<rect width="1460" height="880" fill="#09141e" rx="22"/>
+<style>text{font-family:"Noto Sans CJK SC","Microsoft YaHei",sans-serif;fill:#e1ebf4;font-size:20px}.note{fill:#9db3c8;font-size:16px}.eyebrow{fill:#58e3ca;font-size:17px;font-weight:bold;letter-spacing:2px}.arrow{fill:none;stroke:#66dfc8;stroke-width:2.4;marker-end:url(#m);stroke-linejoin:round}</style>
+<text x="48" y="46" class="eyebrow">OPTIMUS    /    METIS V1.53    /    TOWN15</text>
+<text x="46" y="94" style="font-size:34px;font-weight:bold">全程路线与车体局部驾驶</text>
+<text class="note" x="1412" y="87" text-anchor="end">道路级导航先验　·　相机与点云提供实测证据</text>
+<rect x="410" y="336" width="780" height="408" rx="22" fill="#0d2029" stroke="#48dcc2" stroke-width="2" stroke-dasharray="9 7"/>
+<text x="438" y="371" class="eyebrow">METIS　/　端到端模型</text><g transform="translate(46,138)"><rect width="274" height="111" rx="13" stroke="#324b63" fill="#122436"/><text x="20" y="34" style="font-weight:bold">任务与 SD Map</text><text x="20" y="64" class="note">目的地、途经点</text><text x="20" y="89" class="note">有向道路网络</text></g>
+<g transform="translate(375,138)"><rect width="296" height="111" rx="13" stroke="#324b63" fill="#122436"/><text x="20" y="34" style="font-weight:bold">Routing Service</text><text x="20" y="64" class="note">全程有序道路折线、转向区间</text><text x="20" y="89" class="note">路线长度与目的地</text></g>
+<g transform="translate(731,138)"><rect width="320" height="111" rx="13" stroke="#2c9c90" fill="#103934"/><text x="20" y="34" style="font-weight:bold">路线进度与坐标转换</text><text x="20" y="64" class="note">沿路匹配当前位置与朝向</text><text x="20" y="89" class="note">前方 60 m、后方 4 m</text></g>
+<g transform="translate(1110,138)"><rect width="300" height="111" rx="13" stroke="#324b63" fill="#122436"/><text x="20" y="34" style="font-weight:bold">定位与车辆运动</text><text x="20" y="64" class="note">当前 GNSS、航向</text><text x="20" y="89" class="note">车速、角速度、加速度</text></g>
+<g transform="translate(46,394)"><rect width="292" height="108" rx="13" stroke="#324b63" fill="#122436"/><text x="20" y="34" style="font-weight:bold">四相机与 LiDAR</text><text x="20" y="64" class="note">当前已送达的传感器包</text><text x="20" y="89" class="note">相机标定、点云几何</text></g>
+<g transform="translate(46,570)"><rect width="292" height="104" rx="13" stroke="#324b63" fill="#122436"/><text x="20" y="34" style="font-weight:bold">车辆运动与里程计</text><text x="20" y="64" class="note">自车局部运动</text><text x="20" y="89" class="note">按采集时刻对齐</text></g>
+<g transform="translate(438,400)"><rect width="322" height="108" rx="13" stroke="#324b63" fill="#122436"/><text x="20" y="34" style="font-weight:bold">MetisBEV 与历史记忆</text><text x="20" y="64" class="note">图像、点云与里程计</text><text x="20" y="89" class="note">只写入已发布的传感器特征</text></g>
+<g transform="translate(824,400)"><rect width="334" height="108" rx="13" stroke="#2c9c90" fill="#103934"/><text x="20" y="34" style="font-weight:bold">局部道路意图 · 33 × 9</text><text x="20" y="64" class="note">相对路形与切向 · 无指定车道</text><text x="20" y="89" class="note">仅窗口内转向、停车终点与有效位</text></g>
+<g transform="translate(504,569)"><rect width="598" height="112" rx="13" stroke="#2c9c90" fill="#103934"/><text x="20" y="34" style="font-weight:bold">共享特征融合</text><text x="20" y="64" class="note">BEV 空间特征、运动量和路线令牌共同参与注意力计算</text><text x="20" y="89" class="note">导航可指导驾驶，不能增加实测可见度或改写地图记忆</text></g>
+<g transform="translate(1232,408)"><rect width="180" height="98" rx="13" stroke="#324b63" fill="#122436"/><text x="20" y="34" style="font-weight:bold">感知读出</text><text x="20" y="64" class="note">实测掩码保留</text></g>
+<g transform="translate(1232,570)"><rect width="180" height="112" rx="13" stroke="#324b63" fill="#122436"/><text x="20" y="34" style="font-weight:bold">驾驶轨迹</text><text x="20" y="64" class="note">每 0.5 秒一点</text><text x="20" y="89" class="note">预测未来 3 秒</text></g>
+<g transform="translate(976,777)"><rect width="436" height="82" rx="13" stroke="#b58b53" fill="#302a24"/><text x="20" y="34" style="font-weight:bold">Optimus 跟踪与保护</text><text x="20" y="64" class="note">转向、油门、制动与独立 LiDAR 保护</text></g>
+<g transform="translate(46,777)"><rect width="496" height="82" rx="13" stroke="#b58b53" fill="#302a24"/><text x="20" y="34" style="font-weight:bold">CARLA Town15 闭环</text><text x="20" y="64" class="note">物理推进后，下一帧传感器与车速回到模型</text></g><path class="arrow" d="M320 193H375"/>
+<path class="arrow" d="M671 193H731"/>
+<path class="arrow" d="M1110 193H1051"/>
+<path class="arrow" d="M891 249V400"/>
+<path class="arrow" d="M338 450H438"/>
+<path class="arrow" d="M338 625H504"/>
+<path class="arrow" d="M368 625V486H438"/>
+<path class="arrow" d="M599 508V569"/>
+<path class="arrow" d="M990 508V569"/>
+<path class="arrow" d="M1102 624H1232"/>
+<path class="arrow" d="M1134 624V532H1208V461H1232"/>
+<path class="arrow" d="M1322 682V777"/>
+<path class="arrow" d="M976 815H542"/>
+<path class="arrow" d="M190 777V674"/>
+<path class="arrow" d="M76 777H21V455H46"/><text x="441" y="717" class="note">未输入全球坐标、场景编号、未来车姿或专家轨迹。定位与路由服务独立运行。</text>
+<text x="45" y="304" class="note">路线以道路投影点为原点，沿自车前、左轴表达。</text></svg>

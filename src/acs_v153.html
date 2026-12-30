@@ -1,0 +1,117 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>METIS · Town15 道路导航实验</title>
+<style>
+*{box-sizing:border-box}body{background:#091019;color:#e3edf8;font:15px/1.6 system-ui,sans-serif;margin:0;font-variant-numeric:tabular-nums}a{color:#5ae3cb;text-decoration:none}a:hover{text-decoration:underline}header{background:#0f1a28;border-bottom:1px solid #263749;padding:15px 5%;display:flex;gap:25px;align-items:center;flex-wrap:wrap}header strong{letter-spacing:3px}header span{margin-left:auto;color:#a7bed1;font-size:13px}main{width:92%;max-width:1330px;margin:25px auto 60px}h1{font-size:clamp(21px,3vw,31px);margin:5px 0}h2{font-size:19px;margin:0 0 9px}p{color:#a6bacd;margin:8px 0}article{padding:18px;background:#101c2b;border:1px solid #263a50;border-radius:12px;min-width:0}.row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}.big{font-size:30px;line-height:1.25;font-weight:600;color:#75e1d0}small{color:#9fb9d2;font-size:13px}.cap{font-size:12px;color:#61d1f4;letter-spacing:2px;font-weight:bold}.bar{height:5px;margin:15px 0;border-radius:5px;overflow:hidden;background:#21394a}.bar i{display:block;height:100%;background:#41d7bd}.spark{width:100%;height:64px;display:block;margin-top:12px}.scroller{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;white-space:nowrap}th,td{padding:11px;border-bottom:1px solid #23364d}th{color:#a5bace;font-weight:500;background:#132236}th:first-child,td:first-child{text-align:left}tr:last-child td{border:0}section{margin-top:18px}.ok{color:#61dac5}.bad{color:#ffb294}summary{cursor:pointer;color:#71d9fa}img{max-width:100%}button{font:inherit;color:#cce0ef;border:1px solid #2b465c;background:#142839;border-radius:6px;padding:4px 15px;cursor:pointer}button[aria-pressed=true]{background:#23544f;color:#70f1dc}#filters{display:flex;gap:7px;margin:10px 0}#stamp{font-weight:400}
+@media(max-width:740px){.row{grid-template-columns:1fr}header{gap:12px}article{padding:13px}main{width:95%}th,td{padding:9px 6px}}
+</style>
+<header><strong>METIS</strong><a href="#training">联合训练</a><a href="#packet">路线输入</a><a href="#runs">闭环回放</a><a href="#review">开发集</a><a href="architecture.svg">架构图 ↗</a><span id="stamp">正在读取记录</span></header>
+<main id="frame"><div class="cap">TOWN15　 /　 V1.53　 /　 ROUTING</div>
+<h1>局部道路意图与闭环驾驶</h1>
+<p>Routing 持有全程，METIS 每次读取后方 4 m 至前方 60 m 的道路走向。车道选择由模型结合实测环境判断。</p>
+<div id="training" class="row"><article id="warm"></article><article id="joint"></article></div>
+<section><article id="runs"><h2>静止起步与带初速试跑</h2>
+<p id="state"></p><p id="resource"></p><div class="scroller"><table><thead><tr><th>场景</th><th>模型</th><th>起步 / 初速</th><th>行驶</th><th>转向区</th><th>距终点</th><th>碰撞</th><th>结果</th><th>录像</th></tr></thead><tbody id="runsbody"></tbody></table></div>
+<p>06 右转区从沿路 80.2 m 开始，07 没有指定转向。进入或通过转向区按导航进度统计，需结合录像核对实际转向。带初速每次只赋速一次。V1.2 使用第 4 轮的存档试跑。</p></article></section>
+<section id="packet"><article>
+<div style="display:flex;justify-content:space-between;gap:14px;align-items:baseline;flex-wrap:wrap">
+<h2>Routing 全程与模型的局部输入</h2><div><button class="mission" data-number="06">路线 06</button> <button class="mission" data-number="07">路线 07</button></div></div>
+<p>道路几何演示，滑块模拟沿路移动，朝向取道路切向。这里没有使用实车轨迹或闭环成绩。</p>
+<div class="row" style="margin:8px 0">
+<div><span class="cap">ROUTING　/　全程与当前窗口</span><svg id="trip" viewBox="0 0 500 244" style="width:100%;display:block" role="img" aria-label="完整导航路线"></svg></div>
+<div><span class="cap">METIS　/　前方朝上　·　左侧为正</span><svg id="slice" viewBox="0 0 500 244" style="width:100%;display:block" role="img" aria-label="道路意图序列"></svg></div>
+</div>
+<div style="display:flex;gap:14px;align-items:center"><label for="at">沿路位置</label><input id="at" style="flex:1;accent-color:#44dec2;min-width:90px" type="range" min="0" value="0" step="1"><output id="mp"></output></div>
+<p id="cue"></p>
+<small><span style="color:#839dbb">● 全程参考</span>　<span style="color:#54e0c1">● 局部路段</span>　<span style="color:#bf94ff">● 转向区</span>　<span style="color:#ffc474">● 停车终点</span>　白色为当前投影点。下方 33 个位置中，灰色空位被屏蔽。</small>
+<details><summary>展开当前 33 × 9 输入张量</summary>
+<p>行号从 0 开始，第 2 行为当前投影点。纵、横位移和沿路距离除以 40 米，其余值没有量纲。</p>
+<div class="scroller" style="max-height:300px"><table><thead><tr><th>行号</th><th>前向</th><th>左向</th><th>切向 x</th><th>切向 y</th><th>弧长</th><th>左转</th><th>右转</th><th>停车</th><th>有效</th></tr></thead><tbody id="tokens"></tbody></table></div></details>
+</article></section>
+<section id="laser" hidden><article><h2>无相机诊断 · 独立对照</h2>
+<p>CARLA 在 CPU 上运行，模型接收真实仿真点云、车辆运动和导航。相机缺席，相应观测不写入记忆。回放展示路线、预测和车辆轨迹，不含视频。请在这个表内比较两版。</p>
+<div class="scroller"><table><thead><tr><th>场景</th><th>模型</th><th>起步 / 初速</th><th>行驶</th><th>转向区</th><th>距终点</th><th>碰撞</th><th>结果</th><th>轨迹</th></tr></thead><tbody id="laserbody"></tbody></table></div></article></section>
+<section id="review"><article><h2>独立开发路径 · 同帧比较</h2><p id="evalstate"></p><div id="filters"><button data-id="all">全部</button><button data-id="start">起步窗口</button><button data-id="road">路中窗口</button></div><div class="scroller"><table><thead><tr><th>模型</th><th>帧数</th><th>1 秒误差</th><th>3 秒平均误差</th><th>3 秒终点误差</th><th>低速 1 秒误差</th></tr></thead><tbody id="metrics"></tbody></table></div><p>每段选两个独立的 3 帧窗口。单次试跑和短窗口结果仅用于诊断，不代表整条路或实际道路驾驶能力。</p><p id="effect"></p></article></section>
+<section><article><details><summary>路线张量、模型架构与训练方法</summary><p>33 × 9，沿路间隔 2 m。每个位置包含相对前向和左向位移、单位切向两个分量、相对弧长、左转、右转、停车终点和有效位。位移及弧长除以 40，掩码屏蔽无效位置。原点在道路投影处，无指定车道。</p>
+<p>用 V1.2 第 4 轮初始化，预热时读取第 2 轮缓存。联合微调时重新编码四路图像和 LiDAR，优化驾驶轨迹、深度及可靠度。两个阶段损失口径不同。V1.52 遮挡风险头独立运行，未接管控制。</p>
+<img alt="Optimus 与 METIS 局部道路意图架构" src="architecture.svg"></details></article></section>
+</main><script>
+const $=id=>document.getElementById(id);
+const fmt=(v,n=3)=>v==null?'—':v.toFixed(n);
+const get=async path=>{try{const r=await fetch(path,{cache:'no-store'});return r.ok?await r.json():null}catch{return null}};
+const statusLabel={waiting:'等待仿真资源',starting:'正在启动',driving:'闭环运行中',done:'已结束',interrupted:'已中断',partial:'部分完成',packaging:'正在整理录像'};
+function progress(id,title,steps,total,text,loss){
+ const mx=Math.max(...loss,1e-6),mn=Math.min(...loss,0);
+ const pts=loss.map((v,i)=>[2+i*596/Math.max(1,loss.length-1),61-(v-mn)/(mx-mn)*56].join(',')).join(' ');
+ $(id).innerHTML='<h2>'+title+'</h2><div class="big">'+steps+' <small>/ '+total+'</small></div><div class="bar"><i style="width:'+100*steps/total+'%"></i></div><small>'+text+'</small><svg class="spark" viewBox="0 0 600 64" preserveAspectRatio="none"><polyline points="'+pts+'" stroke="#54cdfa" fill="none" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>';
+}
+function trial(suite,id,mode,old,laser=false){
+ const item=suite?.[id], s=item?.summary, fixed=mode==='drive', title=id+' · '+(fixed?'静止':'带初速');
+ let html='<td>'+title+'</td><td>'+(old?'V1.2':'V1.53')+'</td>';
+ if(!item)return '<tr>'+html+'<td colspan="7">等待完整记录</td></tr>';
+ const rows=item.telemetry, k=rows.find(r=>r.speed_mps>.45), turn=s.navigation_map?.turns?.[0], dist=Math.max(0,...rows.map(r=>r.command?.sd_progress_m||0));
+ const reach=!turn?'无指定转向':dist<turn.start_m?'未进入':dist<turn.end_m?'进入':'通过';
+ const label={stalled:'停滞',complete:'到达',timeout:'超时',collision:'碰撞',left_drivable_lane:'驶离车道'};
+ const link=(laser?(old?'laser/v12/':'laser/v153/'):(old?'baseline/':''))+mode+'/#'+id;
+ return '<tr>'+html+'<td>'+(fixed?(k?fmt(k.sim_time_s,1)+' s':'未起步'):'3 m/s')+'</td><td>'+fmt(s.traveled_m,2)+' m</td><td>'+reach+'</td><td>'+fmt(s.goal_distance_m,2)+' m</td><td>'+s.collisions.length+'</td><td class="'+(s.result==='complete'?'ok':'bad')+'">'+(label[s.result]||s.result)+'</td><td><a href="'+link+'">▶ 回放</a></td></tr>';
+}
+let filter='all',ev=null,pre=null;
+function metrics(){
+ for(const b of document.querySelectorAll('#filters button'))b.setAttribute('aria-pressed',b.dataset.id===filter);
+ $('evalstate').textContent=(ev?.all?.v153?'已比较 ':'基线已评估 ')+(ev?.clips||0)+' / 43 条开发路径 · 误差均以米计，越小越好';
+ $('metrics').innerHTML=['v12','warm','v153'].map(k=>{const d=k==='warm'?pre?.[filter]?.v153:ev?.[filter]?.[k];return '<tr><td>'+(k==='v12'?'V1.2':k==='warm'?'V1.53 · 预热':'V1.53 · 联合')+'</td><td>'+(d?.n||'—')+'</td>'+['one','ade','fde','low_error'].map(t=>'<td>'+fmt(d?.[t])+'</td>').join('')+'</tr>'}).join('');
+}
+for(const b of document.querySelectorAll('#filters button'))b.onclick=()=>{filter=b.dataset.id;metrics()};
+let dataset,number='06';
+function renderRoute(){
+ const journey=dataset[number], f=journey.steps[+$('at').value], rows=f.road.filter(r=>r[8]);
+ const color=r=>!r[8]?'#34475e':r[7]?'#ffc474':r[5]||r[6]?'#bf94ff':'#54e0c1';
+ const mark=(x,y,c,r=3.8)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';
+ const path=(p,c)=>'<polyline points="'+p.map(pair=>pair.join(',')).join(' ')+'" stroke="'+c+'" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+ const grid=Array.from({length:11},(_,i)=>'<path d="M'+i*50+' 0v241 M0 '+i*25+'h500" stroke="#203449" stroke-width=".8"/>').join('');
+ const xx=journey.line.map(p=>p[0]),yy=journey.line.map(p=>p[1]),minx=Math.min(...xx),miny=Math.min(...yy);
+ const dx=Math.max(...xx)-minx,dy=Math.max(...yy)-miny,k=Math.min(450/Math.max(dx,1),204/Math.max(dy,1));
+ const project=([x,y])=>[250+(x-minx-dx/2)*k,122-(y-miny-dy/2)*k];
+ const s=Math.sin(f.bearing),c=Math.cos(f.bearing);
+ const world=([x,y])=>project([f.xy[0]+40*(x*s-y*c),f.xy[1]+40*(x*c+y*s)]);
+ const local=([x,y])=>[250-124*y,202-124*x];
+ $('trip').innerHTML=grid+path(journey.line.map(project),'#587a9f')+path(rows.map(world),'#54e0c1')+rows.map(r=>mark(...world(r),color(r),2.7)).join('')+mark(...project(f.xy),'#fff',5.4);
+ $('slice').innerHTML=grid+path(rows.map(local),'#54e0c1')+rows.map(r=>mark(...local(r),color(r),3)).join('')+mark(250,202,'white',4.7)+f.road.map((r,i)=>mark(10+15*i,233,color(r),4.5)).join('');
+ $('mp').textContent=fmt(f.s,1)+' / '+fmt(journey.steps.at(-1).s,1)+' m';
+ const next=rows.find(r=>r[4]>=0&&(r[5]||r[6]||r[7]));
+ $('cue').textContent=rows.length+' / 33 个有效位置　·　'+(next?(next[7]?'停车终点':next[5]?'左转区':'右转区')+'　沿路 '+fmt(next[4]*40,1)+' m':'当前窗口没有转向和停车标记');
+ $('tokens').innerHTML=f.road.map((r,i)=>'<tr style="color:'+(r[8]?'#daeff9':'#74869d')+'"><td>'+i+'</td>'+r.map((v,j)=>'<td>'+(j<5?fmt(v,4):v)+'</td>').join('')+'</tr>').join('');
+}
+function choose(n){
+ number=n;
+ $('at').max=dataset[n].steps.length-1;$('at').value=0;
+ for(const b of document.querySelectorAll('.mission'))b.setAttribute('aria-pressed',b.dataset.number===n);
+ renderRoute();
+}
+get('routing.json').then(d=>{
+ if(!d){$('packet').hidden=true;return}
+ dataset=d;choose(number);
+ $('at').oninput=renderRoute;
+ for(const b of document.querySelectorAll('.mission'))b.onclick=()=>choose(b.dataset.number);
+});
+const base=Promise.all(['drive','rolling'].map(m=>get('baseline/'+m+'/replay.json')));
+async function refresh(){
+ const [w,j,e,d,r]=await Promise.all(['warm','joint','eval','drive/status','rolling/status'].map(s=>get(s+'.json')));
+ const x=w?.history||[],y=j?.steps||[];
+ progress('warm','01　道路融合与轨迹预训练 · 轮',x.length,8,'7,073 帧中 6,847 帧有有效监督　·　训练损失 '+fmt(x.at(-1)?.loss,4),x.map(i=>i.loss));
+ progress('joint','02　原始传感器联合微调 · 帧',y.length*3,252,(j?.device?.toUpperCase()||'待启动')+'　·　28 段　·　已完成窗口平均损失 '+fmt(y.length?y.reduce((s,i)=>s+i.loss,0)/y.length:null,4),y.map(i=>i.loss));
+ const src=await base;
+ const states=[d,r],sim=await Promise.all(['drive','rolling'].map((m,i)=>['done','partial','interrupted','driving'].includes(states[i]?.phase)?get(m+'/replay.json'):null));
+ $('state').textContent=states.map((x,i)=>(i?'带初速':'静止')+' · '+(statusLabel[x?.phase]||'等待开始')+(x?.route?' '+x.route:'')).join('　 /　 ');
+ $('runsbody').innerHTML=['06','07'].map(id=>['drive','rolling'].map((m,i)=>trial(src[i],id,m,true)+trial(sim[i],id,m,false)).join('')).join('');
+ const gpu=await get('gpu.json');
+ if(gpu)$('resource').textContent=({waiting:'其他任务正在使用 GPU，四相机试跑排队中',ready:'已获得独占计算资源，正在进行仿真',done:'四相机试跑结束，已释放仿真资源',failed:'仿真未完成，详见测试记录'})[gpu.state]+' · '+new Date(gpu.checked*1000).toLocaleString('zh-CN');
+ const extra=await Promise.all(['v12/drive','v12/rolling','v153/drive','v153/rolling'].map(k=>get('laser/'+k+'/replay.json')));
+ $('laser').hidden=!extra.some(Boolean);
+ $('laserbody').innerHTML=['06','07'].map(id=>['drive','rolling'].map((m,i)=>trial(extra[i],id,m,true,true)+trial(extra[i+2],id,m,false,true)).join('')).join('');
+ pre=await get('warmdev.json');ev=e||(pre?{...pre,...Object.fromEntries(['all','start','road'].map(k=>[k,{v12:pre[k].v12}]))}:await get('baseline.json'));metrics();
+ const eff=await get('sensitivity.json');
+ if(eff&&$('effect'))$('effect').textContent='同权重对照 · 只把局部路形改为直行并移除转向提示，保留停车终点与有效位。平均轨迹误差 '+fmt(eff.all.local.ade)+' → '+fmt(eff.all.straight.ade)+' m。'+(eff.turn?'有转向提示的 '+eff.turn.local.n+' 帧中，平均轨迹误差 '+fmt(eff.turn.local.ade)+' → '+fmt(eff.turn.straight.ade)+' m。':'');$('stamp').textContent='本机记录 · '+new Date().toLocaleTimeString('zh-CN');
+ setTimeout(refresh,12000);
+}
+refresh();
+</script></html>

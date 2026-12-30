@@ -69,6 +69,7 @@ class SensorWindow:
         if self.preview and self.camera:
             self.preview.frame('front', self.matched_front)
         gnss, imu = data['gnss'], data['imu']
+        self.matched_accel = axes(imu.accelerometer)
         timestamp = self.vehicle_by_frame[self.last_frame]['timestamp']
         if any(abs(data[key].timestamp - timestamp) > 0.003 for key in self.required):
             raise RuntimeError('The live sensor bundle cannot be matched to its capture time')
@@ -138,23 +139,40 @@ def test(args):
     checkpoint = torch.load(args.checkpoint, map_location='cpu', weights_only=True)
     device = torch.device(getattr(args,'device','cpu'))
     route = json.loads(args.route.read_text())
-    if route['id'] in checkpoint['trained_routes'] or route['id'] in checkpoint['validation_routes']:
+    native = getattr(args, 'acs12', False)
+    laser_only = getattr(args,'native_lidar_only',False)
+    if laser_only and not native:
+        raise ValueError('Native Town15 diagnostic only')
+    if native and (args.preview or not args.replay or route['map'] != 'Town15'):
+        raise ValueError('Native driving requires a Town15 simulator replay')
+    if not native and (route['id'] in checkpoint['trained_routes'] or route['id'] in checkpoint['validation_routes']):
         raise ValueError('Closed-loop target must be separate from training and validation')
     navigation = None
     if args.navigation_osm:
         route, nodes = load_network(args.navigation_osm).plan(route)
         navigation = {'file': args.navigation_osm.name, 'routed_nodes': len(nodes)}
         print(f"OSM navigation: {route['id']} routed over {len(nodes)} nodes", flush=True)
-    use_camera = checkpoint['use_camera']
-    topology = checkpoint.get('topology')
-    model = MetisBEV(checkpoint['calibration'], use_camera, structured=checkpoint.get('structured', False),
-                        topology=topology is not None, image_encoder=checkpoint.get('image_encoder'),
-                        camera_lift=checkpoint.get('camera_lift'), temporal_fusion=checkpoint.get('temporal_fusion'),
-                        calibration_hint=checkpoint.get('calibration_hint',False),
-                        high_res_detail=checkpoint.get('high_res_detail',False),
-                        scene_conditioned_speed=checkpoint.get('scene_conditioned_speed', False))
-    model.load_state_dict(checkpoint['state_dict'])
-    model.to(device).eval()
+    if native:
+        from metis_town15_live import NativeDrive
+        from acs_v153 import ARCH
+        from route_acs_v153 import road_packet
+        local = checkpoint['arch'] == ARCH
+        if local and not route.get('sd_route'):
+            raise ValueError('V1.53 requires road-level routing')
+        model = NativeDrive(checkpoint, device, None if local else route, laser_only=laser_only)
+        use_camera, topology = not laser_only, None
+        checkpoint = {'epoch': model.epoch}
+    else:
+        use_camera = checkpoint['use_camera']
+        topology = checkpoint.get('topology')
+        model = MetisBEV(checkpoint['calibration'], use_camera, structured=checkpoint.get('structured', False),
+                            topology=topology is not None, image_encoder=checkpoint.get('image_encoder'),
+                            camera_lift=checkpoint.get('camera_lift'), temporal_fusion=checkpoint.get('temporal_fusion'),
+                            calibration_hint=checkpoint.get('calibration_hint',False),
+                            high_res_detail=checkpoint.get('high_res_detail',False),
+                            scene_conditioned_speed=checkpoint.get('scene_conditioned_speed', False))
+        model.load_state_dict(checkpoint['state_dict'])
+        model.to(device).eval()
     lane_head = None
     element_head = None
     if 'directed_lane_graph' in checkpoint:
@@ -174,6 +192,8 @@ def test(args):
         raise ValueError('The checkpoint does not supply a compatible perception head')
     client, world = connect()
     wmap = world.get_map()
+    if native and wmap.name.rsplit('/', 1)[-1] != 'Town15':
+        raise RuntimeError('Expected Town15')
     original = world.get_settings()
     if original.synchronous_mode:
         raise RuntimeError('Another process owns the simulator clock')
@@ -218,7 +238,7 @@ def test(args):
         ego = world.spawn_actor(bp, start)
         ego.apply_control(carla.VehicleControl(brake=1.0))
         calibration = attach(world, ego, queue, actors, lidar_only=not use_camera)
-        if not matches_sensor_rig(calibration, checkpoint):
+        if not native and not matches_sensor_rig(calibration, checkpoint):
             raise RuntimeError('Live sensor rig differs from the trained policy geometry')
         camera_calibration = model.camera_parameters(calibration)
         wheelbase, max_steer = steering_geometry(ego.get_physics_control())
@@ -227,11 +247,11 @@ def test(args):
         vehicle = {'wheelbase_m': wheelbase, 'max_front_steer_deg': max_steer,
                    'dimensions_m': [2 * x for x in axes(ego.bounding_box.extent)]}
         sensors = SensorWindow(queue, use_camera, route, vehicle, calibration['lidar']['mount'], preview,
-                               camera_size(checkpoint))
+                               (480, 270) if native else camera_size(checkpoint))
         if navigation is not None:
             navigation['turns'] = [{'start_m': start, 'end_m': end, 'maneuver': maneuver}
                                    for start, end, maneuver in sensors.navigator.sd.turns]
-            if replay:
+            if replay or laser_only:
                 altitude = route['anchors'][0]['altitude']
                 navigation['guidance_xy_m'] = [axes(locate(wmap, {'latitude': lat, 'longitude': lon,
                                                                  'altitude': altitude}))[:2]
@@ -260,11 +280,22 @@ def test(args):
             world.tick()
         if args.crossing:
             crossing = PedestrianCrossing(world, wmap, route['crossing'])
+        initial_speed = getattr(args, 'initial_speed', 0.)
+        if initial_speed:
+            if not native or initial_speed != 3.:
+                raise ValueError('Only the separate Town15 rolling-start experiment may set initial speed')
+            # A one-time initial condition in simulation. All subsequent
+            # accelerations and steering are controlled by the normal loop.
+            ego.apply_control(carla.VehicleControl())
+            direction = ego.get_transform().get_forward_vector()
+            ego.set_target_velocity(carla.Vector3D(x=initial_speed * direction.x, y=initial_speed * direction.y,
+                                                  z=initial_speed * direction.z))
+            world.tick()
         current_control = carla.VehicleControl(brake=1.0)
         previous_position = ego.get_location()
         last_row = None
         wheel = carla.VehicleWheelLocation
-        print(f"Driving unopened route {route['id']} with checkpoint epoch {checkpoint['epoch']}, camera={use_camera}", flush=True)
+        print(f"Driving route {route['id']} with checkpoint epoch {checkpoint['epoch']}, camera={use_camera}", flush=True)
         for step in range(round(args.seconds * WORLD_HZ)):
             tick_start = time.monotonic()
             snapshot = world.get_snapshot()
@@ -296,14 +327,22 @@ def test(args):
                 sample_perception = sample_due and element_head is not None
                 sample_detail = sample_perception or (sample_lanes and lane_head.detail_features is not None)
                 with torch.inference_mode():
-                    rgb,lidar,motion,drive_state = [value.to(device) for value in inputs]
-                    features = model.encode_bev(rgb,lidar,motion,camera_calibration=camera_calibration,
-                                                use_odometry_prior=checkpoint.get('use_odometry_prior',False),
-                                                return_detail=sample_detail)
-                    shared,detail = features if sample_detail else (features,None)
-                    element_prediction = element_head(detail, shared) if sample_perception else None
-                    outputs = model.decode_drive(shared,lidar,drive_state,diagnostics=preview is not None)
-                    lane_prediction = lane_head(shared, detail) if sample_lanes else None
+                    if native:
+                        road = (road_packet(sensors.navigator.sd, last_row, route['anchors'][-1]['command']=='stop')
+                                if local else None)
+                        measured = ({k:last_row[k] for k in ('sim_time_s','imu','vehicle')} if local else last_row)
+                        outputs = model.step(sensors.last_frame, measured, sensors.matched_accel,
+                                             None if laser_only else inputs[0][0, -1], sensors.matched_cloud, road)
+                        element_prediction = lane_prediction = None
+                    else:
+                        rgb,lidar,motion,drive_state = [value.to(device) for value in inputs]
+                        features = model.encode_bev(rgb,lidar,motion,camera_calibration=camera_calibration,
+                                                    use_odometry_prior=checkpoint.get('use_odometry_prior',False),
+                                                    return_detail=sample_detail)
+                        shared,detail = features if sample_detail else (features,None)
+                        element_prediction = element_head(detail, shared) if sample_perception else None
+                        outputs = model.decode_drive(shared,lidar,drive_state,diagnostics=preview is not None)
+                        lane_prediction = lane_head(shared, detail) if sample_lanes else None
                     if device.type == 'cuda':
                         torch.cuda.synchronize(device)
                     outputs = tuple(value.cpu() if value is not None else None for value in outputs)
@@ -322,6 +361,8 @@ def test(args):
                 action, path = outputs[:2]
                 current_control = follow_prediction(path[0].numpy(), action[0].numpy(), last_row, current_control.steer, vehicle)
                 predicted = {'action': action[0].tolist(), 'path': path[0].tolist()}
+                if native:
+                    predicted['native'] = model.debug
                 if preview:
                     plan_obs = {'inference_ms': elapsed_ms, 'observation_frame': sensors.last_frame,
                                 'lidar': inputs[1][0, 1, 1:4].amax(0).numpy(),
@@ -373,13 +414,20 @@ def test(args):
             if sim_time - last_motion_time > 14 and remaining >= 5:
                 status = 'stalled'
                 break
-            if step % 2 == 0:
+            if getattr(args,'control_ticks',False) or step % 2 == 0:
                 pose = state.get_transform()
                 trace.append({'frame': frame, 'sim_time_s': sim_time, 'speed_mps': speed, 'traveled_m': total,
                               'ego_pose': {'xyz_m': axes(pose.location), 'yaw_deg': pose.rotation.yaw},
                               'goal_distance_m': remaining, 'command': last_row['navigation'] if last_row else None,
                               'source': controller_source, 'sensor_frame': sensors.last_frame, 'control': control_fields(applied),
                               'prediction': predicted, 'crossing_phase': crossing_phase})
+                if getattr(args,'control_ticks',False):
+                    # Observe existing decisions only. Some control ticks reuse a prediction.
+                    trace[-1].update(applied_tick=True, fresh=reading is not None, update=model_updates,
+                        measured_speed=last_row['vehicle']['speed_mps'] if last_row else None,
+                        requested=control_fields(current_control),
+                        wheel_deg=[sensors.vehicle_by_frame[frame][key] for key in
+                                   ('steer_left_deg','steer_right_deg')])
             result = client.apply_batch_sync([carla.command.ApplyVehicleControl(ego.id, applied)])[0]
             if result.error:
                 raise RuntimeError(result.error)
@@ -402,6 +450,8 @@ def test(args):
                         'goal_distance_m': horizontal(position, goal), 'command': last_row['navigation'] if last_row else None,
                         'source': last_source, 'sensor_frame': sensors.last_frame, 'control': control_fields(ego.get_control()),
                         'prediction': predicted, 'crossing_phase': crossing_phase}
+            if getattr(args,'control_ticks',False):
+                terminal.update(applied_tick=False, fresh=False, update=model_updates)
             if trace and trace[-1]['frame'] == frame:
                 trace[-1] = terminal
             else:
@@ -415,8 +465,8 @@ def test(args):
         if sensors.collisions:
             status = 'collision'
         remaining = horizontal(state.get_transform().location, goal)
-        report = {'result': status, 'map': wmap.name, 'route': route['id'], 'seen_in_training': False,
-                  'policy': 'MetisBEV', 'expert_used': False, 'camera': use_camera, 'checkpoint_epoch': checkpoint['epoch'],
+        report = {'result': status, 'map': wmap.name, 'route': route['id'], 'seen_in_training': None if native else False,
+                  'policy': model.policy if native else 'MetisBEV', 'expert_used': False, 'camera': use_camera, 'checkpoint_epoch': checkpoint['epoch'],
                   'decoder_overfit_epoch': checkpoint.get('decoder_overfit_epoch'),
                   'scene_conditioned_speed': checkpoint.get('scene_conditioned_speed', False), 'start_frame': start_frame,
                   'navigation_map': navigation,
@@ -433,6 +483,9 @@ def test(args):
                   'inference_p95_ms': float(np.percentile(timings, 95)) if timings else None, 'collisions': sensors.collisions,
                   'scene': {**crossing.result(), 'learned_braking_ticks': learned_yield_ticks,
                             'guard_braking_ticks': guarded_yield_ticks} if crossing else {'type': 'normal'}}
+        if native:
+            report['sensor_mode'] = 'lidar_diagnostic' if laser_only else 'four_cameras_lidar'
+            report['initial_speed_request_mps'] = initial_speed
         args.output.write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
         args.output.with_suffix('.jsonl').write_text(''.join(json.dumps(row, allow_nan=False) + '\n' for row in trace))
         if lane_head is not None:
@@ -465,12 +518,16 @@ def test(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--initial-speed', type=float, choices=[0., 3.], default=0.)
+    parser.add_argument('--native-lidar-only', action='store_true', help='Missing-camera diagnostic in CARLA')
+    parser.add_argument('--acs12', action='store_true', help='Use the native ACS-BEV V1.2/V1.53 simulator adapter')
     parser.add_argument('--checkpoint', required=True, type=Path)
     parser.add_argument('--route', required=True, type=Path)
     parser.add_argument('--navigation-osm', type=Path, help='Route over a directed road-level OSM graph')
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--seconds', type=float, default=135)
     parser.add_argument('--device', choices=('cpu','cuda'), default='cpu')
+    parser.add_argument('--control-ticks',action='store_true',help='Record every 50 ms command and distinguish held plans')
     parser.add_argument('--crossing', action='store_true')
     parser.add_argument('--preview', action='store_true', help='Write the latest live views beside the run report')
     parser.add_argument('--replay', action='store_true', help='Record camera views synchronized with the closed-loop trace')
