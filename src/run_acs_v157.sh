@@ -11,7 +11,7 @@ flags=(-e NVIDIA_VISIBLE_DEVICES=void -e CUDA_VISIBLE_DEVICES=)
 case "$stage" in
     check) args=(-c 'import ast,pathlib; files=list(pathlib.Path(".").glob("*v15[3-7]*.py"))+[pathlib.Path(k) for k in ["export_town15_closed_loop.py","metis_town15_live.py","test_bev.py"]]; [ast.parse(p.read_bytes(),filename=str(p)) for p in files];print("checked",len(files))');;
     schedule) args=(-c 'from data_acs_v157 import schedule;print(len(schedule(1)))');;
-    census|prepare|coverage|report|milestone) args=("${stage}_acs_v157.py" "${@:2}") ;;
+    census|prepare|coverage|exposure|report|results|milestone) args=("${stage}_acs_v157.py" "${@:2}") ;;
     scorecard) args=(scorecard_acs_v157.py "${@:2}") ;;
     holdout) args=(held_acs_v157.py) ;;
     ticks) args=(diagnose_acs_v157.py "${@:2}") ;;

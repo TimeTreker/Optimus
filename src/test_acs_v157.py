@@ -7,6 +7,7 @@ from train_acs_v157 import objective
 from evaluate_acs_v157 import masks,score
 from census_acs_v157 import describe
 from milestone_acs_v157 import criteria
+from report_acs_v157 import episodes
 
 
 class LowSpeed(unittest.TestCase):
@@ -35,6 +36,24 @@ class LowSpeed(unittest.TestCase):
         self.assertEqual((m['v155']['creep'],m['v155']['miss']),(1,1))
         self.assertEqual((m['v157']['creep'],m['v157']['miss']),(0,0))
         self.assertEqual(m['v157']['speed'],0.)
+
+    def test_decision_runs(self):
+        y=np.zeros((15,6,2))
+        y[9:12,:,0]=1.
+        y[14,:,0]=1.
+        p=dict(y=y,valid=np.ones((15,6),bool),speed=np.zeros(15))
+        p['speed'][11]=.2
+        p['valid'][14]=False
+        p['v155']=np.zeros_like(y)
+        p['v156']=np.ones_like(y)
+        p['v157']=y.copy()
+        p['v157'][9]=0.
+        r=episodes(p)
+        self.assertEqual(r['after_wait']['v157'],dict(frames=2,errors=1,runs=1,any_error=1,failed=0))
+        self.assertEqual(r['launch']['v155']['failed'],1)
+        self.assertEqual(r['moving_launch']['v157']['frames'],1)
+        self.assertEqual(r['stop']['v156']['failed'],2)
+        self.assertEqual(r['stop']['v157']['errors'],0)
 
     def test_gradients(self):
         y=torch.zeros(2,6,2)

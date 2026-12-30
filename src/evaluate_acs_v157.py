@@ -104,21 +104,30 @@ def on_disk(dest,model,c,n,device):
 
 @torch.inference_mode()
 def evaluate(device,number):
+    # Never use CPU packets as identical to cached CUDA inference.
+    if device=='cpu':torch.set_num_threads(12)
+    assert number or device=='cuda'
     paths=dict(BASE,v157=OUT/('round-%02d.pt'%number if number else 'model.pt'))
     hashes={k:hashlib.sha256(v.read_bytes()).hexdigest() for k,v in paths.items()}
     models={k:network(device,path=f).eval() for k,f in paths.items()}
     path=WEB/('tune-%02d.json'%number if number else 'eval.json')
-    dest=OUT/'offline'
+    dest=OUT/('offline' if device=='cuda' else 'offline-cpu')
     dest.mkdir(exist_ok=True)
     start=time.monotonic()
     meta=dict(complete=False,epoch=number,weights=hashes,frames=0,progress=0,total=0,groups={},routes={},device=device)
     bins={}
     for group,c in source_clips(number):
+        if device=='cpu' and (OUT/'request-eval-cuda').exists():
+            print('calibration handoff',number)
+            return
         key=group+'-'+c.e['tag']
         n=len(c.steps) if group!='bend' else 126
         data=use_previous(group,c,n,hashes)
         for k,model in models.items():
             if k in data:continue
+            if device=='cpu' and (OUT/'request-eval-cuda').exists():
+                print('calibration handoff',number)
+                return
             cache=dest/(key+'-'+hashes[k]+'.npz')
             item=on_disk(cache,model,c,n,device)
             data[k]=item.pop('prediction')

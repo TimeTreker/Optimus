@@ -17,7 +17,7 @@ if [[ ${1:-} == wait ]];then
     done
 fi
 if [[ ! -s $work/web/rgb.json ]] || ! jq -e '.records|length==42' "$work/web/rgb.json" >/dev/null;then gpu rgb;fi
-cpu audit
+if [[ ! -s $work/web/audit.json ]];then cpu audit;fi
 for n in 1 2 3 4 5 6; do
     if [[ -s $work/web/milestone.json ]] && jq -e '.frozen' "$work/web/milestone.json" >/dev/null;then break;fi
     if [[ ! -s $work/round-0$n.pt ]];then gpu joint "$n";fi
@@ -26,12 +26,14 @@ for n in 1 2 3 4 5 6; do
 done
 test -s "$work/model.pt"
 if [[ ! -s $work/web/eval.json ]] || ! jq -e '.complete' "$work/web/eval.json" >/dev/null;then gpu eval 0;fi
+if [[ ! -s $work/web/exposure.json ]];then cpu exposure;fi
 cpu report
 cpu holdout
 if [[ ! -s $work/web/final.json ]];then
     gpu final
     cpu ticks final
 fi
+cpu results
 log 'Browser QA'
 bash src/view_acs_v157.sh browser final
 log Finished
